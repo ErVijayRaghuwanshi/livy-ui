@@ -1696,6 +1696,7 @@ const SqlEditor = forwardRef(function SqlEditor({
   onTriggerBounce,
   onTriggerSnake,
   onSyntaxErrorsChange,
+  onEditorFocusChange,
 }, ref) {
   const {
     activeFile,
@@ -1740,6 +1741,8 @@ const SqlEditor = forwardRef(function SqlEditor({
   const onTriggerSnakeRef = useRef(onTriggerSnake);
   const onCursorPositionChangeRef = useRef(onCursorPositionChange);
   onCursorPositionChangeRef.current = onCursorPositionChange;
+  const onEditorFocusChangeRef = useRef(onEditorFocusChange);
+  onEditorFocusChangeRef.current = onEditorFocusChange;
   const reportCursorAndSelectionRef = useRef(null);
 
   // Monaco model caching for undo history preservation
@@ -1848,6 +1851,7 @@ const SqlEditor = forwardRef(function SqlEditor({
   const [wordWrap, setWordWrap] = useState(() => {
     const saved = localStorage.getItem('livy-ui-word-wrap');
     if (saved !== null) return saved !== 'off';
+    if (isMobile) return true;
     return settings["editor.wordWrap"] !== "off";
   });
 
@@ -2439,6 +2443,17 @@ const SqlEditor = forwardRef(function SqlEditor({
 
     // Initial report on mount
     reportCursorAndSelection();
+
+    // Track editor widget focus/blur (used on mobile to auto-hide chrome while editing)
+    editor.onDidFocusEditorWidget(() => {
+      onEditorFocusChangeRef.current?.(true);
+    });
+    editor.onDidBlurEditorWidget(() => {
+      onEditorFocusChangeRef.current?.(false);
+    });
+    if (editor.hasWidgetFocus?.()) {
+      onEditorFocusChangeRef.current?.(true);
+    }
 
     // Monaco MouseTargetType.GLYPH_MARGIN = 2
     const GLYPH_MARGIN_TYPE = 2;
@@ -3389,6 +3404,29 @@ const SqlEditor = forwardRef(function SqlEditor({
     isSqlValidationEnabled: () => settings["editor.sqlValidation.enabled"] ?? true,
     toggleWordWrap,
     isWordWrap: () => wordWrap,
+    undo: () => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      editor.trigger("toolbar", "undo", null);
+    },
+    redo: () => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      editor.trigger("toolbar", "redo", null);
+    },
+    toggleComment: () => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      const action = editor.getAction("editor.action.commentLine");
+      if (action) {
+        action.run();
+      } else {
+        editor.trigger("toolbar", "editor.action.commentLine", null);
+      }
+    },
     insertText: (text) => {
       const editor = editorRef.current;
       if (!editor) return;
@@ -3525,6 +3563,25 @@ const SqlEditor = forwardRef(function SqlEditor({
       return () => clearTimeout(timer);
     }
   }, [pendingLineReveal, activeFile?.id, clearPendingLineReveal]);
+
+  // Ensure mobile focus state resets if SqlEditor unmounts or enters read-only diff/preview mode
+  useEffect(() => {
+    return () => {
+      onEditorFocusChangeRef.current?.(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activePendingDiff) {
+      onEditorFocusChangeRef.current?.(false);
+    }
+  }, [activePendingDiff]);
+
+  useEffect(() => {
+    if (isMarkdownFile && markdownViewMode === "preview") {
+      onEditorFocusChangeRef.current?.(false);
+    }
+  }, [isMarkdownFile, markdownViewMode]);
 
   // Monaco view state is saved continuously via editor event listeners to avoid unmount/disposal races
 
@@ -3697,6 +3754,10 @@ const SqlEditor = forwardRef(function SqlEditor({
                 automaticLayout: true,
                 scrollBeyondLastLine: false,
                 lineNumbers: settings["editor.lineNumbers"] || "on",
+                lineNumbersMinChars: isMobile ? 1 : 2,
+                lineDecorationsWidth: isMobile ? 2 : 10,
+                folding: !isMobile,
+                wordWrap: isMobile ? "on" : "off",
                 padding: { top: 8 },
               }}
             />
@@ -3712,8 +3773,10 @@ const SqlEditor = forwardRef(function SqlEditor({
                 fontSize: settings["editor.fontSize"] || 14,
                 fontFamily: settings["editor.fontFamily"] || "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
                 glyphMargin: !isMarkdownFile,
-                glyphMarginWidth: isMarkdownFile ? 0 : 16,
-                lineNumbersMinChars: 2,
+                glyphMarginWidth: isMarkdownFile ? 0 : isMobile ? 12 : 16,
+                lineNumbersMinChars: isMobile ? 1 : 2,
+                lineDecorationsWidth: isMobile ? 2 : 10,
+                folding: !isMobile,
                 minimap: {
                   enabled: !isMobile && (settings["editor.minimap.enabled"] ?? true),
                   side: "right",

@@ -7,6 +7,9 @@ const basePath = process.env.VITE_BASE_PATH || '/livy-ui/';
 
 export default defineConfig({
   base: basePath,
+  server: {
+    host: true, 
+  },
   plugins: [
     react(),
     tailwindcss(),

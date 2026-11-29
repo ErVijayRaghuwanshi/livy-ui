@@ -10,6 +10,7 @@ export default function MobileBottomNav({
   isAiPanelOpen,
   onToggleAiPanel,
   onCloseAiPanel,
+  isHiddenOnMobile = false,
 }) {
   const handleSidebarTab = (tab) => {
     if (isAiPanelOpen && onCloseAiPanel) {
@@ -81,7 +82,13 @@ export default function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="flex sm:hidden items-center justify-around bg-(--color-bg-secondary) border-t border-(--color-border) shrink-0 select-none z-40 pb-safe"
+      aria-hidden={isHiddenOnMobile || undefined}
+      inert={isHiddenOnMobile || undefined}
+      className={`flex sm:hidden items-center justify-around bg-(--color-bg-secondary) border-(--color-border) shrink-0 select-none z-40 overflow-hidden transition-[max-height,opacity,padding] duration-150 ease-out ${
+        isHiddenOnMobile
+          ? "max-h-0 border-t-0 opacity-0 pointer-events-none !pb-0"
+          : "max-h-20 border-t opacity-100 pb-safe"
+      }`}
     >
       {items.map((item) => {
         const Icon = item.icon;

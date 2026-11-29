@@ -23,6 +23,7 @@ import {
   AlignLeft,
   ChevronsUpDown,
   Info,
+  History,
   X,
   ChevronUp,
   Cpu,
@@ -475,6 +476,8 @@ export default function ExplainPlanView({
   activeWidth = 600,
   currentView = "plan", // 'plan' | 'visual' | 'table'
   onViewChange,
+  onToggleHistory,
+  historyVisible,
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -960,8 +963,23 @@ export default function ExplainPlanView({
             </button>
           )}
 
-          {/* Maximize & Close buttons */}
-          {(onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+          {/* Maximize, History (mobile) & Close buttons */}
+          {(onToggleHistory || onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+
+          {onToggleHistory && (
+            <button
+              onClick={onToggleHistory}
+              className={`sm:hidden p-1.5 rounded transition-colors cursor-pointer ${
+                historyVisible
+                  ? "bg-(--color-accent)/15 text-(--color-accent)"
+                  : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+              }`}
+              title="Toggle Run History"
+              aria-label="Toggle Run History"
+            >
+              <History size={13} />
+            </button>
+          )}
 
           {onMaximizeToggle && (
             <button

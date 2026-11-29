@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { ChevronDown } from "lucide-react";
 import TitleBar from "./components/TitleBar";
 import ActivityBar from "./components/ActivityBar";
 import CommandPalette from "./components/CommandPalette";
@@ -106,6 +107,43 @@ export default function App() {
   }, []);
   const [cursorPosition, setCursorPosition] = useState(null);
   const [syntaxErrors, setSyntaxErrors] = useState([]);
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const editorBlurTimerRef = useRef(null);
+
+  const handleEditorFocusChange = useCallback((focused) => {
+    if (editorBlurTimerRef.current) {
+      clearTimeout(editorBlurTimerRef.current);
+      editorBlurTimerRef.current = null;
+    }
+    if (focused) {
+      setIsEditorFocused(true);
+    } else {
+      editorBlurTimerRef.current = setTimeout(() => {
+        setIsEditorFocused(false);
+        editorBlurTimerRef.current = null;
+      }, 120);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (editorBlurTimerRef.current) {
+        clearTimeout(editorBlurTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isSqlEditorActive = Boolean(
+    activeFile &&
+    activeFile.id !== "settings" &&
+    !activeGames[activeFile.id]
+  );
+
+  useEffect(() => {
+    if (!isMobile || !isSqlEditorActive) {
+      setIsEditorFocused(false);
+    }
+  }, [isMobile, isSqlEditorActive]);
 
   // Sidebar resizing states
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -646,6 +684,18 @@ export default function App() {
 
   const isResultMaximized = resultHeight >= window.innerHeight - 210 && resultHeight > 0;
 
+  const hasBlockingOverlay =
+    showCommandPalette ||
+    showConnectionModal ||
+    isSettingsOpen ||
+    showWorkspaceModal ||
+    showShortcuts ||
+    showHistory ||
+    isAiPanelOpen ||
+    !sidebarCollapsed;
+
+  const hideMobileChrome = isMobile && isEditorFocused && isSqlEditorActive && !hasBlockingOverlay;
+
   return (
     <AiProvider editorRef={editorRef}>
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-(--color-bg-workbench)">
@@ -711,6 +761,7 @@ export default function App() {
             return next;
           });
         }}
+        isHiddenOnMobile={hideMobileChrome}
       />
 
       <div className={`flex flex-1 min-h-0 bg-(--color-bg-workbench) ${isSidebarDragging || isAiDragging ? "select-none" : ""}`}>
@@ -870,6 +921,7 @@ export default function App() {
                     ref={editorRef}
                     onCursorPositionChange={setCursorPosition}
                     onSyntaxErrorsChange={setSyntaxErrors}
+                    onEditorFocusChange={handleEditorFocusChange}
                     theme={theme}
                     onFocusSchemaSearch={handleFocusSchemaSearch}
                     onFocusFileSearch={handleFocusFileSearch}
@@ -1002,7 +1054,7 @@ export default function App() {
                           onMouseDown={handleCornerMouseDown}
                           onMouseEnter={() => setIsCornerHovered(true)}
                           onMouseLeave={() => setIsCornerHovered(false)}
-                          className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-4 h-4 cursor-all-scroll z-50 flex items-center justify-center group/corner"
+                          className="hidden sm:flex absolute -left-[9px] top-1/2 -translate-y-1/2 w-4 h-4 cursor-all-scroll z-50 items-center justify-center group/corner"
                           title="Drag to resize sidebar width and results height simultaneously"
                         >
                           <div
@@ -1099,6 +1151,7 @@ export default function App() {
         isSqlValidationEnabled={settings["editor.sqlValidation.enabled"] ?? true}
         onToggleSqlValidation={() => editorRef.current?.toggleSqlValidation?.()}
         onGotoLine={() => editorRef.current?.triggerGotoLine?.()}
+        isHiddenOnMobile={hideMobileChrome}
       />
       <MobileBottomNav
         activeTab={activeSidebarTab}
@@ -1110,7 +1163,26 @@ export default function App() {
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((p) => !p)}
         onCloseAiPanel={() => setIsAiPanelOpen(false)}
+        isHiddenOnMobile={hideMobileChrome}
       />
+      {hideMobileChrome && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (document.activeElement instanceof HTMLElement) {
+              document.activeElement.blur();
+            }
+            setIsEditorFocused(false);
+          }}
+          className="sm:hidden fixed bottom-2.5 right-3 z-40 flex items-center gap-1 px-2.5 py-1 rounded-full bg-(--color-bg-elevated)/95 backdrop-blur-xs border border-(--color-border) text-[11px] font-medium text-(--color-text-primary) shadow-lg active:scale-95 transition-all cursor-pointer"
+          title="Done editing & show navigation bars"
+          aria-label="Done editing"
+        >
+          <ChevronDown size={13} />
+          <span>Done</span>
+        </button>
+      )}
     </div>
   </AiProvider>
   );

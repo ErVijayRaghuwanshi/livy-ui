@@ -52,6 +52,7 @@ export default function StatusBar({
   isSqlValidationEnabled = true,
   onToggleSqlValidation,
   onGotoLine,
+  isHiddenOnMobile = false,
 }) {
   const { activeHost, sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, refreshSession, unstickSession } = useLivy();
   const { activeResult, activeFile, autoSave, toggleAutoSave } = useSqlFiles();
@@ -64,14 +65,22 @@ export default function StatusBar({
     : null;
 
   return (
-    <div className="flex items-center justify-between px-3 py-1 bg-(--color-bg-workbench) border-t border-(--color-border) shrink-0 text-[11px] text-(--color-text-muted) select-none overflow-hidden gap-3">
+    <div
+      aria-hidden={isHiddenOnMobile || undefined}
+      inert={isHiddenOnMobile || undefined}
+      className={`flex items-center justify-between px-3 bg-(--color-bg-workbench) border-(--color-border) shrink-0 text-[11px] text-(--color-text-muted) select-none overflow-hidden gap-3 transition-[max-height,opacity,padding] duration-150 ease-out ${
+        isHiddenOnMobile
+          ? "max-h-0 py-0 border-t-0 opacity-0 pointer-events-none sm:max-h-none sm:py-1 sm:border-t sm:opacity-100 sm:pointer-events-auto"
+          : "max-h-10 py-1 border-t opacity-100"
+      }`}
+    >
       {/* Left */}
       <div className="flex items-center gap-3 min-w-0 shrink overflow-hidden">
         {/* Session state / Engine readiness */}
         {isDoris ? (
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-            <span className="text-cyan-400 font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-600" />
+            <span className="text-cyan-600 font-medium">
               🐬 Doris · {dorisDb} · Ready
             </span>
           </div>
@@ -93,7 +102,7 @@ export default function StatusBar({
               {stateLabels[sessionState] || sessionState}
             </span>
             {sessionState === SESSION_STATES.BUSY && (
-              <span className="text-[9px] px-1 py-0.2 rounded bg-blue-500/20 text-blue-300 font-medium">Sync</span>
+              <span className="text-[9px] px-1 py-0.2 rounded bg-(--color-accent)/15 text-(--color-accent) font-medium">Sync</span>
             )}
           </button>
         )}
@@ -130,29 +139,29 @@ export default function StatusBar({
           !isSqlValidationEnabled ? (
             <button
               onClick={onToggleSqlValidation}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="SQL Validation is OFF (Click or press Alt+Shift+V to enable)"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-gray-500" />
-              <span>Validation: OFF</span>
+              <span className="hidden sm:inline">Validation: OFF</span>
             </button>
           ) : syntaxErrors && syntaxErrors.length > 0 ? (
             <button
               onClick={onJumpToFirstError}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-(--color-error) bg-(--color-error)/10 hover:bg-(--color-error)/20 transition-colors cursor-pointer font-medium"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-(--color-error) bg-(--color-error)/10 hover:bg-(--color-error)/20 transition-colors cursor-pointer font-medium whitespace-nowrap shrink-0"
               title={`${syntaxErrors.length} syntax error${syntaxErrors.length === 1 ? "" : "s"}. Click to jump to line ${syntaxErrors[0].startLine}`}
             >
               <AlertCircle size={12} className="shrink-0 text-(--color-error)" />
-              <span>{syntaxErrors.length} {syntaxErrors.length === 1 ? "Error" : "Errors"}</span>
+              <span className="hidden sm:inline">{syntaxErrors.length} {syntaxErrors.length === 1 ? "Error" : "Errors"}</span>
             </button>
           ) : (
             <button
               onClick={onToggleSqlValidation}
-              className="flex items-center gap-1 px-1 py-0.5 text-(--color-success) text-[11px] hover:bg-(--color-bg-tertiary)/40 rounded transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-1 py-0.5 text-(--color-success) text-[11px] hover:bg-(--color-bg-tertiary)/40 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="SQL Syntax Valid · Click to toggle validation"
             >
               <Check size={12} className="shrink-0 text-(--color-success)" />
-              <span>SQL Valid</span>
+              <span className="hidden sm:inline">SQL Valid</span>
             </button>
           )
         )}
@@ -194,8 +203,8 @@ export default function StatusBar({
           className="hidden sm:flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-all cursor-pointer"
           title={`Auto-Save: ${autoSave ? "ON" : "OFF"} (Click to toggle)`}
         >
-          <span className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${autoSave ? "bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.6)] animate-pulse" : "bg-gray-500"}`} />
-          <span>Auto-Save: <span className={autoSave ? "text-blue-400 font-medium" : "text-(--color-text-muted)"}>{autoSave ? "ON" : "OFF"}</span></span>
+          <span className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${autoSave ? "bg-(--color-accent) shadow-[0_0_6px_rgba(96,165,250,0.6)] animate-pulse" : "bg-gray-500"}`} />
+          <span>Auto-Save: <span className={autoSave ? "text-(--color-accent) font-medium" : "text-(--color-text-muted)"}>{autoSave ? "ON" : "OFF"}</span></span>
         </button>
 
         {/* Word Wrap Toggle */}
@@ -204,7 +213,7 @@ export default function StatusBar({
           className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-all cursor-pointer"
           title={`Word Wrap: ${wordWrap ? "ON" : "OFF"} (Alt+Z / ⌥Z)`}
         >
-          <WrapText size={11} className={wordWrap ? "text-blue-400" : "text-(--color-text-muted)"} />
+          <WrapText size={11} className={wordWrap ? "text-(--color-accent)" : "text-(--color-text-muted)"} />
           {/* <span>Wrap: <span className={wordWrap ? "text-blue-400 font-medium" : "text-(--color-text-muted)"}>{wordWrap ? "ON" : "OFF"}</span></span> */}
         </button>
 

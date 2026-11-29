@@ -362,7 +362,7 @@ function DownloadButtons({ getCsv, getJson, className = "", hideText = false }) 
   );
 }
 
-function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, containerWidth }) {
+function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, containerWidth, onToggleHistory, historyVisible }) {
   if (!result) {
     return (
       <div className="flex items-center justify-center h-full text-(--color-text-muted) text-sm select-none">
@@ -387,6 +387,20 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
             {result.startTime && <LiveTimer startTime={result.startTime} />}
           </div>
           <div className="flex items-center gap-2 h-full">
+            {onToggleHistory && (
+              <button
+                onClick={onToggleHistory}
+                className={`sm:hidden p-1 rounded transition-colors cursor-pointer ${
+                  historyVisible
+                    ? "bg-(--color-accent)/15 text-(--color-accent)"
+                    : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+                }`}
+                title="Toggle Run History"
+                aria-label="Toggle Run History"
+              >
+                <History size={13} />
+              </button>
+            )}
             {onMaximizeToggle && (
               <button
                 onClick={onMaximizeToggle}
@@ -434,6 +448,20 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
             <ElapsedBadge elapsed={result.elapsed} />
           </div>
           <div className="flex items-center gap-2 h-full">
+            {onToggleHistory && (
+              <button
+                onClick={onToggleHistory}
+                className={`sm:hidden p-1 rounded transition-colors cursor-pointer ${
+                  historyVisible
+                    ? "bg-(--color-accent)/15 text-(--color-accent)"
+                    : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+                }`}
+                title="Toggle Run History"
+                aria-label="Toggle Run History"
+              >
+                <History size={13} />
+              </button>
+            )}
             {onMaximizeToggle && (
               <button
                 onClick={onMaximizeToggle}
@@ -484,7 +512,21 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
             {containerWidth >= 380 && (
               <CopyButton getText={() => result.error} className="hover:bg-(--color-bg-tertiary) h-7" hideText={containerWidth < 480} />
             )}
-            {(onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+            {(onToggleHistory || onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+            {onToggleHistory && (
+              <button
+                onClick={onToggleHistory}
+                className={`sm:hidden p-1 rounded transition-colors cursor-pointer ${
+                  historyVisible
+                    ? "bg-(--color-accent)/15 text-(--color-accent)"
+                    : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+                }`}
+                title="Toggle Run History"
+                aria-label="Toggle Run History"
+              >
+                <History size={13} />
+              </button>
+            )}
             {onMaximizeToggle && (
               <button
                 onClick={onMaximizeToggle}
@@ -515,7 +557,7 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
           </pre>
           {typeof result.error === "string" && result.error.includes("ResourceExhausted") && result.error.includes("message larger than max") && (
             <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-400 mb-1.5">
+              <div className="flex items-center gap-1.5 font-semibold text-(--color-warning) mb-1.5">
                 <AlertCircle size={14} className="shrink-0" />
                 <span>gRPC Result Message Limit Exceeded</span>
               </div>
@@ -541,7 +583,7 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
 
     // Try to render as a table if we have structured JSON data
     if (jsonData) {
-      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} />;
+      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} onToggleHistory={onToggleHistory} historyVisible={historyVisible} />;
     }
 
     // Render text output
@@ -568,7 +610,21 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
                   <DownloadButtons getCsv={() => textData} className="h-7" hideText={containerWidth < 480} />
                 </>
               )}
-              {(onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+              {(onToggleHistory || onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+              {onToggleHistory && (
+                <button
+                  onClick={onToggleHistory}
+                  className={`sm:hidden p-1 rounded transition-colors cursor-pointer ${
+                    historyVisible
+                      ? "bg-(--color-accent)/15 text-(--color-accent)"
+                      : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+                  }`}
+                  title="Toggle Run History"
+                  aria-label="Toggle Run History"
+                >
+                  <History size={13} />
+                </button>
+              )}
               {onMaximizeToggle && (
                 <button
                   onClick={onMaximizeToggle}
@@ -720,6 +776,8 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
             onMaximizeToggle={onMaximizeToggle}
             isMaximized={isMaximized}
             containerWidth={activeWidth}
+            onToggleHistory={toggleHistory}
+            historyVisible={historyVisible}
           />
         ) : (
           <div className="flex flex-col h-full bg-(--color-bg-secondary)">
@@ -730,6 +788,18 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
                 </span>
               </div>
               <div className="flex items-center gap-2 h-full">
+                <button
+                  onClick={toggleHistory}
+                  className={`sm:hidden p-1 rounded transition-colors cursor-pointer ${
+                    historyVisible
+                      ? "bg-(--color-accent)/15 text-(--color-accent)"
+                      : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+                  }`}
+                  title="Toggle Run History"
+                  aria-label="Toggle Run History"
+                >
+                  <History size={13} />
+                </button>
                 {onMaximizeToggle && (
                   <button
                     onClick={onMaximizeToggle}
@@ -897,7 +967,7 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
       ) : (
         <button
           onClick={toggleHistory}
-          className="w-7 shrink-0 border-l border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary)/40 cursor-pointer flex flex-col items-center py-3 gap-2.5 transition-colors select-none group focus:outline-none"
+          className="hidden sm:flex w-7 shrink-0 border-l border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary)/40 cursor-pointer flex-col items-center py-3 gap-2.5 transition-colors select-none group focus:outline-none"
           title="Show Run History"
         >
           <History size={12} className="text-(--color-text-muted) group-hover:text-(--color-text-primary) transition-colors" />
@@ -965,7 +1035,7 @@ function estimateInitialColumnWidths(data) {
   return initialWidths;
 }
 
-function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized, activeWidth = 500 }) {
+function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
   const isExplain = useMemo(() => isExplainResult(data, sql), [data, sql]);
   const planText = useMemo(() => (isExplain ? extractPlanText(data) : ""), [isExplain, data]);
   const [viewMode, setViewMode] = useState(() => (isExplain ? "plan" : "table"));
@@ -1040,6 +1110,8 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
         activeWidth={activeWidth}
         currentView={viewMode}
         onViewChange={setViewMode}
+        onToggleHistory={onToggleHistory}
+        historyVisible={historyVisible}
       />
     );
   }
@@ -1407,7 +1479,22 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
           })()}
 
           {/* Panel Layout Controls */}
-          {(onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+          {(onToggleHistory || onMaximizeToggle || onClose) && <div className="h-4 w-px bg-(--color-border) mx-1" />}
+
+          {onToggleHistory && (
+            <button
+              onClick={onToggleHistory}
+              className={`sm:hidden p-1.5 rounded transition-colors cursor-pointer ${
+                historyVisible
+                  ? "bg-(--color-accent)/15 text-(--color-accent)"
+                  : "hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+              }`}
+              title="Toggle Run History"
+              aria-label="Toggle Run History"
+            >
+              <History size={13} />
+            </button>
+          )}
 
           {onMaximizeToggle && (
             <button

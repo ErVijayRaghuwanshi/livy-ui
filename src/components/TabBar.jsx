@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles } from "lucide-react";
+import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles, MoreVertical, AlignLeft, Undo2, Redo2, MessageSquareCode, WrapText } from "lucide-react";
 import { useSqlFiles, SETTINGS_FILE } from "../context/SqlFilesContext";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
@@ -26,6 +26,23 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
   } = useSqlFiles();
   const [running, setRunning] = useState(false);
   const [canRun, setCanRun] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [mobileMenuOpen]);
   
   useEffect(() => {
     const interval = setInterval(() => {
@@ -136,7 +153,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
   const isActiveMarkdown = activeFile?.name?.toLowerCase().endsWith(".md");
 
   return (
-    <div className="flex items-center bg-(--color-bg-workbench) border-b border-(--color-border) shrink-0 overflow-x-auto no-scrollbar touch-pan-x px-1.5 h-10 sm:h-9 gap-1 select-none">
+    <div className="flex items-center bg-(--color-bg-workbench) border-b border-(--color-border) shrink-0 px-1.5 h-10 sm:h-9 gap-1 select-none">
       {!isActiveMarkdown && (
         <div className="flex items-center gap-1 pr-1.5 border-r border-(--color-border)/60 shrink-0">
           {running ? (
@@ -170,7 +187,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
           </button>
         </div>
       )}
-      <div className="flex items-center gap-1 min-w-0">
+      <div className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar touch-pan-x">
         {openFilesData.map((file, index) => (
           <div
             key={file.id}
@@ -190,8 +207,8 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
               }
               handleStartRename(file);
             }}
-            className={`group relative flex items-center gap-1.5 px-2.5 h-7 text-xs cursor-pointer rounded-md min-w-0 ${
-              renamingId === file.id ? "shrink-0 max-w-none" : "max-w-36 sm:max-w-48"
+            className={`group relative flex items-center gap-1.5 px-2.5 h-7 text-xs cursor-pointer rounded-md min-w-0 shrink-0 ${
+              renamingId === file.id ? "max-w-none" : "max-w-36 sm:max-w-48"
             } transition-all ${
               draggedIndex === index ? "opacity-50" : ""
             } ${
@@ -288,7 +305,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
 
             <div className="flex items-center ml-auto shrink-0 relative w-4 h-4 justify-center">
               {dirtyFiles[file.id] && (
-                <span className={`w-1.5 h-1.5 rounded-full bg-white group-hover:hidden transition-all ${activeTabId === file.id ? "touch-hide" : ""}`} />
+                <span className={`w-1.5 h-1.5 rounded-full bg-(--color-text-primary) group-hover:hidden transition-all ${activeTabId === file.id ? "touch-hide" : ""}`} />
               )}
               <button
                 onClick={(e) => handleClose(e, file.id)}
@@ -318,10 +335,93 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
         <Plus size={13} />
       </button>
 
+      {/* Compact mobile editor actions menu (< 640px) */}
+      {!isActiveMarkdown && activeFile && activeFile.id !== "settings" && (
+        <div ref={mobileMenuRef} className="sm:hidden ml-auto relative shrink-0 pl-1">
+          <button
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors cursor-pointer ${
+              mobileMenuOpen
+                ? "bg-(--color-bg-elevated) text-(--color-text-primary) border-(--color-border)"
+                : "text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 border-transparent"
+            }`}
+            title="Editor Actions"
+            aria-label="Editor Actions"
+          >
+            <MoreVertical size={14} />
+          </button>
+
+          {mobileMenuOpen && (
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-44 bg-(--color-bg-secondary) border border-(--color-border) rounded-lg shadow-2xl py-1 animate-in fade-in zoom-in-95 duration-100">
+              <button
+                onClick={() => {
+                  editorRef?.current?.format?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
+              >
+                <AlignLeft size={13} className="text-(--color-accent) shrink-0" />
+                <span>Format SQL</span>
+              </button>
+              <button
+                onClick={() => {
+                  editorRef?.current?.undo?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
+              >
+                <Undo2 size={13} className="text-(--color-text-secondary) shrink-0" />
+                <span>Undo</span>
+              </button>
+              <button
+                onClick={() => {
+                  editorRef?.current?.redo?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
+              >
+                <Redo2 size={13} className="text-(--color-text-secondary) shrink-0" />
+                <span>Redo</span>
+              </button>
+              <button
+                onClick={() => {
+                  editorRef?.current?.toggleComment?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
+              >
+                <MessageSquareCode size={13} className="text-(--color-text-secondary) shrink-0" />
+                <span>Toggle Comment</span>
+              </button>
+              <div className="my-1 border-t border-(--color-border)" />
+              <button
+                onClick={() => {
+                  editorRef?.current?.toggleWordWrap?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center justify-between w-full px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
+              >
+                <span className="flex items-center gap-2.5">
+                  <WrapText size={13} className="text-(--color-accent) shrink-0" />
+                  <span>Word Wrap</span>
+                </span>
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                  editorRef?.current?.isWordWrap?.()
+                    ? "bg-(--color-accent)/15 text-(--color-accent)"
+                    : "bg-(--color-bg-tertiary) text-(--color-text-muted)"
+                }`}>
+                  {editorRef?.current?.isWordWrap?.() ? "ON" : "OFF"}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Right side editor action controls for Markdown (VS Code style) */}
       {isActiveMarkdown && (
         <div className="ml-auto flex items-center pl-2 shrink-0 pr-1">
-          <div className="flex items-center bg-(--color-bg-primary) p-0.5 rounded-md border border-(--color-border)">
+          <div className="flex items-center bg-(--color-bg-tertiary) p-0.5 rounded-md border border-(--color-border)">
             <button
               onClick={() => setMarkdownViewMode("edit")}
               className={`flex items-center justify-center w-6 h-6 rounded transition-colors cursor-pointer ${

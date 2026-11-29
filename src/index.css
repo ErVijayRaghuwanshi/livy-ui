@@ -23,6 +23,7 @@
   --color-bg-primary: #ffffff;
   --color-bg-secondary: #f3f3f3;
   --color-bg-tertiary: #e8e8e8;
+  --color-bg-elevated: #ffffff;
   --color-text-primary: #1f1f1f;
   --color-text-secondary: #616161;
   --color-text-muted: #848484;
@@ -112,6 +113,10 @@ button,
 }
 
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
