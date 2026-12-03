@@ -45,6 +45,9 @@ export const STORAGE_KEYS = {
   SCRATCHPAD_FILES: "livy-scratchpad-files",
   WORKSPACE_INFO: "livy-workspace-info",
   MARKDOWN_VIEW_MODE: "livy-markdown-view-mode",
+  TABLE_COMPUTE_MAP: "livy-table-compute-map",
+  TAB_COMPUTE_MAP: "livy-tab-compute-map",
+  COMPUTE_INTENT_MEMORY: "livy-compute-intent-memory",
 };
 
 export const SESSION_STATES = {

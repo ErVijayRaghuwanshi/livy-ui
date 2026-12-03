@@ -1,6 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles, MoreVertical, AlignLeft, Undo2, Redo2, MessageSquareCode, WrapText } from "lucide-react";
+import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles, MoreVertical, AlignLeft, Undo2, Redo2, MessageSquareCode, WrapText, Cpu } from "lucide-react";
 import { useSqlFiles, SETTINGS_FILE } from "../context/SqlFilesContext";
+import { useLivy } from "../context/LivyContext";
+import { DATA_SOURCE_TYPES } from "../utils/constants";
+import { resolveTabEffectiveCompute, getTabComputeKey } from "../utils/computeResolver";
+import { resolveHostForEngine } from "../utils/tableCompute";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
@@ -24,6 +28,40 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
     setMarkdownViewMode,
     toggleMarkdownPreview,
   } = useSqlFiles();
+
+  const {
+    activeHost,
+    hosts,
+    isDoris,
+    tabComputeMap,
+    tableComputeMap,
+    intentMemory,
+    setTabCompute,
+  } = useLivy();
+
+  const cycleTabCompute = (e, file) => {
+    e.stopPropagation();
+    const key = getTabComputeKey(file);
+    const currentPin = tabComputeMap?.[key]?.engine || null;
+    const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
+    const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
+
+    let nextEngine = null;
+    if (!currentPin) {
+      nextEngine = primary;
+    } else if (currentPin === primary) {
+      nextEngine = secondary;
+    } else {
+      nextEngine = null;
+    }
+
+    if (!nextEngine) {
+      setTabCompute(file, null);
+    } else {
+      const targetHost = resolveHostForEngine(nextEngine, hosts);
+      setTabCompute(file, nextEngine, targetHost?.id || null, "manual");
+    }
+  };
   const [running, setRunning] = useState(false);
   const [canRun, setCanRun] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -302,6 +340,51 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
                 {file.name}
               </span>
             )}
+
+            {!file.isSpecial && file.id !== "settings" && !file.name?.toLowerCase().endsWith(".md") && !file.name?.toLowerCase().endsWith(".markdown") && (() => {
+              const eff = resolveTabEffectiveCompute({
+                file,
+                tabComputeMap,
+                tableComputeMap,
+                intentMemory,
+                hosts,
+                activeHost,
+              });
+              const isManual = eff.source === "manual";
+              const isSmart = eff.source === "learned" || eff.source === "dialect" || eff.source === "table";
+              const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
+
+              if (isManual || isSmart) {
+                return (
+                  <button
+                    type="button"
+                    onClick={(e) => cycleTabCompute(e, file)}
+                    title={`${isManual ? "Pinned" : "Smart"}: ${isEffDoris ? "Doris" : "Spark"} (${eff.reason}) · Click to switch`}
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold shrink-0 cursor-pointer transition-colors ${
+                      isManual ? "border" : "border border-dashed opacity-80 hover:opacity-100"
+                    } ${
+                      isEffDoris
+                        ? "bg-emerald-500/12 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
+                        : "bg-amber-500/12 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                    }`}
+                  >
+                    {isSmart && <Sparkles size={9} className="shrink-0" />}
+                    <span>{isEffDoris ? "Doris" : "Spark"}</span>
+                  </button>
+                );
+              }
+
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => cycleTabCompute(e, file)}
+                  title="Auto compute (uses global/smart) · Click to pin Spark or Doris to this tab"
+                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-(--color-text-muted) hover:text-(--color-accent) hover:bg-(--color-bg-tertiary) transition-opacity shrink-0 cursor-pointer"
+                >
+                  <Cpu size={10} />
+                </button>
+              );
+            })()}
 
             <div className="flex items-center ml-auto shrink-0 relative w-4 h-4 justify-center">
               {dirtyFiles[file.id] && (

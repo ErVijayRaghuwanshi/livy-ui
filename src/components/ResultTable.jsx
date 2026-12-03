@@ -362,7 +362,7 @@ function DownloadButtons({ getCsv, getJson, className = "", hideText = false }) 
   );
 }
 
-function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, containerWidth, onToggleHistory, historyVisible }) {
+function ActiveResultView({ result, tabKey = "default", onClose, onMaximizeToggle, isMaximized, containerWidth, onToggleHistory, historyVisible }) {
   if (!result) {
     return (
       <div className="flex items-center justify-center h-full text-(--color-text-muted) text-sm select-none">
@@ -583,7 +583,7 @@ function ActiveResultView({ result, onClose, onMaximizeToggle, isMaximized, cont
 
     // Try to render as a table if we have structured JSON data
     if (jsonData) {
-      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} onToggleHistory={onToggleHistory} historyVisible={historyVisible} />;
+      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} tabKey={tabKey} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} onToggleHistory={onToggleHistory} historyVisible={historyVisible} />;
     }
 
     // Render text output
@@ -772,6 +772,7 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
         {activeResult && activeResult.status !== "idle" ? (
           <ActiveResultView
             result={activeResult}
+            tabKey={activeTabId || "default"}
             onClose={onClose}
             onMaximizeToggle={onMaximizeToggle}
             isMaximized={isMaximized}
@@ -988,6 +989,15 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
 const ROW_HEIGHT = 28;
 const OVERSCAN = 10;
 
+// Persist result column filters & filter bar visibility per SQL tab across new query runs
+const tabFilterStore = new Map();
+
+function getColFilterKey(field, colIndex) {
+  if (field && typeof field === "object" && field.name) return String(field.name);
+  if (typeof field === "string" && field) return field;
+  return String(colIndex);
+}
+
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value);
 
@@ -1035,7 +1045,7 @@ function estimateInitialColumnWidths(data) {
   return initialWidths;
 }
 
-function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
+function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
   const isExplain = useMemo(() => isExplainResult(data, sql), [data, sql]);
   const planText = useMemo(() => (isExplain ? extractPlanText(data) : ""), [isExplain, data]);
   const [viewMode, setViewMode] = useState(() => (isExplain ? "plan" : "table"));
@@ -1058,8 +1068,25 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
     setColWidths(estimateInitialColumnWidths(data));
   }, [data]);
   const resizingRef = useRef(null);
-  const [columnFilters, setColumnFilters] = useState({});
-  const [showFilters, setShowFilters] = useState(false);
+  const [columnFilters, setColumnFilters] = useState(() => tabFilterStore.get(tabKey)?.filters || {});
+  const [showFilters, setShowFilters] = useState(() => tabFilterStore.get(tabKey)?.showFilters || false);
+
+  // Sync filter state when switching SQL tabs
+  const prevTabKeyRef = useRef(tabKey);
+  useEffect(() => {
+    if (prevTabKeyRef.current !== tabKey) {
+      prevTabKeyRef.current = tabKey;
+      const saved = tabFilterStore.get(tabKey);
+      setColumnFilters(saved?.filters || {});
+      setShowFilters(saved?.showFilters || false);
+    }
+  }, [tabKey]);
+
+  // Persist filter state per tab so new query results don't reset active filters
+  useEffect(() => {
+    tabFilterStore.set(tabKey, { showFilters, filters: columnFilters });
+  }, [tabKey, showFilters, columnFilters]);
+
   const debouncedFilters = useDebounce(columnFilters, 300);
 
   // Sorting state variables
@@ -1148,15 +1175,20 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
   
   // Custom sorting and filtering logic
   const filteredRows = useMemo(() => {
-    const activeFilters = Object.entries(debouncedFilters).filter(([_, value]) => value.trim() !== '');
+    const activeFilters = fields
+      .map((field, colIndex) => {
+        const key = getColFilterKey(field, colIndex);
+        const value = debouncedFilters[key];
+        return value && value.trim() !== '' ? [colIndex, field, value] : null;
+      })
+      .filter(Boolean);
     let result = rows;
     if (activeFilters.length > 0) {
       result = rows.filter(row => {
-        return activeFilters.every(([colIndex, filterValue]) => {
-          const field = fields[parseInt(colIndex)];
+        return activeFilters.every(([colIndex, field, filterValue]) => {
           const cellValue = row[field.name || field] !== undefined 
             ? String(row[field.name || field]) 
-            : Array.isArray(row) ? String(row[parseInt(colIndex)] ?? '') : '';
+            : Array.isArray(row) ? String(row[colIndex] ?? '') : '';
           
           try {
             const regex = new RegExp(filterValue, 'i');
@@ -1199,7 +1231,10 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
   
   const totalRows = rows.length;
   const filteredCount = filteredRows.length;
-  const hasActiveFilters = Object.values(columnFilters).some(v => v.trim() !== '');
+  const hasActiveFilters = fields.some((field, i) => {
+    const v = columnFilters[getColFilterKey(field, i)];
+    return v && v.trim() !== '';
+  });
 
   const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
   const visibleCount = Math.ceil(viewHeight / ROW_HEIGHT) + OVERSCAN * 2;
@@ -1208,7 +1243,8 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
   const bottomPad = (filteredCount - endIdx) * ROW_HEIGHT;
   
   const handleFilterChange = (colIndex, value) => {
-    setColumnFilters(prev => ({ ...prev, [colIndex]: value }));
+    const key = getColFilterKey(fields[colIndex], colIndex);
+    setColumnFilters(prev => ({ ...prev, [key]: value }));
   };
   
   const clearAllFilters = () => {
@@ -1216,9 +1252,10 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
   };
   
   const clearFilter = (colIndex) => {
+    const key = getColFilterKey(fields[colIndex], colIndex);
     setColumnFilters(prev => {
       const newFilters = { ...prev };
-      delete newFilters[colIndex];
+      delete newFilters[key];
       return newFilters;
     });
   };
@@ -1579,33 +1616,37 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
                       </div>
                       <span className="mr-1.5 shrink-0">{sortIcon}</span>
                     </div>
-                    {showFilters && (
-                      <div className="relative flex items-center">
-                        <Search size={9} className="absolute left-1.5 text-(--color-text-muted) pointer-events-none" />
-                        <input
-                          type="text"
-                          value={columnFilters[i] || ''}
-                          onChange={(e) => handleFilterChange(i, e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Escape') {
-                              clearFilter(i);
-                              e.target.blur();
-                            }
-                          }}
-                          placeholder="Filter..."
-                          className="w-full pl-5 pr-5 py-1 sm:py-0.5 text-[10px] sm:text-[10px] bg-(--color-bg-primary) text-(--color-text-primary) border border-(--color-border) rounded focus:outline-none focus:border-(--color-accent) placeholder:text-(--color-text-muted) touch-manipulation"
-                        />
-                        {columnFilters[i] && (
-                          <button
-                            onClick={() => clearFilter(i)}
-                            className="absolute right-1 p-1 sm:p-0.5 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) touch-manipulation cursor-pointer"
-                            title="Clear filter"
-                          >
-                            <X size={9} />
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    {showFilters && (() => {
+                      const filterKey = getColFilterKey(field, i);
+                      const filterVal = columnFilters[filterKey] || '';
+                      return (
+                        <div className="relative flex items-center" onClick={(e) => e.stopPropagation()}>
+                          <Search size={9} className="absolute left-1.5 text-(--color-text-muted) pointer-events-none" />
+                          <input
+                            type="text"
+                            value={filterVal}
+                            onChange={(e) => handleFilterChange(i, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                clearFilter(i);
+                                e.target.blur();
+                              }
+                            }}
+                            placeholder="Filter..."
+                            className="w-full pl-5 pr-5 py-1 sm:py-0.5 text-[10px] sm:text-[10px] bg-(--color-bg-primary) text-(--color-text-primary) border border-(--color-border) rounded focus:outline-none focus:border-(--color-accent) placeholder:text-(--color-text-muted) touch-manipulation"
+                          />
+                          {filterVal && (
+                            <button
+                              onClick={() => clearFilter(i)}
+                              className="absolute right-1 p-1 sm:p-0.5 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) touch-manipulation cursor-pointer"
+                              title="Clear filter"
+                            >
+                              <X size={9} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div
                       className="absolute -right-1.5 top-0 bottom-0 w-3 cursor-col-resize opacity-0 group-hover/th:opacity-100 hover:bg-(--color-accent)/40 transition-opacity dg--header-resizeHandle z-30"
                       onMouseDown={(e) => {
@@ -1681,16 +1722,17 @@ function JsonTable({ data, sql, elapsed, onClose, onMaximizeToggle, isMaximized,
                       : "";
                   
                   const cellValue = rawVal === null ? "null" : rawVal !== undefined ? (typeof rawVal === "object" ? JSON.stringify(rawVal) : String(rawVal)) : "";
-                  const filterValue = columnFilters[ci];
+                  const filterValue = columnFilters[getColFilterKey(field, ci)];
                   let cellContent = cellValue;
                   
                   // Highlight matching text if filter is active
                   if (filterValue && filterValue.trim() !== '') {
                     try {
-                      const regex = new RegExp(`(${filterValue})`, 'gi');
-                      const parts = cellValue.split(regex);
+                      const splitRegex = new RegExp(`(${filterValue})`, 'gi');
+                      const matchRegex = new RegExp(`^(?:${filterValue})$`, 'i');
+                      const parts = cellValue.split(splitRegex);
                       cellContent = parts.map((part, idx) => {
-                        if (regex.test(part)) {
+                        if (part && matchRegex.test(part)) {
                           return <mark key={idx} className="bg-(--color-warning)/30 text-(--color-text-primary) rounded px-0.5">{part}</mark>;
                         }
                         return part;

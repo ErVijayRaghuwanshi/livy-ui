@@ -1,5 +1,7 @@
 import { useLivy } from "../context/LivyContext";
-import { SESSION_STATES } from "../utils/constants";
+import { SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
+import { getTabComputeKey, resolveTabEffectiveCompute } from "../utils/computeResolver";
+import { resolveHostForEngine } from "../utils/tableCompute";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useSettings } from "../context/SettingsContext";
 import { Keyboard, History, AlertCircle, Check, WrapText } from "lucide-react";
@@ -54,7 +56,7 @@ export default function StatusBar({
   onGotoLine,
   isHiddenOnMobile = false,
 }) {
-  const { activeHost, sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, refreshSession, unstickSession } = useLivy();
+  const { activeHost, hosts, sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, refreshSession, unstickSession, tabComputeMap, tableComputeMap, intentMemory, setTabCompute } = useLivy();
   const { activeResult, activeFile, autoSave, toggleAutoSave } = useSqlFiles();
   const { settings } = useSettings();
 
@@ -80,8 +82,9 @@ export default function StatusBar({
         {isDoris ? (
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-600" />
+            {/* <span className={`w-1.5 h-1.5 rounded-full ${stateColors[sessionState] || "bg-gray-500"}`} /> */}
             <span className="text-cyan-600 font-medium">
-              🐬 Doris · {dorisDb} · Ready
+              🐬 {dorisDb}
             </span>
           </div>
         ) : (
@@ -174,8 +177,61 @@ export default function StatusBar({
 
       {/* Right */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
-        {/* Language indicator (read-only, determined strictly by file extension) */}
-        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (
+        {/* Tab Compute Indicator (clickable to pin/unpin compute for active SQL tab) */}
+        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && !activeFile.name?.toLowerCase().endsWith(".md") && !activeFile.name?.toLowerCase().endsWith(".markdown") && (() => {
+          const eff = resolveTabEffectiveCompute({
+            file: activeFile,
+            tabComputeMap,
+            tableComputeMap,
+            intentMemory,
+            hosts,
+            activeHost,
+            defaultDorisDb: dorisDb,
+          });
+          const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
+          const label =
+            eff.source === "manual"
+              ? `${isEffDoris ? "Doris" : "Spark"} · Tab`
+              : eff.source === "table"
+              ? `${isEffDoris ? "Doris" : "Spark"} · Table`
+              : eff.source === "learned" || eff.source === "dialect"
+              ? `${isEffDoris ? "Doris" : "Spark"} · Smart`
+              : `${isEffDoris ? "Doris" : "Spark"} · Auto`;
+
+          const handleCycle = () => {
+            const key = getTabComputeKey(activeFile);
+            const currentPin = tabComputeMap?.[key]?.engine || null;
+            const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
+            const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
+            const nextEngine = !currentPin ? primary : currentPin === primary ? secondary : null;
+            if (!nextEngine) {
+              setTabCompute(activeFile, null);
+            } else {
+              const targetHost = resolveHostForEngine(nextEngine, hosts);
+              setTabCompute(activeFile, nextEngine, targetHost?.id || null, "manual");
+            }
+          };
+
+          return (
+            <button
+              type="button"
+              onClick={handleCycle}
+              title={`${eff.reason} · Click to cycle tab compute (Auto / Spark / Doris)`}
+              className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
+                eff.source === "manual"
+                  ? isEffDoris
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
+                    : "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
+                  : "bg-(--color-bg-tertiary)/50 text-(--color-text-secondary) border-(--color-border) hover:text-(--color-text-primary)"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })()}
+
+        {/* Language indicator (only for non-SQL files since SQL tabs show compute pill above) */}
+        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (activeFile.name?.toLowerCase().endsWith(".md") || activeFile.name?.toLowerCase().endsWith(".markdown")) && (
           <span className="hidden sm:inline px-1.5 py-0.5 font-medium text-[11px] text-(--color-text-muted) select-none">
             {getLanguageLabel(activeFile.name, isDoris)}
           </span>

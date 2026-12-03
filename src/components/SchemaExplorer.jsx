@@ -30,13 +30,16 @@ import {
 
   AlertTriangle,
 
+  Cpu,
+
 } from "lucide-react";
 
 import { useLivy } from "../context/LivyContext";
 
 import { useSchema } from "../context/SchemaContext";
 
-import { SESSION_STATES } from "../utils/constants";
+import { SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
+import { normalizeTableKey, resolveHostForEngine } from "../utils/tableCompute";
 
 import * as livyApi from "../services/livyApi";
 import { executeDorisQuery } from "../services/dorisApi";
@@ -47,7 +50,7 @@ const mod = isMac ? "⌘" : "Ctrl";
 
 
 
-function TreeNode({ icon: Icon, label, sublabel, children, onOpen, onCopy, onInsert, onDelete, onRefresh, defaultOpen = false }) {
+function TreeNode({ icon: Icon, label, sublabel, badge, children, onOpen, onCopy, onInsert, onDelete, onRefresh, onCycleCompute, defaultOpen = false }) {
 
   const [open, setOpen] = useState(defaultOpen);
 
@@ -119,6 +122,8 @@ function TreeNode({ icon: Icon, label, sublabel, children, onOpen, onCopy, onIns
 
         <span className="truncate text-(--color-text-primary)">{label}</span>
 
+        {badge}
+
         {sublabel && (
 
           <span className="ml-auto text-[10px] text-(--color-text-muted) font-mono shrink-0">
@@ -130,6 +135,19 @@ function TreeNode({ icon: Icon, label, sublabel, children, onOpen, onCopy, onIns
         )}
 
         <div className={`ml-auto flex items-center gap-1 ${copied ? "opacity-100" : "opacity-0 group-hover:opacity-100 touch-reveal"} transition-opacity`}>
+          {onCycleCompute && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onCycleCompute();
+              }}
+              className="text-(--color-text-muted) hover:text-(--color-accent) p-0.5 rounded hover:bg-(--color-bg-secondary)"
+              title="Attach compute engine (Spark / Doris / Auto)"
+            >
+              <Cpu size={11} />
+            </button>
+          )}
+
           {onRefresh && (
             <button
               onClick={(e) => {
@@ -223,7 +241,32 @@ function LoadingNode() {
 
 const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, refreshTrigger: externalRefreshTrigger, showHeader = true }, ref) {
 
-  const { sessionId, sessionState, isDoris, activeHost } = useLivy();
+  const { sessionId, sessionState, isDoris, activeHost, hosts, tableComputeMap, setTableCompute } = useLivy();
+
+  const cycleTableCompute = useCallback((db, tbl) => {
+    const key = normalizeTableKey(db, tbl);
+    const current = tableComputeMap?.[key]?.engine;
+    const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
+    const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
+
+    let nextEngine = null;
+    if (!current) {
+      nextEngine = primary;
+    } else if (current === primary) {
+      nextEngine = secondary;
+    } else {
+      nextEngine = null;
+    }
+
+    if (!nextEngine) {
+      setTableCompute(db, tbl, null);
+    } else {
+      const targetHost = nextEngine === (isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK)
+        ? activeHost
+        : resolveHostForEngine(nextEngine, hosts);
+      setTableCompute(db, tbl, nextEngine, targetHost?.id || null);
+    }
+  }, [tableComputeMap, isDoris, activeHost, hosts, setTableCompute]);
 
   const {
 
@@ -539,6 +582,24 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
 
 
                     const forceTblOpen = term && (filteredCols.length > 0 || tblMatch);
+                    const attachedCompute = tableComputeMap?.[normalizeTableKey(db, tbl)];
+                    const computeBadge = attachedCompute ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          cycleTableCompute(db, tbl);
+                        }}
+                        title={`Attached compute: ${attachedCompute.engine === "doris" ? "Doris" : "Spark"} (click to switch/detach)`}
+                        className={`ml-1 px-1 py-0.25 rounded text-[9px] font-semibold shrink-0 cursor-pointer border transition-colors ${
+                          attachedCompute.engine === "doris"
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
+                            : "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
+                        }`}
+                      >
+                        {attachedCompute.engine === "doris" ? "🐬" : "⚡"}
+                      </button>
+                    ) : null;
 
 
 
@@ -548,8 +609,10 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
                         key={tbl}
                         icon={Table2}
                         label={tbl}
+                        badge={computeBadge}
                         onOpen={() => loadColumns(db, tbl)}
                         onRefresh={() => refreshTable(db, tbl)}
+                        onCycleCompute={() => cycleTableCompute(db, tbl)}
                         onCopy={() =>
                           copyToClipboard(`\`${db}\`.\`${tbl}\``)
                         }

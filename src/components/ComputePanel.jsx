@@ -24,11 +24,14 @@ import {
   Lock,
 } from "lucide-react";
 import { useLivy } from "../context/LivyContext";
+import { useSqlFiles } from "../context/SqlFilesContext";
 import { useSettings } from "../context/SettingsContext";
 import { useSchema } from "../context/SchemaContext";
 import { useToast } from "./Toast";
 import { DATA_SOURCE_TYPES } from "../utils/constants";
 import { testDorisConnection } from "../services/dorisApi";
+import { resolveHostForEngine } from "../utils/tableCompute";
+import { getTabComputeKey, resolveTabEffectiveCompute } from "../utils/computeResolver";
 
 export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setShowConnectionModal }) {
   const {
@@ -53,7 +56,17 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
     isDoris,
     isSpark,
     isServerReachable,
+    tableComputeMap,
+    setTableCompute,
+    removeTableCompute,
+    clearTableComputeMap,
+    tabComputeMap,
+    setTabCompute,
+    intentMemory,
+    clearIntentMemory,
   } = useLivy();
+
+  const { files = [], openFiles = [], activeTabId, setActiveTab } = useSqlFiles();
 
   const { settings, updateSetting } = useSettings();
   const { databases = [], refreshSchema } = useSchema();
@@ -62,7 +75,11 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
   const [expandedSections, setExpandedSections] = useState({
     endpoints: true,
     tools: true,
+    tabCompute: false,
+    tableCompute: false,
   });
+  const [newAttachTable, setNewAttachTable] = useState("");
+  const [newAttachEngine, setNewAttachEngine] = useState(isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK);
 
   const toggleSection = (key) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -855,6 +872,227 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
               )}
             </div>
           )}
+
+          {/* Open Tabs Compute Attachments */}
+          {(() => {
+            const openSqlTabs = openFiles
+              .map((id) => files.find((f) => f.id === id))
+              .filter(
+                (f) =>
+                  f &&
+                  !f.isSpecial &&
+                  f.id !== "settings" &&
+                  !f.name?.toLowerCase().endsWith(".md") &&
+                  !f.name?.toLowerCase().endsWith(".markdown")
+              );
+
+            return (
+              <div className="pt-2 border-t border-(--color-border)/50">
+                <div className="flex items-center justify-between mb-1.5">
+                  <button
+                    onClick={() => toggleSection("tabCompute")}
+                    className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                  >
+                    {expandedSections.tabCompute ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    Open Tabs Compute ({openSqlTabs.length})
+                  </button>
+                  {expandedSections.tabCompute && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearIntentMemory();
+                        addToast("info", "Smart compute intent memory cleared", null, "Smart Compute");
+                      }}
+                      className="text-[10px] text-(--color-text-muted) hover:text-(--color-accent) cursor-pointer"
+                      title="Reset learned compute intent history"
+                    >
+                      Reset Smart
+                    </button>
+                  )}
+                </div>
+
+                {expandedSections.tabCompute && (
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {openSqlTabs.length === 0 ? (
+                      <div className="text-[11px] text-(--color-text-muted) italic text-center py-2">
+                        No open SQL tabs
+                      </div>
+                    ) : (
+                      openSqlTabs.map((file) => {
+                        const tabKey = getTabComputeKey(file);
+                        const pin = tabComputeMap?.[tabKey]?.engine || "auto";
+                        const eff = resolveTabEffectiveCompute({
+                          file,
+                          tabComputeMap,
+                          tableComputeMap,
+                          intentMemory,
+                          hosts,
+                          activeHost,
+                        });
+                        const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
+                        const isSmart = pin === "auto" && (eff.source === "learned" || eff.source === "dialect" || eff.source === "table");
+
+                        return (
+                          <div
+                            key={file.id}
+                            onClick={() => setActiveTab(file.id)}
+                            className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded border text-[11px] cursor-pointer transition-colors ${
+                              file.id === activeTabId
+                                ? "border-(--color-accent)/50 bg-(--color-accent)/10"
+                                : "border-(--color-border)/50 bg-(--color-bg-primary)/30 hover:bg-(--color-bg-tertiary)/40"
+                            }`}
+                          >
+                            <span className="truncate font-medium text-(--color-text-primary)" title={file.name}>
+                              {file.name}
+                            </span>
+
+                            <select
+                              value={pin}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "auto") {
+                                  setTabCompute(file, null);
+                                } else {
+                                  const targetHost = resolveHostForEngine(val, hosts);
+                                  setTabCompute(file, val, targetHost?.id || null, "manual");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 text-[10px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) focus:outline-none cursor-pointer shrink-0"
+                              title={pin === "auto" ? `Auto (${eff.reason})` : `Pinned to ${pin}`}
+                            >
+                              <option value="auto">{isSmart ? `Auto (${isEffDoris ? "Doris" : "Spark"})` : "Auto"}</option>
+                              <option value={DATA_SOURCE_TYPES.SPARK}>Spark</option>
+                              <option value={DATA_SOURCE_TYPES.DORIS}>Doris</option>
+                            </select>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Table-wise Compute Attachments */}
+          {(() => {
+            const attachedEntries = Object.entries(tableComputeMap || {}).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
+            return (
+              <div className="pt-2 border-t border-(--color-border)/50">
+                <div className="flex items-center justify-between mb-1.5">
+                  <button
+                    onClick={() => toggleSection("tableCompute")}
+                    className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                  >
+                    {expandedSections.tableCompute ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    Table Compute ({attachedEntries.length})
+                  </button>
+                  {attachedEntries.length > 0 && expandedSections.tableCompute && (
+                    <button
+                      type="button"
+                      onClick={clearTableComputeMap}
+                      className="text-[10px] text-(--color-text-muted) hover:text-rose-400 cursor-pointer"
+                      title="Clear all table compute attachments"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
+
+                {expandedSections.tableCompute && (
+                  <div className="space-y-2">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const raw = newAttachTable.trim();
+                        if (!raw) return;
+                        const parts = raw.split(".");
+                        const db = parts.length > 1 ? parts[0].replace(/[`"]/g, "").trim() : "";
+                        const tbl = (parts.length > 1 ? parts.slice(1).join(".") : parts[0]).replace(/[`"]/g, "").trim();
+                        if (!tbl) return;
+                        const targetHost = resolveHostForEngine(newAttachEngine, hosts);
+                        setTableCompute(db, tbl, newAttachEngine, targetHost?.id || null);
+                        setNewAttachTable("");
+                      }}
+                      className="flex items-center gap-1"
+                    >
+                      <input
+                        type="text"
+                        value={newAttachTable}
+                        onChange={(e) => setNewAttachTable(e.target.value)}
+                        placeholder="db.table"
+                        className="flex-1 min-w-0 px-2 py-1 text-[11px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
+                      />
+                      <select
+                        value={newAttachEngine}
+                        onChange={(e) => setNewAttachEngine(e.target.value)}
+                        className="px-1.5 py-1 text-[10px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) focus:outline-none cursor-pointer"
+                      >
+                        <option value={DATA_SOURCE_TYPES.SPARK}>⚡ Spark</option>
+                        <option value={DATA_SOURCE_TYPES.DORIS}>🐬 Doris</option>
+                      </select>
+                      <button
+                        type="submit"
+                        className="p-1 rounded bg-(--color-accent) text-white hover:opacity-90 cursor-pointer"
+                        title="Attach compute to table"
+                      >
+                        <Plus size={12} />
+                      </button>
+                    </form>
+
+                    {attachedEntries.length === 0 ? (
+                      <div className="text-[11px] text-(--color-text-muted) italic text-center py-2">
+                        No tables pinned. Hover a table in Schema Explorer or add db.table above.
+                      </div>
+                    ) : (
+                      <div className="space-y-1 max-h-44 overflow-y-auto">
+                        {attachedEntries.map(([key, info]) => {
+                          const isEntryDoris = info.engine === DATA_SOURCE_TYPES.DORIS;
+                          return (
+                            <div
+                              key={key}
+                              className="flex items-center justify-between gap-1.5 px-2 py-1 rounded border border-(--color-border)/50 bg-(--color-bg-primary)/30 text-[11px]"
+                            >
+                              <span className="truncate font-mono text-(--color-text-primary)" title={key}>
+                                {key}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextEng = isEntryDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
+                                    const targetHost = resolveHostForEngine(nextEng, hosts);
+                                    setTableCompute(info.db || "", info.table || key, nextEng, targetHost?.id || null);
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border cursor-pointer transition-colors ${
+                                    isEntryDoris
+                                      ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
+                                      : "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
+                                  }`}
+                                  title="Click to switch attached engine"
+                                >
+                                  {isEntryDoris ? "Doris" : "Spark"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeTableCompute(key)}
+                                  className="p-0.5 text-(--color-text-muted) hover:text-rose-400 cursor-pointer"
+                                  title="Detach compute"
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

@@ -1,6 +1,8 @@
-import { createContext, useContext, useReducer, useCallback, useEffect } from "react";
+import { createContext, useContext, useReducer, useCallback, useEffect, useState } from "react";
 import { getItem, setItem, removeItem } from "../utils/localStorage";
 import { STORAGE_KEYS, DEFAULT_HOST, DEFAULT_DORIS_HOST, SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
+import { normalizeTableKey } from "../utils/tableCompute";
+import { getTabComputeKey, learnComputeIntent } from "../utils/computeResolver";
 import { useSettings } from "./SettingsContext";
 import * as livyApi from "../services/livyApi";
 import { testDorisConnection } from "../services/dorisApi";
@@ -105,6 +107,119 @@ function reducer(state, action) {
 export function LivyProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const { settings, updateSetting } = useSettings();
+  const [tableComputeMap, setTableComputeMap] = useState(() => {
+    const saved = getItem(STORAGE_KEYS.TABLE_COMPUTE_MAP, {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  });
+
+  useEffect(() => {
+    setItem(STORAGE_KEYS.TABLE_COMPUTE_MAP, tableComputeMap);
+  }, [tableComputeMap]);
+
+  const setTableCompute = useCallback((db, table, engine, hostId = null) => {
+    const key = normalizeTableKey(db, table);
+    if (!key) return;
+    setTableComputeMap((prev) => {
+      const next = { ...prev };
+      if (!engine) {
+        delete next[key];
+      } else {
+        next[key] = {
+          engine,
+          hostId: hostId || null,
+          db: db || "",
+          table: table || key,
+          updatedAt: Date.now(),
+        };
+      }
+      return next;
+    });
+  }, []);
+
+  const removeTableCompute = useCallback((tableKey) => {
+    const key = normalizeTableKey(tableKey);
+    if (!key) return;
+    setTableComputeMap((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const clearTableComputeMap = useCallback(() => {
+    setTableComputeMap({});
+  }, []);
+
+  // Tab-wise compute attachments (persisted across reloads)
+  const [tabComputeMap, setTabComputeMap] = useState(() => {
+    const saved = getItem(STORAGE_KEYS.TAB_COMPUTE_MAP, {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  });
+
+  useEffect(() => {
+    setItem(STORAGE_KEYS.TAB_COMPUTE_MAP, tabComputeMap);
+  }, [tabComputeMap]);
+
+  // Smart intent learning memory (tab, table, and db affinity)
+  const [intentMemory, setIntentMemory] = useState(() => {
+    const saved = getItem(STORAGE_KEYS.COMPUTE_INTENT_MEMORY, { tabs: {}, tables: {}, dbs: {} });
+    return saved && typeof saved === "object" ? saved : { tabs: {}, tables: {}, dbs: {} };
+  });
+
+  useEffect(() => {
+    setItem(STORAGE_KEYS.COMPUTE_INTENT_MEMORY, intentMemory);
+  }, [intentMemory]);
+
+  const setTabCompute = useCallback((fileOrKey, engine, hostId = null, source = "manual") => {
+    const key = typeof fileOrKey === "string" ? fileOrKey : getTabComputeKey(fileOrKey);
+    if (!key) return;
+    setTabComputeMap((prev) => {
+      const next = { ...prev };
+      if (!engine) {
+        delete next[key];
+      } else {
+        next[key] = {
+          engine,
+          hostId: hostId || null,
+          source,
+          updatedAt: Date.now(),
+        };
+      }
+      return next;
+    });
+    if (engine && source === "manual") {
+      setIntentMemory((prev) => learnComputeIntent(prev, { fileKey: key, engine, outcome: "manual_pin" }));
+    }
+  }, []);
+
+  const removeTabCompute = useCallback((fileOrKey) => {
+    const key = typeof fileOrKey === "string" ? fileOrKey : getTabComputeKey(fileOrKey);
+    if (!key) return;
+    setTabComputeMap((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const recordComputeOutcome = useCallback(({ file, fileKey, sql, engine, outcome, previousErrorEngine }) => {
+    const resolvedKey = fileKey || getTabComputeKey(file);
+    setIntentMemory((prev) =>
+      learnComputeIntent(prev, {
+        fileKey: resolvedKey,
+        sql,
+        engine,
+        outcome,
+        previousErrorEngine,
+      })
+    );
+  }, []);
+
+  const clearIntentMemory = useCallback(() => {
+    setIntentMemory({ tabs: {}, tables: {}, dbs: {} });
+  }, []);
 
   const activeHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
   const isDoris = activeHost.type === DATA_SOURCE_TYPES.DORIS || activeHost.engine === "doris";
@@ -596,6 +711,16 @@ export function LivyProvider({ children }) {
     setSessionConf,
     setSessionJars,
     checkServerReachability,
+    tableComputeMap,
+    setTableCompute,
+    removeTableCompute,
+    clearTableComputeMap,
+    tabComputeMap,
+    setTabCompute,
+    removeTabCompute,
+    intentMemory,
+    recordComputeOutcome,
+    clearIntentMemory,
     dispatch,
   };
 

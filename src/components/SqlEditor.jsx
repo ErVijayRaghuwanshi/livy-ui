@@ -9,9 +9,11 @@ import { format } from "sql-formatter";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useLivy } from "../context/LivyContext";
 import { useSchema } from "../context/SchemaContext";
-import { SESSION_STATES, STATEMENT_STATES, POLL_INTERVAL_MS } from "../utils/constants";
+import { SESSION_STATES, STATEMENT_STATES, POLL_INTERVAL_MS, STORAGE_KEYS, DATA_SOURCE_TYPES } from "../utils/constants";
 import * as livyApi from "../services/livyApi";
 import { executeDorisQuery } from "../services/dorisApi";
+import { resolveTabEffectiveCompute, getTabComputeKey } from "../utils/computeResolver";
+import { getItem } from "../utils/localStorage";
 import { SPARK_FUNCTIONS_DATA } from "../utils/spark-functions-data";
 import { SPARK_SQL_KEYWORDS } from "../utils/spark-keywords-data";
 import { SPARK_SQL_SNIPPETS } from "../utils/spark_sql_snippets";
@@ -1828,11 +1830,22 @@ const SqlEditor = forwardRef(function SqlEditor({
     onCursorPositionChangeRef.current = onCursorPositionChange;
   });
 
-  const { sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, activeHost, refreshSession, fetchSessions } = useLivy();
-  const isDorisRef = useRef(isDoris);
+  const { sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, activeHost, hosts, tableComputeMap, tabComputeMap, intentMemory, recordComputeOutcome, selectHost, refreshSession, fetchSessions } = useLivy();
+  const activeTabCompute = resolveTabEffectiveCompute({
+    file: activeFile,
+    tabComputeMap,
+    tableComputeMap,
+    intentMemory,
+    hosts,
+    activeHost,
+    defaultDorisDb: activeHost?.database || "",
+  });
+  const effectiveTabIsDoris = activeTabCompute.engine === DATA_SOURCE_TYPES.DORIS;
+  const isDorisRef = useRef(effectiveTabIsDoris);
   useEffect(() => {
-    isDorisRef.current = isDoris;
-  }, [isDoris]);
+    isDorisRef.current = effectiveTabIsDoris;
+  }, [effectiveTabIsDoris]);
+  const lastErrorEngineByTabRef = useRef({});
   const schemaContext = useSchema();
   const schemaDataRef = useRef({ databases: [], tables: {}, columns: {} });
   const { addToast } = useToast();
@@ -2100,14 +2113,17 @@ const SqlEditor = forwardRef(function SqlEditor({
     activeFile?.name?.toLowerCase().endsWith(".md") ||
     activeFile?.name?.toLowerCase().endsWith(".markdown");
 
+  const canRunSpark =
+    (sessionState === SESSION_STATES.IDLE || sessionState === SESSION_STATES.BUSY) &&
+    sessionId !== null &&
+    (isServerReachable === true || (isOnline && isServerReachable === null));
+
   const canRun =
     !isMarkdownFile &&
     !running &&
-    (isDoris
-      ? isServerReachable !== false
-      : (sessionState === SESSION_STATES.IDLE || sessionState === SESSION_STATES.BUSY) &&
-        sessionId !== null &&
-        (isServerReachable === true || (isOnline && isServerReachable === null)));
+    (effectiveTabIsDoris
+      ? (!isDoris || isServerReachable !== false)
+      : (canRunSpark || (isDoris && Boolean(getItem(STORAGE_KEYS.SESSION_ID, null) ?? getItem("livy-last-spark-session", null)))));
 
   // Trigger Monaco layout recalculation on markdown view mode changes and initial sync
   useEffect(() => {
@@ -3070,7 +3086,7 @@ const SqlEditor = forwardRef(function SqlEditor({
   }, []);
 
   const handleRunSql = async (sqlOverride, startLine, endLine) => {
-    if (!canRun) return { ok: false, status: "blocked", error: "Compute engine is not ready or currently busy." };
+    if (running || isMarkdownFile) return { ok: false, status: "blocked", error: "Compute engine is not ready or currently busy." };
 
     // Reveal result table panel immediately if it was closed
     onOpenResultPanelRef.current?.();
@@ -3139,6 +3155,70 @@ const SqlEditor = forwardRef(function SqlEditor({
       return;
     }
 
+    // Resolve unified compute attachment (Tab Manual > Table > Smart Intent > Global)
+    const tabKey = getTabComputeKey(activeFileRef.current);
+    const computeRoute = resolveTabEffectiveCompute({
+      file: activeFileRef.current,
+      sql,
+      tabComputeMap,
+      tableComputeMap,
+      intentMemory,
+      hosts,
+      activeHost,
+      defaultDorisDb: activeHost?.database || "",
+    });
+
+    if (computeRoute.conflict) {
+      addToast(
+        "warning",
+        `Tables (${computeRoute.tableKeys.join(", ")}) have conflicting compute attachments. Using ${computeRoute.engine === DATA_SOURCE_TYPES.DORIS ? "Doris" : "Spark"}.`,
+        null,
+        "Compute Routing"
+      );
+    }
+
+    const effectiveEngine = computeRoute.engine;
+    const effectiveIsDoris = effectiveEngine === DATA_SOURCE_TYPES.DORIS;
+    const effectiveHost = computeRoute.host || activeHost;
+
+    let effectiveSessionId = sessionId;
+    if (!effectiveIsDoris) {
+      if (isDoris || (effectiveHost && effectiveHost.id !== activeHost?.id)) {
+        const savedHostSessions = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
+        effectiveSessionId =
+          (effectiveHost ? savedHostSessions[effectiveHost.id] : null) ??
+          getItem(STORAGE_KEYS.SESSION_ID, null) ??
+          getItem("livy-last-spark-session", null);
+      }
+
+      const sparkReady = effectiveIsDoris === isDoris
+        ? canRunSpark
+        : effectiveSessionId !== null && effectiveSessionId !== undefined;
+
+      if (!sparkReady) {
+        if (effectiveHost && effectiveHost.id !== activeHost?.id) {
+          selectHost(effectiveHost.id);
+        }
+        const msg = computeRoute.source !== "global"
+          ? `No active Spark session (${computeRoute.reason}). Please start a Spark session.`
+          : "Compute engine is not ready or currently busy.";
+        addToast("warning", msg, null, "Compute Routing");
+        return { ok: false, status: "blocked", error: msg };
+      }
+    } else if (isDoris && isServerReachable === false) {
+      return { ok: false, status: "blocked", error: "Compute engine is not ready or currently busy." };
+    }
+
+    if (computeRoute.source !== "global" && effectiveIsDoris !== isDoris) {
+      const prefix = computeRoute.source === "learned" || computeRoute.source === "dialect" ? "Smart routed" : "Routed";
+      addToast(
+        "info",
+        `${prefix} to ${effectiveIsDoris ? "Doris" : "Spark"} (${computeRoute.reason})`,
+        null,
+        "Compute Routing"
+      );
+    }
+
     setRunning(true);
     abortRef.current = false;
     const startTime = performance.now();
@@ -3151,16 +3231,16 @@ const SqlEditor = forwardRef(function SqlEditor({
       setRunningHighlight(finalStartLine, finalEndLine);
     }
 
-    if (isDoris) {
+    if (effectiveIsDoris) {
       const controller = new AbortController();
       dorisAbortRef.current = controller;
       try {
         const res = await executeDorisQuery({
-          url: activeHost?.url || "http://localhost:8030",
-          cluster: activeHost?.cluster || "default_cluster",
-          database: activeHost?.database || "",
-          username: activeHost?.username || "root",
-          password: activeHost?.password || "",
+          url: effectiveHost?.url || "http://localhost:8030",
+          cluster: effectiveHost?.cluster || "default_cluster",
+          database: effectiveHost?.database || "",
+          username: effectiveHost?.username || "root",
+          password: effectiveHost?.password || "",
           sql,
           signal: controller.signal,
         });
@@ -3227,19 +3307,19 @@ const SqlEditor = forwardRef(function SqlEditor({
       }
     } else {
       try {
-        const stmt = await livyApi.submitStatement(sessionId, sql);
+        const stmt = await livyApi.submitStatement(effectiveSessionId, sql);
         let stmtId = stmt.id;
 
         // Poll until complete
         while (true) {
           if (abortRef.current) {
-            await livyApi.cancelStatement(sessionId, stmtId);
+            await livyApi.cancelStatement(effectiveSessionId, stmtId);
             finalStatus = "cancelled";
             setResult(activeFile.id, { status: "cancelled", data: null, error: "Query cancelled", elapsed: performance.now() - startTime, sql }, executionId);
             break;
           }
 
-          const result = await livyApi.getStatement(sessionId, stmtId);
+          const result = await livyApi.getStatement(effectiveSessionId, stmtId);
 
           if (result.state === STATEMENT_STATES.AVAILABLE) {
             const output = result.output;
@@ -3287,11 +3367,11 @@ const SqlEditor = forwardRef(function SqlEditor({
       } finally {
         clearRunningHighlight();
         setRunning(false);
-        if (isSpark && sessionId !== null) {
-          refreshSession?.(sessionId)?.catch?.(() => {});
+        if (!effectiveIsDoris && effectiveSessionId !== null && !isDoris) {
+          refreshSession?.(effectiveSessionId)?.catch?.(() => {});
           fetchSessions?.()?.catch?.(() => {});
           setTimeout(() => {
-            refreshSession?.(sessionId)?.catch?.(() => {});
+            refreshSession?.(effectiveSessionId)?.catch?.(() => {});
             fetchSessions?.()?.catch?.(() => {});
           }, 400);
         }
@@ -3309,6 +3389,21 @@ const SqlEditor = forwardRef(function SqlEditor({
     }
 
     // Haptic & Sound feedback + Toast notification on query completion
+    if (finalStatus === "ok") {
+      const prevErrEngine = tabKey ? lastErrorEngineByTabRef.current[tabKey] : null;
+      recordComputeOutcome({
+        file: activeFileRef.current,
+        fileKey: tabKey,
+        sql,
+        engine: effectiveEngine,
+        outcome: "ok",
+        previousErrorEngine: prevErrEngine,
+      });
+      if (tabKey) delete lastErrorEngineByTabRef.current[tabKey];
+    } else if (finalStatus === "error" && tabKey) {
+      lastErrorEngineByTabRef.current[tabKey] = effectiveEngine;
+    }
+
     const elapsed = formatElapsedShort(performance.now() - startTime);
     if (finalStatus === "ok" || finalStatus === "error") {
       triggerQueryFeedback(finalStatus, settingsRef.current);
