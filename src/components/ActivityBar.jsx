@@ -1,4 +1,4 @@
-import { Folder, Search, Database, Settings, HardDrive, GitBranch, Cpu, Sparkles } from "lucide-react";
+import { Folder, Search, Database, Settings, HardDrive, GitBranch, Cpu, Sparkles, LayoutDashboard } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
@@ -13,10 +13,18 @@ export default function ActivityBar({
   onOpenWorkspaceModal,
   isAiPanelOpen,
   onToggleAiPanel,
+  workspaceMode = "sql",
+  onChangeWorkspaceMode,
 }) {
   const { openSettingsTab, activeTabId, workspace } = useSqlFiles();
 
   const handleTabClick = (tab) => {
+    if (workspaceMode !== "sql") {
+      onChangeWorkspaceMode?.("sql");
+      setActiveTab(tab);
+      setSidebarCollapsed(false);
+      return;
+    }
     if (sidebarCollapsed) {
       setActiveTab(tab);
       setSidebarCollapsed(false);
@@ -41,7 +49,7 @@ export default function ActivityBar({
           }`}
           title={isMac ? "Explorer (Files, Open Editors) (⌘⇧E)" : "Explorer (Files, Open Editors) (Ctrl+Shift+E)"}
         >
-          {!sidebarCollapsed && activeTab === "files" && (
+          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "files" && (
             <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
           )}
           <Folder size={20} />
@@ -57,7 +65,7 @@ export default function ActivityBar({
           }`}
           title="Search in Files"
         >
-          {!sidebarCollapsed && activeTab === "search" && (
+          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "search" && (
             <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
           )}
           <Search size={20} />
@@ -73,7 +81,7 @@ export default function ActivityBar({
           }`}
           title={isMac ? "Schema Explorer (⌘⇧K)" : "Schema Explorer (Ctrl+Shift+K)"}
         >
-          {!sidebarCollapsed && activeTab === "schema" && (
+          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "schema" && (
             <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
           )}
           <Database size={20} />
@@ -89,10 +97,26 @@ export default function ActivityBar({
           }`}
           title={isMac ? "Compute & Session Manager (Spark & Doris) (⌘⇧M)" : "Compute & Session Manager (Spark & Doris) (Ctrl+Shift+M)"}
         >
-          {!sidebarCollapsed && activeTab === "compute" && (
+          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute" && (
             <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
           )}
           <Cpu size={20} />
+        </button>
+
+        {/* Dedicated Dashboards Workspace */}
+        <button
+          onClick={() => onChangeWorkspaceMode?.(workspaceMode === "dashboards" ? "sql" : "dashboards")}
+          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+            workspaceMode === "dashboards"
+              ? "text-indigo-400"
+              : "text-[#858585] hover:text-white"
+          }`}
+          title="Dashboards & Data Lineage Workspace"
+        >
+          {workspaceMode === "dashboards" && (
+            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-indigo-400" />
+          )}
+          <LayoutDashboard size={20} />
         </button>
 
         {/* AI Copilot & SQL Agent Tab (Toggles Right Panel) */}

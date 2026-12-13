@@ -261,19 +261,8 @@ export function AiProvider({ children, editorRef }) {
     setIsCheckingHealth(false);
   }, [provider, hostUrl, geminiApiKey, openaiApiKey, settings, updateSetting]);
 
-  // Refresh when provider or keys change
-  useEffect(() => {
-    refreshModels();
-  }, [refreshModels]);
-
-  // Auto-refresh models whenever user focuses the browser window (e.g. after pulling a model in terminal)
-  useEffect(() => {
-    const handleFocus = () => {
-      refreshModels();
-    };
-    window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
-  }, [refreshModels]);
+  // Models are fetched lazily when AiChatPanel or AiSettingsManager mounts
+  // (avoids calling /api/tags, Gemini, or OpenAI model endpoints when AI Chat is unused).
 
   // Set provider helper
   const setProvider = useCallback(

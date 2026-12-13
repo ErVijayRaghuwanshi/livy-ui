@@ -1,4 +1,4 @@
-import { FilePlus, FileText, Keyboard, Sparkles, Terminal, History, RotateCcw, ChevronRight } from "lucide-react";
+import { FilePlus, FileText, Keyboard, Sparkles, Terminal, History, RotateCcw, ChevronRight, LayoutDashboard } from "lucide-react";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 const mod = isMac ? "⌘" : "Ctrl";
@@ -7,6 +7,7 @@ const alt = isMac ? "⌥" : "Alt";
 export default function WelcomeScreen({
   onCreateFile,
   onCreateMarkdownFile,
+  onCreateDashboardFile,
   onShowShortcuts,
   onShowHistory,
   onRestoreTab,
@@ -26,6 +27,16 @@ export default function WelcomeScreen({
       shortcut: [mod, alt, "M"],
       onClick: onCreateMarkdownFile,
     },
+    ...(onCreateDashboardFile
+      ? [
+          {
+            icon: LayoutDashboard,
+            label: "New Analytics Dashboard",
+            shortcut: [],
+            onClick: onCreateDashboardFile,
+          },
+        ]
+      : []),
     ...(hasClosedTabs && onRestoreTab
       ? [
           {

@@ -1,0 +1,1834 @@
+import { useMemo, useState, useCallback, useRef, useEffect } from "react";
+import EChartBox, { ECHART_PALETTE } from "./EChartBox";
+import GeoMapManagerModal from "./GeoMapManagerModal";
+import {
+  listInstalledMaps,
+  ensureMapRegistered,
+  installPresetMap,
+} from "../../utils/geoMapRegistry";
+
+const CHART_PALETTE = ECHART_PALETTE;
+
+function formatNumber(val) {
+  if (val === null || val === undefined || val === "") return "—";
+  const num = Number(val);
+  if (Number.isNaN(num)) return String(val);
+  if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (Math.abs(num) >= 1_000) return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return Number.isInteger(num) ? String(num) : num.toFixed(2);
+}
+
+function formatAxisLabel(raw) {
+  const s = String(raw ?? "");
+  const dateMatch = /^\d{4}-(\d{2}-\d{2})(?:[T\s].*)?$/.exec(s);
+  if (dateMatch) return dateMatch[1];
+  return s.length > 14 ? `${s.slice(0, 13)}…` : s;
+}
+
+export function KpiCard({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const firstRow = rows[0] || {};
+  const valueKey = mapping.valueField || fields[0]?.name || Object.keys(firstRow)[0];
+  const deltaKey = mapping.deltaField || fields[1]?.name;
+
+  const rawValue = valueKey ? firstRow[valueKey] : null;
+  const deltaValue = deltaKey ? firstRow[deltaKey] : null;
+  const isNegative = typeof deltaValue === "string" && deltaValue.trim().startsWith("-");
+
+  const sparkPoints = useMemo(() => {
+    if (rows.length < 2 || !valueKey) return "";
+    const vals = rows.slice(0, 20).map((r) => Number(r[valueKey]) || 0);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const span = max - min || 1;
+    const w = 72;
+    const h = 28;
+    return vals
+      .map((v, i) => {
+        const x = 2 + (i / (vals.length - 1)) * (w - 4);
+        const y = h - 4 - ((v - min) / span) * (h - 8);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [rows, valueKey]);
+
+  return (
+    <div className="flex items-end justify-between h-full py-0.5 gap-3 min-w-0">
+      <div className="flex flex-col justify-center gap-0.5 min-w-0">
+        <div className="text-2xl sm:text-[26px] font-semibold tracking-tight text-(--color-text-primary) tabular-nums truncate leading-tight">
+          {formatNumber(rawValue)}
+        </div>
+        {deltaValue !== null && deltaValue !== undefined && String(deltaValue).trim() !== "" && (
+          <div
+            className={`text-xs font-medium ${
+              isNegative ? "text-(--color-error)" : "text-(--color-success)"
+            }`}
+          >
+            {String(deltaValue)}
+          </div>
+        )}
+      </div>
+
+      {sparkPoints && (
+        <svg width="72" height="28" viewBox="0 0 72 28" className="shrink-0">
+          <polyline
+            fill="none"
+            stroke="var(--color-accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={sparkPoints}
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+export function BarChart({ data, mapping = {}, stacked = false, zoomPaused = false, activeFilter = null, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKeys = useMemo(
+    () =>
+      Array.isArray(mapping.yFields) && mapping.yFields.length > 0
+        ? mapping.yFields
+        : [fields[1]?.name || fields[0]?.name || ""],
+    [mapping.yFields, fields]
+  );
+
+  const items = useMemo(() => rows.slice(0, 30), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const categories = items.map((r) => String(r[xKey] ?? ""));
+      const seriesMaxes = yKeys.map((yk) =>
+        Math.max(1, ...items.map((r) => Math.max(0, Number(r[yk]) || 0)))
+      );
+      const useDualAxis =
+        !stacked &&
+        yKeys.length === 2 &&
+        Math.max(seriesMaxes[0], seriesMaxes[1]) /
+          Math.max(1, Math.min(seriesMaxes[0], seriesMaxes[1])) >=
+          5;
+
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "shadow" },
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        },
+        legend:
+          yKeys.length > 1
+            ? {
+                bottom: 0,
+                textStyle: { color: tokens.textMuted, fontSize: 11 },
+                itemWidth: 10,
+                itemHeight: 10,
+              }
+            : undefined,
+        grid: {
+          top: 12,
+          left: 44,
+          right: useDualAxis ? 44 : 12,
+          bottom: yKeys.length > 1 ? 42 : 28,
+        },
+        dataZoom:
+          items.length > 6
+            ? [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true }]
+            : undefined,
+        xAxis: {
+          type: "category",
+          data: categories,
+          axisLine: { lineStyle: { color: tokens.border } },
+          axisLabel: {
+            color: tokens.textMuted,
+            fontSize: 10,
+            formatter: (v) => formatAxisLabel(v),
+            rotate: categories.length > 8 ? 25 : 0,
+          },
+        },
+        yAxis: useDualAxis
+          ? [
+              {
+                type: "value",
+                splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+                axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+              },
+              {
+                type: "value",
+                splitLine: { show: false },
+                axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+              },
+            ]
+          : {
+              type: "value",
+              splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+              axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+            },
+        series: yKeys.map((yk, sIdx) => ({
+          name: yk,
+          type: "bar",
+          stack: stacked ? "total" : undefined,
+          yAxisIndex: useDualAxis ? sIdx : 0,
+          barMaxWidth: 34,
+          itemStyle: { borderRadius: stacked ? (sIdx === yKeys.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]) : [4, 4, 0, 0] },
+          data: items.map((r) => {
+            const val = Number(r[yk]) || 0;
+            const label = String(r[xKey] ?? "");
+            const dimmed =
+              activeFilter &&
+              activeFilter.field === xKey &&
+              String(activeFilter.value) !== label;
+            return {
+              value: val,
+              itemStyle: { opacity: dimmed ? 0.25 : 0.92 },
+            };
+          }),
+        })),
+      };
+    },
+    [items, xKey, yKeys, activeFilter]
+  );
+
+  if (items.length === 0 || !xKey || !yKeys[0]) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No data rows to display
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={(params) => {
+        if (params?.name !== undefined) onSelectFilter?.(xKey, params.name);
+      }}
+    />
+  );
+}
+
+export function LineAreaChart({ data, mapping = {}, area = false, zoomPaused = false, activeFilter = null, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKeys = useMemo(
+    () =>
+      Array.isArray(mapping.yFields) && mapping.yFields.length > 0
+        ? mapping.yFields
+        : [fields[1]?.name || fields[0]?.name || ""],
+    [mapping.yFields, fields]
+  );
+
+  const items = useMemo(() => rows.slice(0, 200), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const categories = items.map((r) => String(r[xKey] ?? ""));
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        },
+        legend:
+          yKeys.length > 1
+            ? {
+                bottom: 0,
+                textStyle: { color: tokens.textMuted, fontSize: 11 },
+                itemWidth: 10,
+                itemHeight: 10,
+              }
+            : undefined,
+        grid: {
+          top: 12,
+          left: 44,
+          right: 14,
+          bottom: yKeys.length > 1 ? 42 : 24,
+        },
+        dataZoom:
+          items.length > 5
+            ? [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, throttle: 50 }]
+            : undefined,
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: categories,
+          axisLine: { lineStyle: { color: tokens.border } },
+          axisLabel: {
+            color: tokens.textMuted,
+            fontSize: 10,
+            formatter: (v) => formatAxisLabel(v),
+          },
+        },
+        yAxis: {
+          type: "value",
+          splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+          axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+        },
+        series: yKeys.map((yk, sIdx) => ({
+          name: yk,
+          type: "line",
+          smooth: 0.25,
+          symbolSize: 5,
+          lineStyle: { width: 2 },
+          areaStyle: area ? { opacity: 0.16 } : undefined,
+          data: items.map((r) => ({
+            value: Number(r[yk]) || 0,
+            itemStyle:
+              activeFilter &&
+              activeFilter.field === xKey &&
+              String(activeFilter.value) !== String(r[xKey] ?? "")
+                ? { opacity: 0.25 }
+                : undefined,
+          })),
+          color: CHART_PALETTE[sIdx % CHART_PALETTE.length],
+        })),
+      };
+    },
+    [items, xKey, yKeys, area, activeFilter]
+  );
+
+  if (items.length === 0 || !xKey || !yKeys[0]) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No data rows to display
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={(params) => {
+        if (params?.name !== undefined) onSelectFilter?.(xKey, params.name);
+      }}
+    />
+  );
+}
+
+export function PieDonutChart({ data, mapping = {}, activeFilter = null, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    fields[0]?.name ||
+    "";
+
+  const slices = useMemo(
+    () =>
+      rows
+        .slice(0, 10)
+        .map((r) => ({
+          name: String(r[xKey] ?? "Other"),
+          value: Math.max(0, Number(r[yKey]) || 0),
+        }))
+        .filter((s) => s.value > 0),
+    [rows, xKey, yKey]
+  );
+
+  const getOption = useCallback(
+    (tokens) => ({
+      color: CHART_PALETTE,
+      tooltip: {
+        trigger: "item",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) => {
+          const pct = p.percent > 0 && p.percent < 1 ? "<1%" : `${Math.round(p.percent)}%`;
+          return `${p.name}: <b>${formatNumber(p.value)}</b> (${pct})`;
+        },
+      },
+      legend: {
+        type: "scroll",
+        orient: "vertical",
+        right: 4,
+        top: "middle",
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        itemWidth: 10,
+        itemHeight: 10,
+        pageTextStyle: { color: tokens.textMuted },
+      },
+      series: [
+        {
+          type: "pie",
+          radius: ["46%", "74%"],
+          center: ["30%", "50%"],
+          avoidLabelOverlap: true,
+          label: { show: false },
+          itemStyle: { borderColor: tokens.bgPrimary, borderWidth: 1.5 },
+          data: slices.map((s) => {
+            const dimmed =
+              activeFilter &&
+              activeFilter.field === xKey &&
+              String(activeFilter.value) !== s.name;
+            return {
+              ...s,
+              itemStyle: { opacity: dimmed ? 0.28 : 1 },
+            };
+          }),
+        },
+      ],
+    }),
+    [slices, activeFilter, xKey]
+  );
+
+  if (slices.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No numeric data for Pie/Donut
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={(params) => {
+        if (params?.name !== undefined) onSelectFilter?.(xKey, params.name);
+      }}
+    />
+  );
+}
+
+export function GaugeChart({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const firstRow = rows[0] || {};
+  const valueKey = mapping.valueField || fields[0]?.name || Object.keys(firstRow)[0];
+  const rawVal = Number(valueKey ? firstRow[valueKey] : 0) || 0;
+  const min = Number(mapping.min ?? 0);
+  const max = Number(mapping.max ?? 100) || 100;
+  const suffix = mapping.suffix ?? "%";
+
+  const getOption = useCallback(
+    (tokens) => ({
+      series: [
+        {
+          type: "gauge",
+          startAngle: 200,
+          endAngle: -20,
+          min,
+          max,
+          radius: "92%",
+          center: ["50%", "62%"],
+          progress: { show: true, width: 10, roundCap: true },
+          pointer: { show: false },
+          axisLine: {
+            roundCap: true,
+            lineStyle: {
+              width: 10,
+              color: [[1, tokens.border]],
+            },
+          },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: { show: false },
+          itemStyle: {
+            color:
+              (rawVal - min) / (max - min || 1) >= 0.8
+                ? tokens.error
+                : (rawVal - min) / (max - min || 1) >= 0.5
+                ? tokens.warning
+                : tokens.success,
+          },
+          detail: {
+            valueAnimation: true,
+            offsetCenter: [0, "-4%"],
+            fontSize: 20,
+            fontWeight: 600,
+            color: tokens.textPrimary,
+            formatter: `{value}${suffix}`,
+          },
+          data: [{ value: Number(rawVal.toFixed(2)) }],
+        },
+      ],
+    }),
+    [rawVal, min, max, suffix]
+  );
+
+  return <EChartBox getOption={getOption} className="w-full h-full min-h-[120px]" />;
+}
+
+export function HeatmapChart({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey = mapping.yField || fields[1]?.name || "";
+  const valKey =
+    mapping.valueField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[2]?.name ||
+    fields[1]?.name ||
+    "";
+
+  const { xCols, yRows, points, maxVal } = useMemo(() => {
+    const xSet = [];
+    const ySet = [];
+    const map = new Map();
+    let max = 1;
+    rows.slice(0, 400).forEach((r) => {
+      const xv = String(r[xKey] ?? "");
+      const yv = String(r[yKey] ?? "");
+      const val = Number(r[valKey]) || 0;
+      if (!xSet.includes(xv) && xSet.length < 24) xSet.push(xv);
+      if (!ySet.includes(yv) && ySet.length < 12) ySet.push(yv);
+      map.set(`${yv}::${xv}`, val);
+      if (val > max) max = val;
+    });
+    const pts = [];
+    ySet.forEach((yr, yIdx) => {
+      xSet.forEach((xc, xIdx) => {
+        pts.push([xIdx, yIdx, map.get(`${yr}::${xc}`) ?? 0]);
+      });
+    });
+    return { xCols: xSet, yRows: ySet, points: pts, maxVal: max };
+  }, [rows, xKey, yKey, valKey]);
+
+  const getOption = useCallback(
+    (tokens) => ({
+      tooltip: {
+        position: "top",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) =>
+          `${yRows[p.value[1]]} × ${xCols[p.value[0]]}: <b>${formatNumber(p.value[2])}</b>`,
+      },
+      grid: { top: 8, left: 68, right: 12, bottom: 26 },
+      xAxis: {
+        type: "category",
+        data: xCols,
+        axisLine: { lineStyle: { color: tokens.border } },
+        axisLabel: { color: tokens.textMuted, fontSize: 10 },
+      },
+      yAxis: {
+        type: "category",
+        data: yRows,
+        axisLine: { lineStyle: { color: tokens.border } },
+        axisLabel: { color: tokens.textMuted, fontSize: 10 },
+      },
+      visualMap: {
+        show: false,
+        min: 0,
+        max: maxVal,
+        inRange: {
+          color: [tokens.border, tokens.accent],
+        },
+      },
+      series: [
+        {
+          type: "heatmap",
+          data: points,
+          itemStyle: {
+            borderColor: tokens.bgPrimary,
+            borderWidth: 1.5,
+            borderRadius: 2,
+          },
+        },
+      ],
+    }),
+    [xCols, yRows, points, maxVal]
+  );
+
+  if (xCols.length === 0 || yRows.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No matrix data to display
+      </div>
+    );
+  }
+
+  return <EChartBox getOption={getOption} />;
+}
+
+export function ScatterPlot({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    "";
+  const labelKey = mapping.labelField || fields[2]?.name || "";
+
+  const points = useMemo(
+    () =>
+      rows.slice(0, 5000).map((r, idx) => ({
+        value: [Number(r[xKey]) || 0, Number(r[yKey]) || 0],
+        name: labelKey ? String(r[labelKey] ?? "") : `#${idx + 1}`,
+      })),
+    [rows, xKey, yKey, labelKey]
+  );
+
+  const getOption = useCallback(
+    (tokens) => ({
+      color: [tokens.accent],
+      tooltip: {
+        trigger: "item",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) =>
+          `<b>${p.name}</b><br/>${xKey}: ${formatNumber(p.value[0])}<br/>${yKey}: ${formatNumber(p.value[1])}`,
+      },
+      dataZoom: [
+        { type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true },
+        { type: "inside", yAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true },
+      ],
+      grid: { top: 12, left: 44, right: 14, bottom: 26 },
+      xAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+        axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+      },
+      yAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+        axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+      },
+      series: [
+        {
+          type: "scatter",
+          symbolSize: 7,
+          itemStyle: { opacity: 0.8 },
+          data: points,
+        },
+      ],
+    }),
+    [points, xKey, yKey]
+  );
+
+  if (points.length === 0 || !xKey || !yKey) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No numeric X/Y data for Scatter Plot
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={(params) => {
+        if (labelKey && params?.name) onSelectFilter?.(labelKey, params.name);
+      }}
+    />
+  );
+}
+
+export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    fields[0]?.name ||
+    "";
+
+  const stages = useMemo(
+    () =>
+      rows.slice(0, 8).map((r) => ({
+        name: String(r[xKey] ?? ""),
+        value: Math.max(0, Number(r[yKey]) || 0),
+      })),
+    [rows, xKey, yKey]
+  );
+
+  const getOption = useCallback(
+    (tokens) => ({
+      color: CHART_PALETTE,
+      tooltip: {
+        trigger: "item",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) => `${p.name}: <b>${formatNumber(p.value)}</b>`,
+      },
+      series: [
+        {
+          type: "funnel",
+          left: "8%",
+          top: 6,
+          bottom: 6,
+          width: "84%",
+          sort: "none",
+          gap: 3,
+          label: {
+            show: true,
+            position: "inside",
+            fontSize: 11,
+            color: "#ffffff",
+            formatter: (p) => `${p.name} (${formatNumber(p.value)})`,
+          },
+          itemStyle: { borderWidth: 0 },
+          data: stages.map((s) => {
+            const dimmed =
+              activeFilter &&
+              activeFilter.field === xKey &&
+              String(activeFilter.value) !== s.name;
+            return {
+              ...s,
+              itemStyle: { opacity: dimmed ? 0.3 : 1 },
+            };
+          }),
+        },
+      ],
+    }),
+    [stages, activeFilter, xKey]
+  );
+
+  if (stages.length === 0 || !xKey || !yKey) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[120px] text-xs text-(--color-text-muted)">
+        No stage data for Funnel
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={(params) => {
+        if (params?.name !== undefined) onSelectFilter?.(xKey, params.name);
+      }}
+    />
+  );
+}
+
+export function HorizontalBarChart({ data, mapping = {}, activeFilter = null, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    fields[0]?.name ||
+    "";
+
+  const items = useMemo(() => rows.slice(0, 15), [rows]);
+  if (items.length === 0 || !xKey || !yKey) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No data rows to display
+      </div>
+    );
+  }
+
+  const maxVal = Math.max(1, ...items.map((r) => Math.max(0, Number(r[yKey]) || 0)));
+
+  return (
+    <div className="space-y-1.5 h-full min-h-0 overflow-y-auto pr-1">
+      {items.map((row, idx) => {
+        const label = String(row[xKey] ?? "");
+        const val = Math.max(0, Number(row[yKey]) || 0);
+        const pct = Math.max(2, Math.round((val / maxVal) * 100));
+        const dimmed =
+          activeFilter &&
+          activeFilter.field === xKey &&
+          String(activeFilter.value) !== label;
+
+        return (
+          <div
+            key={idx}
+            onClick={() => onSelectFilter?.(xKey, row[xKey])}
+            className={`group/hbar flex items-center gap-2 text-xs cursor-pointer rounded px-1 py-0.5 hover:bg-(--color-bg-tertiary)/50 transition-opacity ${
+              dimmed ? "opacity-35" : "opacity-100"
+            }`}
+          >
+            <span className="w-5 text-[10px] font-mono text-(--color-text-muted) shrink-0">
+              #{idx + 1}
+            </span>
+            <span
+              className="w-28 sm:w-36 font-mono text-(--color-text-primary) truncate shrink-0"
+              title={label}
+            >
+              {label}
+            </span>
+            <div className="flex-1 h-2.5 rounded-full bg-(--color-bg-tertiary) overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${pct}%`,
+                  backgroundColor: CHART_PALETTE[0],
+                }}
+              />
+            </div>
+            <span className="w-16 text-right font-mono text-(--color-text-secondary) shrink-0 tabular-nums">
+              {formatNumber(val)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const TABLE_ROW_HEIGHT = 26;
+const TABLE_OVERSCAN = 8;
+
+export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const srcKey = mapping.xField || fields[0]?.name || "";
+  const tgtKey = mapping.yField || fields[1]?.name || "";
+  const valKey =
+    mapping.valueField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[2]?.name ||
+    "";
+
+  const items = useMemo(() => rows.slice(0, 80), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const nodeMap = new Map();
+      const links = [];
+
+      items.forEach((r) => {
+        const s = String(r[srcKey] ?? "").trim();
+        const t = String(r[tgtKey] ?? "").trim();
+        if (!s || !t) return;
+        const w = valKey ? Math.max(1, Number(r[valKey]) || 1) : 1;
+
+        if (!nodeMap.has(s)) nodeMap.set(s, { name: s, value: 0, category: 0 });
+        if (!nodeMap.has(t)) nodeMap.set(t, { name: t, value: 0, category: 1 });
+        nodeMap.get(s).value += w;
+        nodeMap.get(t).value += w;
+        links.push({ source: s, target: t, value: w });
+      });
+
+      const maxNodeVal = Math.max(1, ...Array.from(nodeMap.values()).map((n) => n.value));
+      const nodes = Array.from(nodeMap.values()).map((n) => ({
+        ...n,
+        symbolSize: Math.max(14, Math.min(44, 12 + (n.value / maxNodeVal) * 32)),
+      }));
+
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+          formatter: (p) =>
+            p.dataType === "edge"
+              ? `${p.data.source} → ${p.data.target}<br/><b>${formatNumber(p.data.value)}</b>`
+              : `<b>${p.name}</b><br/>Total Weight: ${formatNumber(p.value)}`,
+        },
+        series: [
+          {
+            type: "graph",
+            layout: "force",
+            roam: true,
+            draggable: true,
+            force: { repulsion: 160, edgeLength: [55, 130], gravity: 0.08 },
+            label: {
+              show: nodes.length <= 35,
+              position: "right",
+              color: tokens.textPrimary,
+              fontSize: 10,
+              formatter: (p) => formatAxisLabel(p.name, 14),
+            },
+            edgeSymbol: ["none", "arrow"],
+            edgeSymbolSize: [4, 7],
+            lineStyle: { color: tokens.border, width: 1.5, curveness: 0.18, opacity: 0.75 },
+            emphasis: { focus: "adjacency", lineStyle: { width: 2.5, color: tokens.accent } },
+            categories: [{ name: "Source" }, { name: "Target" }],
+            data: nodes,
+            links,
+          },
+        ],
+      };
+    },
+    [items, srcKey, tgtKey, valKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={
+        onSelectFilter && srcKey
+          ? (params) => {
+              if (params?.dataType === "node" && params?.name) {
+                onSelectFilter(srcKey, params.name);
+              }
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
+export function SankeyFlowChart({ data, mapping = {}, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const srcKey = mapping.xField || fields[0]?.name || "";
+  const tgtKey = mapping.yField || fields[1]?.name || "";
+  const valKey =
+    mapping.valueField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[2]?.name ||
+    "";
+
+  const items = useMemo(() => rows.slice(0, 60), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const nodeNames = new Set();
+      const links = [];
+      const seenPairs = new Set();
+
+      items.forEach((r) => {
+        const s = String(r[srcKey] ?? "").trim();
+        let t = String(r[tgtKey] ?? "").trim();
+        if (!s || !t) return;
+        if (s === t) t = `${t} (target)`;
+        const reverseKey = `${t}→${s}`;
+        if (seenPairs.has(reverseKey)) return;
+        seenPairs.add(`${s}→${t}`);
+        nodeNames.add(s);
+        nodeNames.add(t);
+        links.push({
+          source: s,
+          target: t,
+          value: valKey ? Math.max(1, Number(r[valKey]) || 1) : 1,
+        });
+      });
+
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        },
+        series: [
+          {
+            type: "sankey",
+            emphasis: { focus: "adjacency" },
+            nodeAlign: "justify",
+            left: 10,
+            right: 80,
+            top: 10,
+            bottom: 10,
+            label: { color: tokens.textPrimary, fontSize: 10 },
+            lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.45 },
+            data: Array.from(nodeNames).map((name) => ({ name })),
+            links,
+          },
+        ],
+      };
+    },
+    [items, srcKey, tgtKey, valKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={
+        onSelectFilter && srcKey
+          ? (params) => {
+              if (params?.dataType === "node" && params?.name) {
+                onSelectFilter(srcKey, params.name);
+              }
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
+export function TreemapChartView({ data, mapping = {}, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    mapping.valueField ||
+    fields[1]?.name ||
+    "";
+
+  const items = useMemo(() => rows.slice(0, 60), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => ({
+      color: CHART_PALETTE,
+      tooltip: {
+        trigger: "item",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) => `<b>${p.name}</b><br/>${yKey}: ${formatNumber(p.value)}`,
+      },
+      series: [
+        {
+          type: "treemap",
+          roam: false,
+          nodeClick: false,
+          breadcrumb: { show: false },
+          left: 4,
+          right: 4,
+          top: 4,
+          bottom: 4,
+          label: { show: true, formatter: "{b}\n{c}", fontSize: 10, color: "#fff" },
+          itemStyle: { borderColor: tokens.bgPrimary, borderWidth: 2, gapWidth: 2 },
+          data: items.map((r) => ({
+            name: String(r[xKey] ?? ""),
+            value: Math.max(0, Number(r[yKey]) || 0),
+          })),
+        },
+      ],
+    }),
+    [items, xKey, yKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={
+        onSelectFilter && xKey
+          ? (params) => {
+              if (params?.name) onSelectFilter(xKey, params.name);
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
+export function RadarChartView({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKeys = useMemo(
+    () =>
+      Array.isArray(mapping.yFields) && mapping.yFields.length > 0
+        ? mapping.yFields
+        : fields.slice(1, 7).map((f) => f.name),
+    [mapping.yFields, fields]
+  );
+
+  const items = useMemo(() => rows.slice(0, 6), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const indicators = yKeys.map((yk) => ({
+        name: yk,
+        max: Math.max(1, ...items.map((r) => Math.max(0, Number(r[yk]) || 0))) * 1.15,
+      }));
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        },
+        legend: {
+          bottom: 0,
+          textStyle: { color: tokens.textMuted, fontSize: 10 },
+          itemWidth: 10,
+          itemHeight: 10,
+        },
+        radar: {
+          center: ["50%", "46%"],
+          radius: "62%",
+          indicator: indicators,
+          axisName: { color: tokens.textMuted, fontSize: 10 },
+          splitLine: { lineStyle: { color: tokens.border } },
+          splitArea: { show: false },
+          axisLine: { lineStyle: { color: tokens.border } },
+        },
+        series: [
+          {
+            type: "radar",
+            data: items.map((r) => ({
+              name: String(r[xKey] ?? ""),
+              value: yKeys.map((yk) => Number(r[yk]) || 0),
+              areaStyle: { opacity: 0.14 },
+            })),
+          },
+        ],
+      };
+    },
+    [items, xKey, yKeys]
+  );
+
+  if (items.length === 0 || yKeys.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return <EChartBox getOption={getOption} className="w-full h-full min-h-[150px]" />;
+}
+
+export function BubbleScatterChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const yKey =
+    mapping.yField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    "";
+  const sizeKey = mapping.valueField || fields[2]?.name || yKey;
+  const labelKey = mapping.labelField || fields[3]?.name || "";
+
+  const items = useMemo(() => rows.slice(0, 120), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const maxSize = Math.max(1, ...items.map((r) => Math.max(0, Number(r[sizeKey]) || 0)));
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+          formatter: (p) => {
+            const [xv, yv, sv, lbl] = p.value;
+            return `${lbl ? `<b>${lbl}</b><br/>` : ""}${xKey}: ${formatNumber(xv)}<br/>${yKey}: ${formatNumber(yv)}<br/>${sizeKey}: ${formatNumber(sv)}`;
+          },
+        },
+        grid: { top: 14, left: 48, right: 16, bottom: 28 },
+        dataZoom: [
+          { type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true },
+          { type: "inside", yAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true },
+        ],
+        xAxis: {
+          type: "value",
+          name: xKey,
+          nameLocation: "middle",
+          nameGap: 18,
+          nameTextStyle: { color: tokens.textMuted, fontSize: 10 },
+          splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+          axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+        },
+        yAxis: {
+          type: "value",
+          splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+          axisLabel: { color: tokens.textMuted, fontSize: 10, formatter: formatNumber },
+        },
+        series: [
+          {
+            type: "scatter",
+            symbolSize: (val) => Math.max(10, Math.min(44, 8 + ((Number(val[2]) || 0) / maxSize) * 36)),
+            itemStyle: { opacity: 0.78 },
+            data: items.map((r) => [
+              Number(r[xKey]) || 0,
+              Number(r[yKey]) || 0,
+              Number(r[sizeKey]) || 0,
+              labelKey ? String(r[labelKey] ?? "") : "",
+            ]),
+          },
+        ],
+      };
+    },
+    [items, xKey, yKey, sizeKey, labelKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={
+        onSelectFilter && labelKey
+          ? (params) => {
+              const lbl = params?.value?.[3];
+              if (lbl) onSelectFilter(labelKey, lbl);
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
+export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const dateKey = mapping.xField || fields[0]?.name || "";
+  const valKey =
+    mapping.valueField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[1]?.name ||
+    "";
+
+  const items = useMemo(
+    () =>
+      rows
+        .map((r) => ({
+          date: String(r[dateKey] ?? "").slice(0, 10),
+          val: Number(r[valKey]) || 0,
+        }))
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    [rows, dateKey, valKey]
+  );
+
+  const getOption = useCallback(
+    (tokens) => {
+      const rawStart = items[0]?.date || `${new Date().getFullYear()}-01-01`;
+      const rawEnd = items[items.length - 1]?.date || `${new Date().getFullYear()}-12-31`;
+
+      // Enumerate distinct YYYY-MM months between rawStart and rawEnd
+      const months = [];
+      {
+        const sDt = new Date(`${rawStart.slice(0, 7)}-01T00:00:00`);
+        const eDt = new Date(`${rawEnd.slice(0, 7)}-01T00:00:00`);
+        const cur = new Date(sDt);
+        while (cur <= eDt && months.length < 24) {
+          months.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}`);
+          cur.setMonth(cur.getMonth() + 1);
+        }
+      }
+      if (months.length === 0) {
+        months.push(rawEnd.slice(0, 7));
+      }
+
+      const useMonthPanels = months.length <= 4;
+      const valMap = new Map(items.map((d) => [d.date, d.val]));
+      const sortedVals = [...items].map((d) => d.val).sort((a, b) => a - b);
+      const minVal = sortedVals[0] ?? 0;
+      const p95Val = sortedVals[Math.min(sortedVals.length - 1, Math.floor(sortedVals.length * 0.95))] ?? 1;
+      const maxVal = Math.max(minVal + 1, p95Val);
+
+      const fillMonthData = (ym) => {
+        const [yStr, mStr] = ym.split("-");
+        const y = Number(yStr);
+        const m = Number(mStr);
+        const lastDay = new Date(y, m, 0).getDate();
+        const out = [];
+        for (let d = 1; d <= lastDay; d++) {
+          const ds = `${yStr}-${mStr}-${String(d).padStart(2, "0")}`;
+          out.push([ds, valMap.has(ds) ? valMap.get(ds) : null]);
+        }
+        return out;
+      };
+
+      const baseTooltip = {
+        trigger: "item",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) => {
+          const v = p.value?.[1];
+          return v === null || v === undefined
+            ? `<b>${p.value[0]}</b><br/>No data`
+            : `<b>${p.value[0]}</b><br/>${valKey}: ${formatNumber(v)}`;
+        },
+      };
+
+      const baseVisualMap = {
+        min: minVal,
+        max: maxVal,
+        type: "continuous",
+        orient: "horizontal",
+        left: "center",
+        bottom: 2,
+        itemWidth: 10,
+        itemHeight: 110,
+        text: [formatNumber(sortedVals[sortedVals.length - 1] ?? maxVal), formatNumber(minVal)],
+        textStyle: { color: tokens.textMuted, fontSize: 10 },
+        inRange: {
+          color: ["#172554", "#0369a1", "#0ea5e9", "#10b981", "#34d399"],
+        },
+      };
+
+      if (useMonthPanels) {
+        const n = months.length;
+        const padX = n === 1 ? 4 : 1.5;
+        const calendars = months.map((ym, idx) => ({
+          orient: "vertical",
+          top: 32,
+          bottom: 34,
+          left: `${idx * (100 / n) + padX}%`,
+          width: `${100 / n - padX * 2}%`,
+          range: ym,
+          cellSize: ["auto", "auto"],
+          splitLine: { show: false },
+          itemStyle: {
+            color: tokens.bgPrimary,
+            borderColor: tokens.bgSecondary || tokens.border,
+            borderWidth: 2,
+          },
+          dayLabel: {
+            firstDay: 1,
+            nameMap: "en",
+            color: tokens.textMuted,
+            fontSize: 9,
+            margin: 5,
+          },
+          monthLabel: {
+            show: true,
+            nameMap: "en",
+            color: tokens.textPrimary,
+            fontSize: 11,
+            fontWeight: 600,
+            margin: 8,
+          },
+          yearLabel: { show: false },
+        }));
+
+        const series = months.map((ym, idx) => ({
+          type: "heatmap",
+          coordinateSystem: "calendar",
+          calendarIndex: idx,
+          itemStyle: {
+            borderRadius: 4,
+            borderColor: tokens.bgSecondary || tokens.bgPrimary,
+            borderWidth: 2,
+          },
+          label: {
+            show: true,
+            formatter: (p) => {
+              const day = Number(String(p.value[0]).slice(8, 10));
+              const v = p.value[1];
+              if (n === 1 && v !== null && v !== undefined) {
+                return `{d|${day}}\n{v|${formatNumber(v)}}`;
+              }
+              return v === null || v === undefined ? `{m|${day}}` : `{d|${day}}`;
+            },
+            rich: {
+              d: {
+                color: "#f1f5f9",
+                fontSize: n === 1 ? 11 : 10,
+                fontWeight: 600,
+                lineHeight: 13,
+              },
+              m: {
+                color: tokens.textMuted,
+                fontSize: 9,
+                lineHeight: 13,
+              },
+              v: {
+                color: "#cbd5e1",
+                fontSize: 9,
+                lineHeight: 12,
+              },
+            },
+          },
+          data: fillMonthData(ym),
+        }));
+
+        return {
+          tooltip: baseTooltip,
+          visualMap: baseVisualMap,
+          calendar: calendars,
+          series,
+        };
+      }
+
+      // > 4 months: stack one horizontal calendar strip per year (up to 3 most recent years)
+      const startYr = Number(rawStart.slice(0, 4));
+      const endYr = Number(rawEnd.slice(0, 4));
+      const allYears = [];
+      for (let yr = startYr; yr <= endYr; yr++) {
+        allYears.push(yr);
+      }
+      const years = allYears.slice(-3);
+      const yCount = years.length;
+      const gapPct = yCount > 1 ? 4 : 0;
+      const availPct = 70;
+      const perYearH = (availPct - gapPct * (yCount - 1)) / yCount;
+
+      const yearCalendars = years.map((yr, idx) => {
+        const yrStr = String(yr);
+        const topPct = 14 + idx * (perYearH + gapPct);
+        const bottomPct = Math.max(16, 100 - (topPct + perYearH));
+        return {
+          orient: "horizontal",
+          top: `${topPct.toFixed(1)}%`,
+          bottom: `${bottomPct.toFixed(1)}%`,
+          left: 48,
+          right: 12,
+          range: yrStr,
+          cellSize: ["auto", "auto"],
+          splitLine: {
+            show: true,
+            lineStyle: { color: tokens.textMuted || "#94a3b8", width: 1.5 },
+          },
+          itemStyle: {
+            color: tokens.bgPrimary,
+            borderColor: tokens.bgSecondary || tokens.border,
+            borderWidth: 1.5,
+          },
+          dayLabel: {
+            firstDay: 1,
+            nameMap: "en",
+            color: tokens.textMuted,
+            fontSize: yCount > 1 ? 8 : 10,
+            margin: 5,
+          },
+          monthLabel: {
+            show: idx === 0,
+            color: tokens.textPrimary,
+            fontSize: 10,
+            margin: 6,
+          },
+          yearLabel: {
+            show: true,
+            position: "left",
+            color: tokens.textMuted,
+            fontSize: 10,
+            margin: 24,
+          },
+        };
+      });
+
+      const yearSeries = years.map((yr, idx) => {
+        const yrPrefix = `${yr}-`;
+        return {
+          type: "heatmap",
+          coordinateSystem: "calendar",
+          calendarIndex: idx,
+          itemStyle: {
+            borderRadius: 3,
+            borderColor: tokens.bgSecondary || tokens.bgPrimary,
+            borderWidth: 1.5,
+          },
+          label: { show: false },
+          data: items.filter((d) => d.date.startsWith(yrPrefix)).map((d) => [d.date, d.val]),
+        };
+      });
+
+      return {
+        tooltip: baseTooltip,
+        visualMap: baseVisualMap,
+        calendar: yearCalendars,
+        series: yearSeries,
+      };
+    },
+    [items, valKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No date rows returned (expect YYYY-MM-DD)
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={
+        onSelectFilter && dateKey
+          ? (params) => {
+              const dt = params?.value?.[0];
+              if (dt) onSelectFilter(dateKey, dt);
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[140px]"
+    />
+  );
+}
+
+export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
+  const [mapTick, setMapTick] = useState(0);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [installingWorld, setInstallingWorld] = useState(false);
+
+  useEffect(() => {
+    const onMapsChanged = () => setMapTick((t) => t + 1);
+    window.addEventListener("livy-geo-maps-changed", onMapsChanged);
+    return () => window.removeEventListener("livy-geo-maps-changed", onMapsChanged);
+  }, []);
+
+  const installedMaps = useMemo(() => listInstalledMaps(), [mapTick]);
+  const activeMapId = useMemo(() => {
+    const requested = mapping.mapName || "";
+    if (requested && ensureMapRegistered(requested)) return requested;
+    const first = installedMaps[0]?.id || "";
+    if (first && ensureMapRegistered(first)) return first;
+    return "";
+  }, [mapping.mapName, installedMaps]);
+
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const lonKey =
+    mapping.xField ||
+    fields.find((f) => /lon|lng/i.test(f.name))?.name ||
+    fields[0]?.name ||
+    "";
+  const latKey =
+    mapping.yField ||
+    fields.find((f) => /lat/i.test(f.name))?.name ||
+    fields[1]?.name ||
+    "";
+  const valKey =
+    mapping.valueField ||
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    fields[2]?.name ||
+    "";
+  const labelKey =
+    mapping.labelField ||
+    fields.find((f) => f.name !== lonKey && f.name !== latKey && f.name !== valKey)?.name ||
+    "";
+
+  const points = useMemo(
+    () =>
+      rows
+        .slice(0, 300)
+        .map((r) => ({
+          lon: Number(r[lonKey]),
+          lat: Number(r[latKey]),
+          val: valKey ? Number(r[valKey]) || 1 : 1,
+          label: labelKey ? String(r[labelKey] ?? "") : "",
+        }))
+        .filter((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat)),
+    [rows, lonKey, latKey, valKey, labelKey]
+  );
+
+  const getOption = useCallback(
+    (tokens) => {
+      const lons = points.map((p) => p.lon);
+      const lats = points.map((p) => p.lat);
+      const minLon = Math.min(...lons);
+      const maxLon = Math.max(...lons);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const span = Math.max(maxLon - minLon, maxLat - minLat, 1);
+      const center = [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
+      const autoZoom = span > 120 ? 1.2 : span > 40 ? 2.5 : span > 15 ? 4.5 : span > 5 ? 7 : 10;
+      const maxVal = Math.max(1, ...points.map((p) => p.val));
+
+      return {
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+          formatter: (p) => {
+            const [lo, la, v] = p.value;
+            return `${p.name ? `<b>${p.name}</b><br/>` : ""}Lat: ${la.toFixed(4)}, Lon: ${lo.toFixed(4)}${valKey ? `<br/>${valKey}: ${formatNumber(v)}` : ""}`;
+          },
+        },
+        geo: {
+          map: activeMapId,
+          roam: true,
+          center,
+          zoom: autoZoom,
+          itemStyle: {
+            areaColor: tokens.bgPrimary,
+            borderColor: tokens.border,
+            borderWidth: 1,
+          },
+          emphasis: {
+            label: { show: false },
+            itemStyle: { areaColor: "#1e293b" },
+          },
+        },
+        series: [
+          {
+            type: "effectScatter",
+            coordinateSystem: "geo",
+            rippleEffect: { brushType: "stroke", scale: 2.5 },
+            symbolSize: (val) => Math.max(7, Math.min(22, 6 + ((Number(val[2]) || 0) / maxVal) * 16)),
+            itemStyle: { color: tokens.accent, shadowBlur: 6, shadowColor: tokens.accent },
+            data: points.map((p) => ({
+              name: p.label,
+              value: [p.lon, p.lat, p.val],
+            })),
+          },
+        ],
+      };
+    },
+    [points, valKey, activeMapId]
+  );
+
+  if (!activeMapId) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full min-h-[160px] gap-2.5 text-center px-4">
+        <div className="text-xs text-(--color-text-secondary)">
+          No GeoJSON map installed yet ({points.length} coordinate points ready).
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            disabled={installingWorld}
+            onClick={async () => {
+              setInstallingWorld(true);
+              try {
+                await installPresetMap("world");
+              } finally {
+                setInstallingWorld(false);
+              }
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer disabled:opacity-50"
+          >
+            {installingWorld ? "Installing World Map…" : "Install World Map"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setManagerOpen(true)}
+            className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-tertiary) border border-(--color-border) text-(--color-text-primary) text-xs hover:bg-(--color-bg-elevated) cursor-pointer"
+          >
+            Upload Custom GeoJSON
+          </button>
+        </div>
+        <GeoMapManagerModal isOpen={managerOpen} onClose={() => setManagerOpen(false)} />
+      </div>
+    );
+  }
+
+  if (points.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No valid lat/lon coordinates returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      zoomPaused={zoomPaused}
+      onPointClick={
+        onSelectFilter && labelKey
+          ? (params) => {
+              if (params?.name) onSelectFilter(labelKey, params.name);
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[160px]"
+    />
+  );
+}
+
+export function MiniDataTable({ data, activeFilter = null, scrollPaused = false }) {
+  const [sortCol, setSortCol] = useState(null);
+  const [sortAsc, setSortAsc] = useState(true);
+  const [filterText, setFilterText] = useState("");
+  const scrollRef = useRef(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(320);
+
+  const fields = data?.fields || [];
+  const rows = data?.rows || [];
+  const cols =
+    fields.length > 0
+      ? fields.map((f) => f.name)
+      : rows[0]
+      ? Object.keys(rows[0])
+      : [];
+
+  const processedRows = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    let list = rows;
+    if (activeFilter?.field && cols.includes(activeFilter.field)) {
+      list = list.filter(
+        (r) => String(r[activeFilter.field] ?? "") === String(activeFilter.value)
+      );
+    }
+    if (q) {
+      list = list.filter((r) =>
+        cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q))
+      );
+    }
+
+    if (sortCol) {
+      list = [...list].sort((a, b) => {
+        const av = a[sortCol];
+        const bv = b[sortCol];
+        const an = Number(av);
+        const bn = Number(bv);
+        const cmp =
+          !Number.isNaN(an) && !Number.isNaN(bn) && av !== "" && bv !== ""
+            ? an - bn
+            : String(av ?? "").localeCompare(String(bv ?? ""));
+        return sortAsc ? cmp : -cmp;
+      });
+    }
+    return list;
+  }, [rows, cols, activeFilter, filterText, sortCol, sortAsc]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    setViewportHeight(el.clientHeight || 320);
+    const ro = new ResizeObserver((entries) => {
+      const h = entries[0]?.contentRect?.height;
+      if (h) setViewportHeight(h);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [cols.length, rows.length]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+    setScrollTop(0);
+  }, [filterText, sortCol, sortAsc, activeFilter]);
+
+  if (cols.length === 0 || rows.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  const totalRows = processedRows.length;
+  const visibleCount = Math.ceil((viewportHeight || 320) / TABLE_ROW_HEIGHT) + TABLE_OVERSCAN * 2;
+  const startIdx = Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - TABLE_OVERSCAN);
+  const endIdx = Math.min(totalRows, startIdx + visibleCount);
+  const windowRows = processedRows.slice(startIdx, endIdx);
+  const topPad = startIdx * TABLE_ROW_HEIGHT;
+  const bottomPad = Math.max(0, (totalRows - endIdx) * TABLE_ROW_HEIGHT);
+
+  const visibleStart = totalRows === 0 ? 0 : Math.min(totalRows, Math.floor(scrollTop / TABLE_ROW_HEIGHT) + 1);
+  const visibleEnd = totalRows === 0 ? 0 : Math.min(totalRows, Math.ceil((scrollTop + (viewportHeight || 320)) / TABLE_ROW_HEIGHT));
+
+  return (
+    <div className="relative h-full min-h-0 flex flex-col">
+      {rows.length > 5 && (
+        <input
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          placeholder="Filter…"
+          className="absolute -top-8 right-7 group-hover:right-20 z-10 px-2 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px] text-(--color-text-primary) w-28 opacity-80 focus:opacity-100 outline-none focus:border-(--color-accent) transition-all"
+        />
+      )}
+      <div
+        ref={scrollRef}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        className={`w-full flex-1 min-h-0 ${
+          scrollPaused ? "overflow-x-auto overflow-y-hidden" : "overflow-auto"
+        } border border-(--color-border) rounded-lg`}
+      >
+        <table className="w-full text-left border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-(--color-bg-tertiary) text-(--color-text-secondary)">
+            <tr>
+              {cols.map((c) => (
+                <th
+                  key={c}
+                  onClick={() => {
+                    if (sortCol === c) setSortAsc((a) => !a);
+                    else {
+                      setSortCol(c);
+                      setSortAsc(true);
+                    }
+                  }}
+                  className="px-2 py-1 font-medium border-b border-(--color-border) whitespace-nowrap cursor-pointer select-none hover:text-(--color-text-primary)"
+                >
+                  {c} {sortCol === c ? (sortAsc ? "↑" : "↓") : ""}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {totalRows === 0 ? (
+              <tr>
+                <td
+                  colSpan={cols.length}
+                  className="px-2 py-4 text-center text-xs text-(--color-text-muted)"
+                >
+                  No matching rows
+                </td>
+              </tr>
+            ) : (
+              <>
+                {topPad > 0 && (
+                  <tr aria-hidden="true" style={{ height: topPad }}>
+                    <td colSpan={cols.length} className="p-0 border-0" />
+                  </tr>
+                )}
+                {windowRows.map((row, offset) => (
+                  <tr
+                    key={startIdx + offset}
+                    style={{ height: TABLE_ROW_HEIGHT }}
+                    className="border-b border-(--color-border)/50 last:border-b-0 hover:bg-(--color-bg-tertiary)/40"
+                  >
+                    {cols.map((c) => (
+                      <td
+                        key={c}
+                        className="px-2 py-0.5 font-mono text-(--color-text-primary) whitespace-nowrap max-w-[200px] truncate"
+                      >
+                        {row[c] === null || row[c] === undefined ? "NULL" : String(row[c])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {bottomPad > 0 && (
+                  <tr aria-hidden="true" style={{ height: bottomPad }}>
+                    <td colSpan={cols.length} className="p-0 border-0" />
+                  </tr>
+                )}
+              </>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {totalRows > 0 && (
+        <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-(--color-text-muted) font-mono shrink-0">
+          <span>
+            Rows {visibleStart}–{visibleEnd} of {totalRows.toLocaleString()}
+          </span>
+          {totalRows !== rows.length && (
+            <span>Filtered from {rows.length.toLocaleString()}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,6 +2,14 @@ import { User, Github, Mail, GitCommit, Sparkles, ExternalLink, Layers } from "l
 
 const MILESTONES = [
   {
+    version: "v5.0.0",
+    date: "Dec 2026",
+    title: "Interactive SQL BI Dashboards & Data Lineage",
+    summary:
+      "Introduced the initial Dashboard milestone (*.dashboard.json): 12-column responsive grid, 20 ECharts & SVG widget types (KPI, Gauge, Bar/Area/Line, Pie, Treemap, Radar, Heatmap, Calendar, Scatter/Bubble, Funnel, Graph, Sankey, Geo Map, Data Table, Markdown), global template parameters & Grafana-style time macros, cross-filtering, Pin-to-Dashboard, and SQL Data Lineage visualization.",
+    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  },
+  {
     version: "v4.0.0",
     date: "Nov 2026",
     title: "Browser Vector Memory, Ollama Control & Refined UX",
@@ -78,7 +86,7 @@ export default function AboutHistorySection() {
 
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full bg-(--color-accent)/15 text-(--color-accent) border border-(--color-accent)/30 shrink-0">
             <Layers size={12} />
-            <span>Livy UI v4.0.0</span>
+            <span>Livy UI v5.0.0</span>
           </span>
         </div>
 

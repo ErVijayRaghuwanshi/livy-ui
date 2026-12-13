@@ -25,6 +25,13 @@ import {
   assertFileSystemAccessSupported,
 } from "../services/fileSystemService";
 import { computeLineDiff } from "../utils/diffUtils";
+import {
+  DASHBOARD_FILE_EXT,
+  createDefaultDashboard,
+  isDashboardFile,
+  parseDashboardContent,
+  serializeDashboardContent,
+} from "../utils/dashboardSchema";
 
 const SqlFilesContext = createContext(null);
 
@@ -1686,8 +1693,9 @@ export function SqlFilesProvider({ children }) {
   const addFileToFolder = useCallback(async (parentDirHandle, fileName, content) => {
     const parent = parentDirHandle || state.workspace.handle;
     let name = fileName;
+    const isDashboard = name ? isDashboardFile(name) : false;
     const isMarkdown = name ? name.toLowerCase().endsWith(".md") : false;
-    const defaultExt = isMarkdown ? ".md" : ".sql";
+    const defaultExt = isDashboard ? DASHBOARD_FILE_EXT : isMarkdown ? ".md" : ".sql";
     if (!name) {
       const currentFiles = filesRef.current || state.files;
       const existingNames = new Set(currentFiles.map((f) => f.name.toLowerCase()));
@@ -1716,7 +1724,9 @@ export function SqlFilesProvider({ children }) {
         name = `${prefix}${counter}${defaultExt}`;
       }
     }
-    const defaultContent = (name && name.toLowerCase().endsWith(".md"))
+    const defaultContent = isDashboard
+      ? serializeDashboardContent(createDefaultDashboard(name))
+      : (name && name.toLowerCase().endsWith(".md"))
       ? `# Untitled\n\nWrite your documentation, notes, or runbook in Markdown here.\n`
       : "-- Write your SQL here\nSELECT 1;\n";
     const text = content !== undefined ? content : defaultContent;
@@ -1835,15 +1845,22 @@ export function SqlFilesProvider({ children }) {
   const addFile = useCallback(async (payload) => {
     const target = payload?.target; // 'browser' | 'workspace'
     const isUntitledRequested = payload?.isUntitled === true || (!payload?.name && target !== "browser");
-    const fileType = payload?.fileType || (payload?.name?.toLowerCase().endsWith(".md") ? "markdown" : "sql");
+    const fileType =
+      payload?.fileType ||
+      (isDashboardFile(payload?.name)
+        ? "dashboard"
+        : payload?.name?.toLowerCase().endsWith(".md")
+        ? "markdown"
+        : "sql");
     const isMarkdown = fileType === "markdown" || payload?.isMarkdown === true;
-    const defaultExt = isMarkdown ? ".md" : ".sql";
+    const isDashboard = fileType === "dashboard" || isDashboardFile(payload?.name);
+    const defaultExt = isDashboard ? DASHBOARD_FILE_EXT : isMarkdown ? ".md" : ".sql";
 
     let fileName = payload?.name;
     const currentFiles = filesRef.current || state.files;
     const existingNames = new Set(currentFiles.map((f) => f.name.toLowerCase()));
 
-    if (isUntitledRequested) {
+    if (isUntitledRequested && !isDashboard) {
       let counter = 1;
       const ext = isMarkdown ? ".md" : "";
       while (existingNames.has(`untitled-${counter}${ext}`.toLowerCase())) {
@@ -1852,15 +1869,17 @@ export function SqlFilesProvider({ children }) {
       fileName = `Untitled-${counter}${ext}`;
     } else if (!fileName) {
       let counter = 1;
-      const prefix = isMarkdown ? "Note_" : "Query_";
-      const ext = isMarkdown ? ".md" : ".sql";
+      const prefix = isDashboard ? "Dashboard_" : isMarkdown ? "Note_" : "Query_";
+      const ext = defaultExt;
       while (existingNames.has(`${prefix.toLowerCase()}${counter}${ext}`.toLowerCase())) {
         counter++;
       }
       fileName = `${prefix}${counter}${ext}`;
     }
 
-    const defaultContent = isMarkdown
+    const defaultContent = isDashboard
+      ? serializeDashboardContent(createDefaultDashboard(fileName))
+      : isMarkdown
       ? `# Untitled\n\nWrite your documentation, notes, or runbook in Markdown here.\n`
       : "-- Write your SQL here\nSELECT 1;\n";
     const content = payload?.content !== undefined ? payload.content : defaultContent;
@@ -2278,6 +2297,19 @@ export function SqlFilesProvider({ children }) {
     addFileToFolder,
     openSingleFile,
     saveCurrentFileAs,
+    appendWidgetToDashboard: async (dashboardFileId, widget) => {
+      const target = (filesRef.current || state.files).find((f) => f.id === dashboardFileId);
+      if (!target) return null;
+      const { model } = parseDashboardContent(target.content);
+      const updatedModel = {
+        ...model,
+        widgets: [...(model.widgets || []), widget],
+      };
+      const serialized = serializeDashboardContent(updatedModel);
+      dispatch({ type: "UPDATE_CONTENT", payload: { id: target.id, content: serialized } });
+      dispatch({ type: "OPEN_FILE", payload: target.id });
+      return target.id;
+    },
   };
 
   return <SqlFilesContext.Provider value={value}>{children}</SqlFilesContext.Provider>;

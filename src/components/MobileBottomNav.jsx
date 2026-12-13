@@ -1,4 +1,4 @@
-import { Folder, Search, Database, Cpu, Sparkles, Settings } from "lucide-react";
+import { Folder, Search, Database, Cpu, Sparkles, Settings, LayoutDashboard } from "lucide-react";
 
 export default function MobileBottomNav({
   activeTab,
@@ -11,8 +11,13 @@ export default function MobileBottomNav({
   onToggleAiPanel,
   onCloseAiPanel,
   isHiddenOnMobile = false,
+  workspaceMode = "sql",
+  onChangeWorkspaceMode,
 }) {
   const handleSidebarTab = (tab) => {
+    if (workspaceMode !== "sql") {
+      onChangeWorkspaceMode?.("sql");
+    }
     if (isAiPanelOpen && onCloseAiPanel) {
       onCloseAiPanel();
     }
@@ -59,8 +64,16 @@ export default function MobileBottomNav({
       id: "compute",
       label: "Compute",
       icon: Cpu,
-      active: !sidebarCollapsed && activeTab === "compute",
+      active: workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute",
       onClick: () => handleSidebarTab("compute"),
+    },
+    {
+      id: "dashboards",
+      label: "Dashboards",
+      icon: LayoutDashboard,
+      active: workspaceMode === "dashboards",
+      onClick: () =>
+        onChangeWorkspaceMode?.(workspaceMode === "dashboards" ? "sql" : "dashboards"),
     },
     {
       id: "ai",

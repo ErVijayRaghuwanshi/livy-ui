@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles, MoreVertical, AlignLeft, Undo2, Redo2, MessageSquareCode, WrapText, Cpu } from "lucide-react";
+import { Plus, X, FileCode, FileText, Play, Loader2, Settings, Database, HardDrive, Globe, Eye, Columns, Code, Sparkles, MoreVertical, AlignLeft, Undo2, Redo2, MessageSquareCode, WrapText, Cpu, LayoutDashboard } from "lucide-react";
 import { useSqlFiles, SETTINGS_FILE } from "../context/SqlFilesContext";
+import { isDashboardFile } from "../utils/dashboardSchema";
 import { useLivy } from "../context/LivyContext";
 import { DATA_SOURCE_TYPES } from "../utils/constants";
 import { resolveTabEffectiveCompute, getTabComputeKey } from "../utils/computeResolver";
@@ -192,7 +193,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
 
   return (
     <div className="flex items-center bg-(--color-bg-workbench) border-b border-(--color-border) shrink-0 px-1.5 h-10 sm:h-9 gap-1 select-none">
-      {!isActiveMarkdown && (
+      {!isActiveMarkdown && !isDashboardFile(activeFile) && activeFile?.id !== "settings" && (
         <div className="flex items-center gap-1 pr-1.5 border-r border-(--color-border)/60 shrink-0">
           {running ? (
             <button
@@ -268,6 +269,8 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
           >
             {file.id === "settings" ? (
               <Settings size={13} className={`shrink-0 ${file.id === activeTabId ? "text-(--color-accent)" : "text-(--color-text-muted)"}`} />
+            ) : isDashboardFile(file) ? (
+              <LayoutDashboard size={13} className={`shrink-0 ${file.id === activeTabId ? "text-indigo-400" : "text-indigo-400/60"}`} />
             ) : file.isUntitled ? (
               file.name?.toLowerCase().endsWith(".md") ? (
                 <FileText size={13} className={`shrink-0 ${file.id === activeTabId ? "text-sky-400" : "text-sky-400/60"}`} />
@@ -341,7 +344,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
               </span>
             )}
 
-            {!file.isSpecial && file.id !== "settings" && !file.name?.toLowerCase().endsWith(".md") && !file.name?.toLowerCase().endsWith(".markdown") && (() => {
+            {!file.isSpecial && file.id !== "settings" && !isDashboardFile(file) && !file.name?.toLowerCase().endsWith(".md") && !file.name?.toLowerCase().endsWith(".markdown") && (() => {
               const eff = resolveTabEffectiveCompute({
                 file,
                 tabComputeMap,
@@ -419,7 +422,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
       </button>
 
       {/* Compact mobile editor actions menu (< 640px) */}
-      {!isActiveMarkdown && activeFile && activeFile.id !== "settings" && (
+      {!isActiveMarkdown && !isDashboardFile(activeFile) && activeFile && activeFile.id !== "settings" && (
         <div ref={mobileMenuRef} className="sm:hidden ml-auto relative shrink-0 pl-1">
           <button
             onClick={() => setMobileMenuOpen((prev) => !prev)}

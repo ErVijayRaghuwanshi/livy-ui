@@ -42,10 +42,15 @@ export function maskPlaceholdersForValidation(sql) {
     return sql;
   }
 
-  const pattern = /('(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/)|(\$\{[\w.-]+\}|\{\{[\s\S]*?\}\}|\$[a-zA-Z0-9_]+|:[a-zA-Z0-9_]+|@[a-zA-Z0-9_]+)/g;
+  const pattern = /('(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/)|(\{\{\s*__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\)\s*\}\}|\$__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\))|(\$\{[\w.-]+\}|\{\{[\s\S]*?\}\}|\$[a-zA-Z0-9_]+|:[a-zA-Z0-9_]+|@[a-zA-Z0-9_]+)/g;
 
-  return sql.replace(pattern, (match, literal, placeholder) => {
-    if (literal || !placeholder) return match;
+  return sql.replace(pattern, (match, literal, timeMacro, placeholder) => {
+    if (literal) return match;
+    if (timeMacro) {
+      const dummy = "1=1";
+      return dummy + " ".repeat(Math.max(0, timeMacro.length - dummy.length));
+    }
+    if (!placeholder) return match;
     return "_" + "x".repeat(Math.max(0, placeholder.length - 1));
   });
 }

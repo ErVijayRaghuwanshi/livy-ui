@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AlertCircle, Loader2, Table, CheckCircle2, Ban, Clock, FileText, Copy, Check, Download, Search, X, FilterX, Hash, Type, Calendar, ToggleLeft, Binary, List, Braces, ChevronDown, Trash2, Plus, History, Workflow, FileSpreadsheet } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import ExplainPlanView, { isExplainResult, extractPlanText } from "./ExplainPlanView";
+import PinToDashboardButton from "./dashboard/PinToDashboardButton";
 import { useViewport } from "../hooks/useViewport";
 
 export function getColumnType(field) {
@@ -1511,6 +1512,14 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               <>
                 <CopyDropdown formats={copyFormats} className="h-7" hideText={activeWidth < 520} />
                 <DownloadButtons getCsv={buildCsv} getJson={buildJson} className="h-7" hideText={activeWidth < 520} />
+                <PinToDashboardButton
+                  result={{
+                    sql,
+                    executionTime: elapsed,
+                    data: { "application/json": data },
+                  }}
+                  hideText={activeWidth < 520}
+                />
               </>
             );
           })()}

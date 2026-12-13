@@ -1,0 +1,980 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Activity, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Copy, AlignLeft, CheckCircle2 } from "lucide-react";
+import Editor from "@monaco-editor/react";
+import { v4 as uuidv4 } from "uuid";
+import { useSqlFiles } from "../../context/SqlFilesContext";
+import { useLivy } from "../../context/LivyContext";
+import {
+  parseDashboardContent,
+  serializeDashboardContent,
+} from "../../utils/dashboardSchema";
+import { runDashboardWidgetQuery, removeParameterFromSql } from "../../utils/dashboardRunner";
+import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
+import WidgetCard from "./WidgetCard";
+import WidgetEditorModal from "./WidgetEditorModal";
+import DataLineageView from "./DataLineageView";
+import OperationalOverview from "./OperationalOverview";
+import DashboardSettingsView from "./DashboardSettingsView";
+import TimeRangePicker from "./TimeRangePicker";
+
+export default function DashboardView({
+  file,
+  dashboards = [],
+  sidebarOpen = true,
+  onOpenSidebar,
+  onSelectDashboard,
+  onOpenInSqlEditor,
+}) {
+  const { updateContent } = useSqlFiles();
+  const { hosts, activeHost, sessionId, sessionState, isServerReachable } = useLivy();
+
+  const [subTab, setSubTab] = useState("bi"); // "bi" | "lineage" | "ops" | "settings"
+  const [globalSettings, setGlobalSettings] = useState(() => getGlobalDashboardSettings());
+
+  useEffect(() => {
+    const onSettingsChanged = (e) => {
+      setGlobalSettings(e?.detail || getGlobalDashboardSettings());
+    };
+    window.addEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+    return () => window.removeEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+  }, []);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [showJsonSource, setShowJsonSource] = useState(false);
+  const [refreshSec, setRefreshSec] = useState(0);
+  const [runtimeByWidget, setRuntimeByWidget] = useState({});
+  const [editingWidget, setEditingWidget] = useState(null);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [maximizedWidget, setMaximizedWidget] = useState(null);
+  const [lineageFocusWidgetId, setLineageFocusWidgetId] = useState(null);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState(null);
+  const [refreshProgress, setRefreshProgress] = useState(null);
+  const [draggedWidgetId, setDraggedWidgetId] = useState(null);
+  const [dragOverWidgetId, setDragOverWidgetId] = useState(null);
+  const [crossFilter, setCrossFilter] = useState(null);
+  const dragOverRef = useRef(null);
+
+  const { model, error: parseError } = useMemo(
+    () => parseDashboardContent(file?.content),
+    [file?.content]
+  );
+
+  const [titleDraft, setTitleDraft] = useState(model.title);
+  const [paramValues, setParamValues] = useState(model.parameters || {});
+  const [timeRange, setTimeRange] = useState(
+    model.timeRange || { preset: "all", from: null, to: null }
+  );
+  const [addingParam, setAddingParam] = useState(false);
+  const [newParamKey, setNewParamKey] = useState("");
+  const [newParamVal, setNewParamVal] = useState("");
+  const [paramsDirty, setParamsDirty] = useState(false);
+  const [jsonCopied, setJsonCopied] = useState(false);
+
+  useEffect(() => {
+    setTitleDraft(model.title);
+    setParamValues(model.parameters || {});
+    setTimeRange(model.timeRange || { preset: "all", from: null, to: null });
+    setRefreshSec(model.refreshIntervalSec || 0);
+  }, [file?.id, model.title, model.parameters, model.timeRange, model.refreshIntervalSec]);
+
+  const commitModel = useCallback(
+    (nextModel) => {
+      if (!file?.id) return;
+      updateContent(file.id, serializeDashboardContent(nextModel));
+    },
+    [file?.id, updateContent]
+  );
+
+  const commitTitle = () => {
+    const clean = titleDraft.trim() || "Untitled Dashboard";
+    if (clean !== model.title) {
+      commitModel({ ...model, title: clean });
+    }
+  };
+
+  const autoRanKeyRef = useRef(null);
+  const visibleIdsRef = useRef(new Set());
+  const queryVersionRef = useRef(0);
+  const fetchedVersionRef = useRef({});
+  const isDrainingRef = useRef(false);
+  const activeTimeRangeRef = useRef(null);
+  const widgetsRef = useRef(model.widgets || []);
+  widgetsRef.current = model.widgets || [];
+
+  const runWidget = useCallback(
+    async (widget, overrideTimeRange = null) => {
+      if (!widget || widget.type === "markdown") return;
+      setRuntimeByWidget((prev) => ({
+        ...prev,
+        [widget.id]: { ...(prev[widget.id] || {}), loading: true, error: null },
+      }));
+      try {
+        const result = await runDashboardWidgetQuery({
+          widget,
+          parameters: paramValues,
+          timeRange: overrideTimeRange || timeRange,
+          hosts,
+          activeHost,
+          sessionId,
+          sessionState,
+        });
+        setRuntimeByWidget((prev) => ({
+          ...prev,
+          [widget.id]: { loading: false, error: null, result },
+        }));
+        setLastRefreshedAt(new Date().toLocaleTimeString());
+      } catch (err) {
+        setRuntimeByWidget((prev) => ({
+          ...prev,
+          [widget.id]: {
+            ...(prev[widget.id] || {}),
+            loading: false,
+            error: err?.message || "Query execution failed",
+          },
+        }));
+      }
+    },
+    [paramValues, timeRange, hosts, activeHost, sessionId, sessionState]
+  );
+
+  const runWidgetRef = useRef(runWidget);
+  runWidgetRef.current = runWidget;
+
+  const drainVisibleQueue = useCallback(async () => {
+    if (isDrainingRef.current) return;
+    isDrainingRef.current = true;
+    try {
+      while (true) {
+        const targetVersion = queryVersionRef.current;
+        if (targetVersion <= 0) break;
+
+        const visibleSqlWidgets = (widgetsRef.current || []).filter(
+          (w) => w.type !== "markdown" && visibleIdsRef.current.has(w.id)
+        );
+        const nextWidget = visibleSqlWidgets.find(
+          (w) => (fetchedVersionRef.current[w.id] || 0) < targetVersion
+        );
+        if (!nextWidget) break;
+
+        const doneCount = visibleSqlWidgets.filter(
+          (w) => (fetchedVersionRef.current[w.id] || 0) >= targetVersion
+        ).length;
+        setRefreshProgress({ done: doneCount, total: visibleSqlWidgets.length });
+
+        fetchedVersionRef.current[nextWidget.id] = targetVersion;
+        await runWidgetRef.current(nextWidget, activeTimeRangeRef.current);
+      }
+    } finally {
+      isDrainingRef.current = false;
+      setRefreshProgress(null);
+    }
+  }, []);
+
+  const runAllWidgets = useCallback(
+    async (overrideTimeRange = null) => {
+      setParamsDirty(false);
+      queryVersionRef.current += 1;
+      activeTimeRangeRef.current = overrideTimeRange || null;
+      await drainVisibleQueue();
+    },
+    [drainVisibleQueue]
+  );
+
+  const handleWidgetVisibilityChange = useCallback(
+    (widgetId, isVisible) => {
+      if (isVisible) {
+        visibleIdsRef.current.add(widgetId);
+        if (
+          queryVersionRef.current > 0 &&
+          (fetchedVersionRef.current[widgetId] || 0) < queryVersionRef.current
+        ) {
+          drainVisibleQueue();
+        }
+      } else {
+        visibleIdsRef.current.delete(widgetId);
+      }
+    },
+    [drainVisibleQueue]
+  );
+
+  useEffect(() => {
+    queryVersionRef.current = 0;
+    fetchedVersionRef.current = {};
+  }, [file?.id]);
+
+  useEffect(() => {
+    if (!file?.id) return;
+    const isDoris =
+      activeHost?.type === "doris" || activeHost?.engine === "doris";
+    const isReady = isDoris
+      ? isServerReachable !== false
+      : sessionState === "idle" && sessionId !== null;
+    if (!isReady) return;
+
+    const runKey = `${file.id}:${activeHost?.id || "default"}`;
+    if (autoRanKeyRef.current === runKey) return;
+    autoRanKeyRef.current = runKey;
+
+    if (globalSettings.autoRunOnOpen !== false) {
+      runAllWidgets();
+    }
+  }, [file?.id, activeHost?.id, activeHost?.type, activeHost?.engine, isServerReachable, sessionState, sessionId, runAllWidgets, globalSettings.autoRunOnOpen]);
+
+  useEffect(() => {
+    if (!refreshSec || refreshSec <= 0) return;
+    const timer = setInterval(() => {
+      runAllWidgets();
+    }, refreshSec * 1000);
+    return () => clearInterval(timer);
+  }, [refreshSec, runAllWidgets]);
+
+  const handleSaveWidget = (nextWidget) => {
+    const existingIdx = (model.widgets || []).findIndex((w) => w.id === nextWidget.id);
+    const nextWidgets =
+      existingIdx >= 0
+        ? model.widgets.map((w, idx) => (idx === existingIdx ? nextWidget : w))
+        : [...(model.widgets || []), nextWidget];
+    commitModel({ ...model, widgets: nextWidgets });
+    setIsEditorOpen(false);
+    setEditingWidget(null);
+  };
+
+  const handleDeleteWidget = (widgetId) => {
+    commitModel({
+      ...model,
+      widgets: (model.widgets || []).filter((w) => w.id !== widgetId),
+    });
+  };
+
+  const handleMoveWidget = (widgetId, delta) => {
+    const list = [...(model.widgets || [])];
+    const idx = list.findIndex((w) => w.id === widgetId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    const [item] = list.splice(idx, 1);
+    list.splice(target, 0, item);
+    commitModel({ ...model, widgets: list });
+  };
+
+  const handleReorderWidgets = (sourceId, targetId) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const list = [...(model.widgets || [])];
+    const fromIdx = list.findIndex((w) => w.id === sourceId);
+    const toIdx = list.findIndex((w) => w.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [item] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, item);
+    commitModel({ ...model, widgets: list });
+  };
+
+  const layoutMode = model.layoutMode === "auto" ? "auto" : "grid";
+
+  const handleStartPanelDrag = useCallback(
+    (e, sourceId) => {
+      if (!isEditMode || !sourceId) return;
+      e.preventDefault();
+      setDraggedWidgetId(sourceId);
+      dragOverRef.current = null;
+
+      const onPointerMove = (moveEvt) => {
+        const els = document.elementsFromPoint(moveEvt.clientX, moveEvt.clientY);
+        const cardEl = els.find((el) => el.getAttribute?.("data-widget-id"));
+        const targetId = cardEl?.getAttribute("data-widget-id") || null;
+        if (targetId && targetId !== sourceId) {
+          dragOverRef.current = targetId;
+          setDragOverWidgetId(targetId);
+        } else {
+          dragOverRef.current = null;
+          setDragOverWidgetId(null);
+        }
+      };
+
+      const onPointerUp = () => {
+        const targetId = dragOverRef.current;
+        if (targetId && targetId !== sourceId) {
+          handleReorderWidgets(sourceId, targetId);
+        }
+        setDraggedWidgetId(null);
+        setDragOverWidgetId(null);
+        dragOverRef.current = null;
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+      };
+
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+    },
+    [isEditMode, handleReorderWidgets]
+  );
+
+  const handleResizeWidget = (widgetId, nextLayout) => {
+    const nextWidgets = (model.widgets || []).map((w) =>
+      w.id === widgetId
+        ? { ...w, layout: { ...(w.layout || {}), ...nextLayout } }
+        : w
+    );
+    commitModel({ ...model, widgets: nextWidgets });
+  };
+
+  const handleDuplicateWidget = (widget) => {
+    const copy = {
+      ...widget,
+      id: uuidv4(),
+      title: `${widget.title || "Widget"} (Copy)`,
+    };
+    const list = [...(model.widgets || [])];
+    const idx = list.findIndex((w) => w.id === widget.id);
+    list.splice(idx >= 0 ? idx + 1 : list.length, 0, copy);
+    commitModel({ ...model, widgets: list });
+  };
+
+  const handleSelectFilter = useCallback(
+    (field, value, sourceWidgetId) => {
+      if (!field) return;
+      const isSame =
+        crossFilter &&
+        crossFilter.field === field &&
+        String(crossFilter.value) === String(value);
+      const nextFilter = isSame ? null : { field, value, sourceWidgetId };
+      setCrossFilter(nextFilter);
+
+      // Re-run any widgets whose SQL binds {{field}}
+      if (nextFilter) {
+        const nextParams = { ...paramValues, [field]: String(value) };
+        const pattern = new RegExp(`(\\{\\{\\s*${field}\\s*\\}\\}|\\$\\{${field}\\}|\\$${field}\\b)`);
+        (model.widgets || []).forEach((w) => {
+          if (w.type !== "markdown" && pattern.test(w.sql || "")) {
+            runDashboardWidgetQuery({
+              widget: w,
+              parameters: nextParams,
+              hosts,
+              activeHost,
+              sessionId,
+              sessionState,
+            })
+              .then((result) =>
+                setRuntimeByWidget((prev) => ({
+                  ...prev,
+                  [w.id]: { loading: false, error: null, result },
+                }))
+              )
+              .catch(() => {});
+          }
+        });
+      }
+    },
+    [crossFilter, paramValues, model.widgets, hosts, activeHost, sessionId, sessionState]
+  );
+
+  const handleParamChange = (key, val) => {
+    const nextParams = { ...paramValues, [key]: val };
+    setParamValues(nextParams);
+    setParamsDirty(true);
+    commitModel({ ...model, parameters: nextParams });
+  };
+
+  const handleAddParam = (e) => {
+    e.preventDefault();
+    const cleanKey = newParamKey.trim().replace(/[^a-zA-Z0-9_]/g, "");
+    if (!cleanKey) return;
+    const nextParams = { ...paramValues, [cleanKey]: newParamVal };
+    setParamValues(nextParams);
+    commitModel({ ...model, parameters: nextParams });
+    setNewParamKey("");
+    setNewParamVal("");
+    setAddingParam(false);
+  };
+
+  const handleRemoveParam = (key) => {
+    const nextParams = { ...paramValues };
+    delete nextParams[key];
+    setParamValues(nextParams);
+    setParamsDirty(true);
+    if (crossFilter && crossFilter.field === key) {
+      setCrossFilter(null);
+    }
+    const nextWidgets = (model.widgets || []).map((w) =>
+      w.type === "markdown" || !w.sql
+        ? w
+        : { ...w, sql: removeParameterFromSql(w.sql, key) }
+    );
+    commitModel({ ...model, parameters: nextParams, widgets: nextWidgets });
+  };
+
+  return (
+    <div className="flex flex-col flex-1 min-h-0 bg-(--color-bg-primary) overflow-hidden">
+      {/* Frozen Grafana-style Top Toolbar */}
+      <div className="shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 pt-3 pb-2.5 border-b border-(--color-border) bg-(--color-bg-primary)">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {!sidebarOpen && onOpenSidebar && (
+            <button
+              type="button"
+              onClick={onOpenSidebar}
+              className="hidden sm:inline-flex p-1 rounded-md hover:bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer shrink-0"
+              title="Show Dashboards Sidebar"
+            >
+              <PanelLeftOpen size={14} />
+            </button>
+          )}
+          {!sidebarOpen && dashboards.length > 1 && onSelectDashboard && (
+            <select
+              value={file?.id || ""}
+              onChange={(e) => onSelectDashboard(e.target.value)}
+              className="px-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-xs max-w-[150px] shrink-0"
+              title="Switch Dashboard"
+            >
+              {dashboards.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name.replace(/\.dashboard\.json$/i, "")}
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            value={titleDraft}
+            readOnly={!isEditMode}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur();
+              }
+            }}
+            title={
+              isEditMode
+                ? "Click to rename dashboard"
+                : model.description || model.title
+            }
+            className={`min-w-0 w-auto max-w-sm text-[15px] font-semibold text-(--color-text-primary) bg-transparent border border-transparent rounded px-1.5 -ml-1.5 py-0.5 outline-none truncate ${
+              isEditMode
+                ? "hover:border-(--color-border) focus:border-(--color-accent)"
+                : "cursor-default"
+            }`}
+          />
+          {lastRefreshedAt && (
+            <span
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] text-(--color-text-muted) shrink-0"
+              title={`Last refreshed at ${lastRefreshedAt}`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-(--color-success)" />
+              {lastRefreshedAt}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Segmented View Switcher */}
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-secondary) border border-(--color-border)">
+            <button
+              type="button"
+              onClick={() => setSubTab("bi")}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                subTab === "bi"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              <LayoutGrid size={12} />
+              Canvas
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("lineage")}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                subTab === "lineage"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              <GitBranch size={12} />
+              Lineage
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("ops")}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                subTab === "ops"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              <Activity size={12} />
+              Ops
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("settings")}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                subTab === "settings"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Dashboard & Global Settings"
+            >
+              <Settings size={12} />
+              Settings
+            </button>
+          </div>
+
+          {/* Grafana-style Time Range Picker + Split Refresh */}
+          {subTab === "bi" && !showJsonSource && (
+            <>
+              <TimeRangePicker
+                value={timeRange}
+                onChange={(nextRange) => {
+                  setTimeRange(nextRange);
+                  commitModel({ ...model, timeRange: nextRange });
+                  runAllWidgets(nextRange);
+                }}
+              />
+              <div className="inline-flex items-center rounded-lg border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden text-xs">
+                <button
+                  type="button"
+                  onClick={() => runAllWidgets()}
+                  disabled={Boolean(refreshProgress)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer disabled:opacity-60 border-r border-(--color-border)"
+                  title="Refresh all panels"
+                >
+                  <RefreshCw size={12} className={refreshProgress ? "animate-spin" : ""} />
+                  <span>
+                    {refreshProgress
+                      ? `${refreshProgress.done + 1}/${refreshProgress.total}`
+                      : "Refresh"}
+                  </span>
+                </button>
+                <select
+                  value={refreshSec}
+                  onChange={(e) => {
+                    const sec = Number(e.target.value) || 0;
+                    setRefreshSec(sec);
+                    commitModel({ ...model, refreshIntervalSec: sec });
+                  }}
+                  className="px-1.5 py-1 bg-transparent text-(--color-text-secondary) hover:text-(--color-text-primary) outline-none cursor-pointer"
+                  title="Auto-refresh interval"
+                >
+                  <option value={0}>Off</option>
+                  <option value={15}>15s</option>
+                  <option value={30}>30s</option>
+                  <option value={60}>1m</option>
+                  <option value={300}>5m</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          {isEditMode && subTab === "bi" && !showJsonSource && (
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-xs">
+              <button
+                type="button"
+                onClick={() => commitModel({ ...model, layoutMode: "grid" })}
+                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  layoutMode === "grid"
+                    ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
+                    : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                }`}
+                title="12-column free-style Grid layout"
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => commitModel({ ...model, layoutMode: "auto" })}
+                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  layoutMode === "auto"
+                    ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
+                    : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                }`}
+                title="Responsive Auto-flow layout"
+              >
+                Auto
+              </button>
+            </div>
+          )}
+
+          {isEditMode && subTab === "bi" && !showJsonSource && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingWidget(null);
+                setIsEditorOpen(true);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+            >
+              <Plus size={13} />
+              Add
+            </button>
+          )}
+
+          {isEditMode && (
+            <button
+              type="button"
+              onClick={() => setShowJsonSource((v) => !v)}
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border cursor-pointer ${
+                showJsonSource
+                  ? "bg-(--color-bg-elevated) border-(--color-accent) text-(--color-text-primary)"
+                  : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary)"
+              }`}
+              title="Toggle raw dashboard JSON"
+            >
+              <Code2 size={12} />
+              JSON
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const exitingEdit = isEditMode;
+              setIsEditMode((v) => !v);
+              if (exitingEdit) {
+                setShowJsonSource(false);
+                if (paramsDirty) runAllWidgets();
+              }
+            }}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+              isEditMode
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
+                : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+            }`}
+            title={isEditMode ? "Finish editing layout" : "Edit dashboard (add, drag, resize panels)"}
+          >
+            {isEditMode ? <Check size={12} /> : <Pencil size={11} />}
+            {isEditMode ? "Done" : "Edit"}
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Dashboard Content */}
+      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 space-y-3">
+      {parseError && (
+        <div className="flex items-center gap-2 p-2.5 rounded-lg border border-(--color-error)/40 bg-(--color-error)/10 text-xs text-(--color-error)">
+          <AlertCircle size={14} />
+          <span>Dashboard JSON parse warning: {parseError}</span>
+        </div>
+      )}
+
+      {showJsonSource ? (
+        <div className="flex flex-col flex-1 min-h-[420px] rounded-xl border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-(--color-border) bg-(--color-bg-secondary) text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-(--color-text-muted)">{file?.name}</span>
+              {parseError ? (
+                <span className="inline-flex items-center gap-1 text-(--color-error)">
+                  <AlertCircle size={12} />
+                  Invalid JSON
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-(--color-success)">
+                  <CheckCircle2 size={12} />
+                  Valid JSON
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    const formatted = JSON.stringify(JSON.parse(file?.content || "{}"), null, 2) + "\n";
+                    updateContent(file.id, formatted);
+                  } catch {}
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) text-(--color-text-primary) border border-(--color-border) cursor-pointer"
+                title="Format JSON (2-space indent)"
+              >
+                <AlignLeft size={12} />
+                Format
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(file?.content || "");
+                  setJsonCopied(true);
+                  setTimeout(() => setJsonCopied(false), 1500);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) text-(--color-text-primary) border border-(--color-border) cursor-pointer"
+                title="Copy Dashboard JSON"
+              >
+                {jsonCopied ? <Check size={12} className="text-(--color-success)" /> : <Copy size={12} />}
+                {jsonCopied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 min-h-[380px]">
+            <Editor
+              height="100%"
+              language="json"
+              theme={
+                typeof document !== "undefined" &&
+                document.documentElement.classList.contains("light")
+                  ? "light"
+                  : "vs-dark"
+              }
+              value={file?.content || ""}
+              onChange={(val) => updateContent(file.id, val ?? "")}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 12,
+                tabSize: 2,
+                wordWrap: "on",
+                folding: true,
+                formatOnPaste: true,
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+              }}
+            />
+          </div>
+        </div>
+      ) : subTab === "lineage" ? (
+        <DataLineageView
+          dashboardModel={model}
+          initialSelectedWidgetId={lineageFocusWidgetId}
+          onJumpToWidget={(widgetId) => {
+            setSubTab("bi");
+            setIsEditMode(true);
+            const found = (model.widgets || []).find((w) => w.id === widgetId);
+            if (found) {
+              setEditingWidget(found);
+              setIsEditorOpen(true);
+            }
+          }}
+        />
+      ) : subTab === "ops" ? (
+        <OperationalOverview
+          widgets={model.widgets}
+          runtimeByWidget={runtimeByWidget}
+        />
+      ) : subTab === "settings" ? (
+        <DashboardSettingsView
+          model={model}
+          paramValues={paramValues}
+          onCommitModel={(nextModel) => commitModel(nextModel)}
+          onAddParam={(cleanKey, val) => {
+            const nextParams = { ...paramValues, [cleanKey]: val };
+            setParamValues(nextParams);
+            setParamsDirty(true);
+            commitModel({ ...model, parameters: nextParams });
+          }}
+          onChangeParam={(key, val) => handleParamChange(key, val)}
+          onRemoveParam={(key) => handleRemoveParam(key)}
+          onClearCachedResults={() => {
+            const cleanedWidgets = (model.widgets || []).map((w) => {
+              const { cachedResult, ...rest } = w;
+              return rest;
+            });
+            commitModel({ ...model, widgets: cleanedWidgets });
+          }}
+        />
+      ) : (
+        <>
+          {/* Slim Variable & Cross-Filter Strip (only rendered when needed) */}
+          {(crossFilter || Object.keys(paramValues).length > 0 || isEditMode) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {crossFilter && (
+                <div
+                  title={`Cross-filtering table widgets & queries using {{${crossFilter.field}}}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-(--color-accent)/15 border border-(--color-accent)/40 text-(--color-accent)"
+                >
+                  <span className="font-mono">
+                    {crossFilter.field} = {String(crossFilter.value)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCrossFilter(null)}
+                    className="hover:text-white cursor-pointer"
+                    title="Clear cross-filter"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )}
+
+              {Object.entries(paramValues).map(([key, val]) => (
+                <div
+                  key={key}
+                  className="inline-flex items-center rounded-md border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden"
+                >
+                  <span className="px-2 py-1 text-[11px] font-mono text-(--color-text-muted) bg-(--color-bg-tertiary)/60 border-r border-(--color-border)">
+                    {key}
+                  </span>
+                  <input
+                    value={val}
+                    onChange={(e) => handleParamChange(key, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.currentTarget.blur();
+                        runAllWidgets();
+                      }
+                    }}
+                    title="Edit variable and press Enter to refresh panels"
+                    style={{ width: `${Math.max(5, String(val ?? "").length + 2)}ch` }}
+                    className="min-w-[3.5rem] max-w-[12rem] px-2 py-1 bg-transparent text-(--color-text-primary) font-mono outline-none"
+                  />
+                  {isEditMode && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveParam(key)}
+                      className="pr-1.5 text-(--color-text-muted) hover:text-(--color-error) cursor-pointer"
+                      title={`Remove {{${key}}}`}
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+              ))}
+
+              {paramsDirty && (
+                <button
+                  type="button"
+                  onClick={() => runAllWidgets()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-(--color-accent) text-white font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+                  title="Apply updated variable values and refresh panels"
+                >
+                  <RefreshCw size={11} />
+                  Apply
+                </button>
+              )}
+
+              {isEditMode && (addingParam ? (
+                <form onSubmit={handleAddParam} className="inline-flex items-center gap-1.5">
+                  <input
+                    autoFocus
+                    value={newParamKey}
+                    onChange={(e) => setNewParamKey(e.target.value)}
+                    placeholder="var"
+                    className="w-20 px-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                  <input
+                    value={newParamVal}
+                    onChange={(e) => setNewParamVal(e.target.value)}
+                    placeholder="value"
+                    className="w-20 px-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                  <button
+                    type="submit"
+                    className="px-2 py-1 rounded-md bg-(--color-accent) text-white cursor-pointer"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddingParam(false)}
+                    className="px-1.5 py-1 rounded-md bg-(--color-bg-tertiary) text-(--color-text-muted) cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingParam(true)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary) border border-dashed border-(--color-border) cursor-pointer"
+                  title="Add template variable {{var}}"
+                >
+                  <Plus size={11} />
+                  Variable
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Responsive Auto or 12-Column Grafana Grid */}
+          <div
+            className={
+              layoutMode === "grid"
+                ? "grid grid-cols-1 lg:grid-cols-12 lg:auto-rows-[44px] grid-flow-dense gap-3"
+                : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            }
+          >
+            {(model.widgets || []).map((widget) => (
+              <WidgetCard
+                key={widget.id}
+                widget={widget}
+                runtimeState={runtimeByWidget[widget.id]}
+                activeFilter={crossFilter}
+                onSelectFilter={handleSelectFilter}
+                layoutMode={layoutMode}
+                compactCards={Boolean(globalSettings.compactCards)}
+                showInfoIcon={globalSettings.showWidgetInfoIcon !== false}
+                zoomPaused={Boolean(globalSettings.pausePanelZoom)}
+                isEditMode={isEditMode}
+                isDragging={draggedWidgetId === widget.id}
+                isDragOver={dragOverWidgetId === widget.id && draggedWidgetId !== widget.id}
+                onStartDrag={handleStartPanelDrag}
+                onResize={handleResizeWidget}
+                onRefresh={runWidget}
+                onMove={handleMoveWidget}
+                onDuplicate={handleDuplicateWidget}
+                onMaximize={(w) => setMaximizedWidget(w)}
+                onEdit={(w) => {
+                  setEditingWidget(w);
+                  setIsEditorOpen(true);
+                }}
+                onOpenInSqlEditor={onOpenInSqlEditor}
+                onDelete={handleDeleteWidget}
+                onVisibilityChange={handleWidgetVisibilityChange}
+                onInspectLineage={(widgetId) => {
+                  setLineageFocusWidgetId(widgetId);
+                  setSubTab("lineage");
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Maximized Widget Modal */}
+      {maximizedWidget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          onClick={() => setMaximizedWidget(null)}
+        >
+          <div
+            className="w-full max-w-4xl rounded-xl border border-(--color-border) bg-(--color-bg-primary) p-4 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setMaximizedWidget(null)}
+                className="p-1.5 rounded-lg bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+                title="Close Focus View"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <WidgetCard
+              widget={maximizedWidget}
+              runtimeState={runtimeByWidget[maximizedWidget.id]}
+              isMaximizedView={true}
+              zoomPaused={false}
+              onRefresh={runWidget}
+              onEdit={(w) => {
+                setMaximizedWidget(null);
+                setEditingWidget(w);
+                setIsEditorOpen(true);
+              }}
+              onInspectLineage={(widgetId) => {
+                setMaximizedWidget(null);
+                setLineageFocusWidgetId(widgetId);
+                setSubTab("lineage");
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      <WidgetEditorModal
+        isOpen={isEditorOpen}
+        widget={editingWidget}
+        parameters={paramValues}
+        timeRange={timeRange}
+        onClose={() => {
+          setIsEditorOpen(false);
+          setEditingWidget(null);
+        }}
+        onSave={handleSaveWidget}
+      />
+      </div>
+    </div>
+  );
+}

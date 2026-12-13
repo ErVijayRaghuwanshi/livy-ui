@@ -24,13 +24,18 @@ import {
   Globe,
   Database,
   ArrowRight,
+  LayoutDashboard,
 } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useToast } from "./Toast";
 import WorkspaceModal from "./WorkspaceModal";
+import { createDefaultDashboard, isDashboardFile, serializeDashboardContent } from "../utils/dashboardSchema";
 
 function FileItemIcon({ fileName = "", isActive = false, isOpen = false, size = 13 }) {
   const lower = fileName.toLowerCase();
+  if (isDashboardFile(lower)) {
+    return <LayoutDashboard size={size} className={`shrink-0 ${isActive ? "text-indigo-400" : isOpen ? "text-indigo-400/85" : "text-indigo-400/65"}`} />;
+  }
   if (lower.endsWith(".md")) {
     return <FileText size={size} className={`shrink-0 ${isActive ? "text-sky-400" : isOpen ? "text-sky-400/80" : "text-sky-400/60"}`} />;
   }
@@ -436,11 +441,14 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
       // VS Code style: resolve file type dynamically from the extension the user typed!
       const fileName = trimmed;
       const lower = fileName.toLowerCase();
+      const isDash = isDashboardFile(lower);
       const isMd = lower.endsWith(".md") || lower === "readme" || lower.startsWith("readme.");
       const isJson = lower.endsWith(".json");
       const isSql = lower.endsWith(".sql") || lower.endsWith(".sparksql") || lower.endsWith(".hql");
       const baseName = fileName.replace(/\.[^.]+$/, "");
-      const initialContent = isMd
+      const initialContent = isDash
+        ? serializeDashboardContent(createDefaultDashboard(baseName))
+        : isMd
         ? `# ${baseName}\n\nWrite your documentation, notes, or runbook here.\n`
         : isJson
         ? "{\n  \n}\n"
@@ -456,7 +464,7 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
             name: fileName,
             content: initialContent,
             target: "browser",
-            fileType: isMd ? "markdown" : isSql ? "sql" : "plaintext",
+            fileType: isDash ? "dashboard" : isMd ? "markdown" : isSql ? "sql" : "plaintext",
           });
         }
         addToast("ok", `Created "${fileName}"`, null, "File Created");
@@ -899,6 +907,13 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                 <FolderPlus size={14} />
               </button>
             )}
+            <button
+              onClick={() => addFile({ fileType: "dashboard" })}
+              className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-indigo-400 transition-colors cursor-pointer"
+              title="New Dashboard (*.dashboard.json)"
+            >
+              <LayoutDashboard size={14} />
+            </button>
             <button
               onClick={() => handleStartCreate(workspace.isConnected ? workspace.handle : null, "", "file")}
               className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-accent) transition-colors cursor-pointer"

@@ -23,6 +23,9 @@ import { useSettings } from "./context/SettingsContext";
 import { AiProvider } from "./context/AiContext";
 import AiChatPanel from "./components/AiChat/AiChatPanel";
 import PwaUpdateNotifier from "./components/PwaUpdateNotifier";
+import DashboardView from "./components/dashboard/DashboardView";
+import DashboardsWorkspace from "./components/dashboard/DashboardsWorkspace";
+import { isDashboardFile } from "./utils/dashboardSchema";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useViewport } from "./hooks/useViewport";
 
@@ -38,6 +41,7 @@ export default function App() {
     openFiles,
     activeTabId,
     setActiveTab,
+    closeFile,
     addFile,
     removeFile,
     saveFile,
@@ -50,7 +54,45 @@ export default function App() {
   } = useSqlFiles();
 
   const [activeGames, setActiveGames] = useState({});
-  const [pendingGame, setPendingGame] = useState(null); // 'bounce' | 'snake' | null
+  const [pendingGame, setPendingGame] = useState(null);
+  const [workspaceMode, setWorkspaceMode] = useState(() => {
+    try {
+      return localStorage.getItem("livy-workspace-mode") || "sql";
+    } catch {
+      return "sql";
+    }
+  });
+  const [selectedDashboardId, setSelectedDashboardId] = useState(() => {
+    try {
+      return localStorage.getItem("livy-selected-dashboard-id") || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (selectedDashboardId) {
+        localStorage.setItem("livy-selected-dashboard-id", selectedDashboardId);
+      } else {
+        localStorage.removeItem("livy-selected-dashboard-id");
+      }
+    } catch {}
+  }, [selectedDashboardId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("livy-workspace-mode", workspaceMode);
+    } catch {}
+  }, [workspaceMode]);
+
+  useEffect(() => {
+    if (activeFile && isDashboardFile(activeFile)) {
+      setSelectedDashboardId(activeFile.id);
+      setWorkspaceMode("dashboards");
+      closeFile(activeFile.id);
+    }
+  }, [activeFile, closeFile]); // 'bounce' | 'snake' | null
   const { isMobile, isCompact } = useViewport();
 
   const handleTriggerBounce = useCallback(() => {
@@ -762,6 +804,8 @@ export default function App() {
           });
         }}
         isHiddenOnMobile={hideMobileChrome}
+        workspaceMode={workspaceMode}
+        onChangeWorkspaceMode={setWorkspaceMode}
       />
 
       <div className={`flex flex-1 min-h-0 bg-(--color-bg-workbench) ${isSidebarDragging || isAiDragging ? "select-none" : ""}`}>
@@ -783,6 +827,8 @@ export default function App() {
           onOpenSettings={() => handleOpenSettings("commonlyUsed")}
           onOpenWorkspaceModal={() => setShowWorkspaceModal(true)}
           isAiPanelOpen={isAiPanelOpen}
+          workspaceMode={workspaceMode}
+          onChangeWorkspaceMode={setWorkspaceMode}
           onToggleAiPanel={() => {
             setIsAiPanelOpen((p) => {
               const next = !p;
@@ -796,6 +842,21 @@ export default function App() {
 
         {/* Floating Workspace Islands Container */}
         <div className="flex flex-1 min-h-0 min-w-0 p-[2px] gap-0 overflow-hidden">
+          {workspaceMode === "dashboards" ? (
+            <DashboardsWorkspace
+              selectedDashboardId={selectedDashboardId}
+              onSelectDashboard={setSelectedDashboardId}
+              onOpenInSqlEditor={async (sql, title) => {
+                await addFile({
+                  name: `${(title || "widget").replace(/[^a-zA-Z0-9_-]/g, "_")}.sql`,
+                  content: sql || "-- Empty query\nSELECT 1;\n",
+                  target: "browser",
+                });
+                setWorkspaceMode("sql");
+              }}
+            />
+          ) : (
+            <>
           {/* Sidebar tabs: Slide-over overlay drawer on phone/tablet (< 1024px), inline on desktop */}
           {isCompact ? (
             !sidebarCollapsed && (
@@ -916,6 +977,8 @@ export default function App() {
                       setActiveGames((prev) => ({ ...prev, [activeFile.id]: null }));
                     }}
                   />
+                ) : isDashboardFile(activeFile) ? (
+                  <DashboardView file={activeFile} />
                 ) : (
                   <SqlEditor
                     ref={editorRef}
@@ -982,6 +1045,7 @@ export default function App() {
                 <WelcomeScreen
                   onCreateFile={() => addFile()}
                   onCreateMarkdownFile={() => addFile({ fileType: "markdown" })}
+                  onCreateDashboardFile={() => addFile({ fileType: "dashboard" })}
                   onFocusFiles={handleFocusFileSearch}
                   onFocusSchema={handleFocusSchemaSearch}
                   onShowShortcuts={() => setShowShortcuts(true)}
@@ -998,10 +1062,12 @@ export default function App() {
                 2. If no file is open (Welcome Screen), show if there is an active query result (e.g. from AI Copilot). */}
             {(() => {
               const isSettingsActive = activeFile?.id === "settings";
+              const isDashboardActive = isDashboardFile(activeFile);
               const isGameActive = Boolean(activeFile && activeGames[activeFile.id]);
               const shouldShowResults =
                 resultHeight > 0 &&
                 !isSettingsActive &&
+                !isDashboardActive &&
                 !isGameActive &&
                 (activeFile ? true : Boolean(activeResult));
 
@@ -1138,6 +1204,8 @@ export default function App() {
               </>
             )
           )}
+            </>
+          )}
         </div>
       </div>
       <StatusBar
@@ -1152,6 +1220,8 @@ export default function App() {
         onToggleSqlValidation={() => editorRef.current?.toggleSqlValidation?.()}
         onGotoLine={() => editorRef.current?.triggerGotoLine?.()}
         isHiddenOnMobile={hideMobileChrome}
+        workspaceMode={workspaceMode}
+        onChangeWorkspaceMode={setWorkspaceMode}
       />
       <MobileBottomNav
         activeTab={activeSidebarTab}
@@ -1164,6 +1234,8 @@ export default function App() {
         onToggleAiPanel={() => setIsAiPanelOpen((p) => !p)}
         onCloseAiPanel={() => setIsAiPanelOpen(false)}
         isHiddenOnMobile={hideMobileChrome}
+        workspaceMode={workspaceMode}
+        onChangeWorkspaceMode={setWorkspaceMode}
       />
       {hideMobileChrome && (
         <button

@@ -54,7 +54,16 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
     clearChat,
     handleActionCard,
     isOnline,
+    refreshModels,
   } = useAi();
+
+  // Fetch models lazily only when AI Chat panel is actually open
+  useEffect(() => {
+    refreshModels?.();
+    const handleFocus = () => refreshModels?.();
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [refreshModels]);
 
   const [input, setInput] = useState("");
   const [isContextPickerOpen, setIsContextPickerOpen] = useState(false);

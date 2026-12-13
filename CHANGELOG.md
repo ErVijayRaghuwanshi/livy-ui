@@ -4,6 +4,22 @@ All notable changes to the Livy SQL Editor project will be documented in this fi
 
 ## [Unreleased]
 
+## [v5.0.0] - 2026-12-13
+### Added
+* **Interactive SQL BI Dashboards (`*.dashboard.json`)**: Initial Dashboard milestone with a 12-column responsive grid (`w: 2..12`, `h: 3..16`), auto/grid layout modes, drag/resize controls, auto-refresh intervals, and JSON/GUI editing.
+* **20 Widget Visualizations (`SvgCharts.jsx` & `EChartBox.jsx`)**: KPI Card (with sparkline), Radial Gauge, Bar, Stacked Bar, Horizontal Bar, Line, Area, Donut/Pie, Treemap, Radar, Matrix Heatmap, Calendar Heatmap, Scatter, Bubble, Funnel, Network Graph, Sankey Flow, Geo/Map (`world-atlas` / custom GeoJSON/TopoJSON via `GeoMapManagerModal`), Data Table, and Markdown Notes.
+* **Global Parameters & Time Range Macros (`dashboardRunner.js`)**: Supports `{{param}}`, `${param}`, `$param`, and Grafana-style time macros (`$__timeFilter(col)`, `$__unixEpochFilter(col)`, `$__unixEpochMillisFilter(col)`, `$__dateFilter(col)`, `{{__from}}`, `{{__to}}`) across Apache Spark and Apache Doris.
+* **Pin to Dashboard & Cross-Filtering**: Pin any query result directly from `ResultTable` to a dashboard (`PinToDashboardButton.jsx`), click chart elements to cross-filter sibling widgets, and export/inspect widget SQL.
+* **SQL Data Lineage View (`DataLineageView.jsx` & `lineageParser.js`)**: Visualizes source tables, CTEs, joins, and column projections across all dashboard SQL widgets.
+* **Dashboard Settings & Operational Overview**: Dedicated dashboard preferences (`DashboardSettingsView.jsx`) and cluster/workspace overview (`OperationalOverview.jsx`, `DashboardsWorkspace.jsx`).
+
+### Changed
+* **Calendar Heatmap Chart**: Upgraded `CalendarHeatmapChart` with quantile-clamped (`min` → `p95`) color contrast, adaptive 1–4 month side-by-side panels with full-month day-of-month numbers, and stacked multi-year horizontal strips for >4 month ranges.
+
+[Details in Release Notes](release-notes/v5.0.0.md)
+
+---
+
 ## [v4.0.0] - 2026-11-26
 ### Added
 * **Client-Side Browser Vector Memory (`vectorStore.js`)**: IndexedDB-backed conversation memory (`livy-ui-vector-memory`) with zero-download BM25 keyword retrieval by default, Turn 1 positional anchor, and recent turn buffer.
