@@ -462,6 +462,203 @@ export function GaugeChart({ data, mapping = {} }) {
   return <EChartBox getOption={getOption} className="w-full h-full min-h-[120px]" />;
 }
 
+export function GradeGaugeChart({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const firstRow = rows[0] || {};
+  const valueKey = mapping.valueField || fields[0]?.name || Object.keys(firstRow)[0];
+  const rawVal = Number(valueKey ? firstRow[valueKey] : 0) || 0;
+  const min = Number(mapping.min ?? 0);
+  const max = Number(mapping.max ?? 100) || 100;
+  const suffix = mapping.suffix ?? "%";
+
+  const getOption = useCallback(
+    (tokens) => {
+      const ratio = (rawVal - min) / (max - min || 1);
+      const gradeLabel =
+        ratio >= 0.85 ? "Excellent" : ratio >= 0.65 ? "Good" : ratio >= 0.4 ? "Fair" : "Poor";
+      return {
+        series: [
+          {
+            type: "gauge",
+            startAngle: 180,
+            endAngle: 0,
+            center: ["50%", "74%"],
+            radius: "105%",
+            min,
+            max,
+            splitNumber: 4,
+            axisLine: {
+              lineStyle: {
+                width: 8,
+                color: [
+                  [0.4, "#ef4444"],
+                  [0.65, "#f59e0b"],
+                  [0.85, "#38bdf8"],
+                  [1, "#10b981"],
+                ],
+              },
+            },
+            pointer: {
+              icon: "path://M12.8,0.7l12,40.1H0.7L12.8,0.7z",
+              length: "14%",
+              width: 10,
+              offsetCenter: [0, "-56%"],
+              itemStyle: { color: "auto" },
+            },
+            axisTick: {
+              length: 6,
+              lineStyle: { color: "auto", width: 1.5 },
+            },
+            splitLine: {
+              length: 12,
+              lineStyle: { color: "auto", width: 2.5 },
+            },
+            axisLabel: {
+              color: tokens.textMuted,
+              fontSize: 10,
+              distance: -28,
+              rotate: "tangential",
+              formatter: (val) => {
+                const r = (val - min) / (max - min || 1);
+                if (Math.abs(r - 0.25) < 0.13) return "Poor";
+                if (Math.abs(r - 0.5) < 0.13) return "Fair";
+                if (Math.abs(r - 0.75) < 0.13) return "Good";
+                return "";
+              },
+            },
+            title: {
+              offsetCenter: [0, "-8%"],
+              fontSize: 11,
+              color: tokens.textMuted,
+            },
+            detail: {
+              fontSize: 20,
+              fontWeight: 600,
+              offsetCenter: [0, "-30%"],
+              valueAnimation: true,
+              formatter: (v) => `${Number(v.toFixed(2))}${suffix}`,
+              color: "inherit",
+            },
+            data: [{ value: Number(rawVal.toFixed(2)), name: gradeLabel }],
+          },
+        ],
+      };
+    },
+    [rawVal, min, max, suffix]
+  );
+
+  return <EChartBox getOption={getOption} className="w-full h-full min-h-[140px]" />;
+}
+
+export function RingGaugeChart({ data, mapping = {}, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const xKey = mapping.xField || fields[0]?.name || "";
+  const valKey =
+    (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
+    mapping.valueField ||
+    fields[1]?.name ||
+    "";
+
+  const items = useMemo(() => rows.slice(0, 4), [rows]);
+
+  const getOption = useCallback(
+    (tokens) => {
+      const count = items.length || 1;
+      const step = Math.round(52 / count);
+      const gaugeData = items.map((r, idx) => {
+        const yOffset = -((count - 1) * 14) + idx * 28;
+        return {
+          value: Number((Number(r[valKey]) || 0).toFixed(1)),
+          name: String(r[xKey] ?? ""),
+          title: {
+            offsetCenter: ["0%", `${yOffset - 8}%`],
+          },
+          detail: {
+            valueAnimation: true,
+            offsetCenter: ["0%", `${yOffset + 5}%`],
+          },
+        };
+      });
+
+      return {
+        color: CHART_PALETTE,
+        tooltip: {
+          trigger: "item",
+          backgroundColor: tokens.bgPrimary,
+          borderColor: tokens.border,
+          textStyle: { color: tokens.textPrimary, fontSize: 11 },
+          formatter: (p) => `<b>${p.name}</b>: ${p.value}%`,
+        },
+        series: [
+          {
+            type: "gauge",
+            startAngle: 90,
+            endAngle: -270,
+            radius: "90%",
+            pointer: { show: false },
+            progress: {
+              show: true,
+              overlap: false,
+              roundCap: true,
+              clip: false,
+              itemStyle: { borderWidth: 1, borderColor: tokens.bgPrimary },
+            },
+            axisLine: {
+              lineStyle: {
+                width: Math.max(12, step + 8),
+                color: [[1, tokens.border]],
+              },
+            },
+            splitLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: { show: false },
+            data: gaugeData,
+            title: {
+              fontSize: 10,
+              color: tokens.textMuted,
+            },
+            detail: {
+              width: 44,
+              height: 12,
+              fontSize: 10,
+              color: "inherit",
+              borderColor: "inherit",
+              borderRadius: 10,
+              borderWidth: 1,
+              formatter: "{value}%",
+            },
+          },
+        ],
+      };
+    },
+    [items, xKey, valKey]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No rows returned
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={
+        onSelectFilter && xKey
+          ? (params) => {
+              if (params?.name) onSelectFilter(xKey, params.name);
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
 export function HeatmapChart({ data, mapping = {} }) {
   const rows = data?.rows || [];
   const fields = data?.fields || [];
@@ -1036,6 +1233,227 @@ export function TreemapChartView({ data, mapping = {}, onSelectFilter }) {
           : undefined
       }
       className="w-full h-full min-h-[150px]"
+    />
+  );
+}
+
+export function TreeChartView({ data, mapping = {}, radial = false, onSelectFilter }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+
+  const treeData = useMemo(() => {
+    if (!rows.length) return null;
+    const numericCols = fields
+      .filter((f) => /int|long|bigint|double|float|decimal|number|short|byte/i.test(f.type || ""))
+      .map((f) => f.name);
+    const labelCols = fields.map((f) => f.name).filter((n) => !numericCols.includes(n));
+
+    const valKey = mapping.valueField || numericCols[0] || "";
+    const srcKey = mapping.xField || labelCols[0] || fields[0]?.name || "";
+    const tgtKey = mapping.yField || labelCols[1] || "";
+
+    // If there are >= 3 label columns (or yField is not explicitly set and labelCols.length >= 2),
+    // build a multi-level hierarchy directly from the categorical columns!
+    const useMultiLevel =
+      (!mapping.yField && labelCols.length >= 2) || labelCols.length >= 3;
+
+    if (useMultiLevel) {
+      const levels = labelCols.slice(0, 5);
+      const root = { name: mapping.rootName || "All", value: 0, children: [] };
+      const childMap = new WeakMap();
+      childMap.set(root, new Map());
+
+      rows.slice(0, 200).forEach((r) => {
+        const val = valKey ? Math.max(0, Number(r[valKey]) || 0) : 1;
+        root.value += val;
+        let cur = root;
+        for (const col of levels) {
+          const label = String(r[col] ?? "").trim();
+          if (!label) continue;
+          let map = childMap.get(cur);
+          if (!map) {
+            map = new Map();
+            childMap.set(cur, map);
+          }
+          let next = map.get(label);
+          if (!next) {
+            next = { name: label, value: 0, children: [] };
+            map.set(label, next);
+            cur.children.push(next);
+          }
+          next.value += val;
+          cur = next;
+        }
+      });
+
+      const pruneEmpty = (node) => {
+        if (!node.children || node.children.length === 0) {
+          const { children: _c, ...leaf } = node;
+          return leaf;
+        }
+        return { ...node, children: node.children.map(pruneEmpty) };
+      };
+      return pruneEmpty(root);
+    }
+
+    // Parent -> Child edge list mode
+    if (!srcKey || !tgtKey) return null;
+    const childrenByParent = new Map();
+    const allChildren = new Set();
+    const allParents = new Set();
+    const nodeValues = new Map();
+
+    rows.slice(0, 200).forEach((r) => {
+      const p = String(r[srcKey] ?? "").trim();
+      const c = String(r[tgtKey] ?? "").trim();
+      if (!p || !c || p === c) return;
+      const v = valKey ? Math.max(0, Number(r[valKey]) || 0) : 1;
+      allParents.add(p);
+      allChildren.add(c);
+      if (!childrenByParent.has(p)) childrenByParent.set(p, []);
+      childrenByParent.get(p).push(c);
+      nodeValues.set(c, (nodeValues.get(c) || 0) + v);
+    });
+
+    const roots = [...allParents].filter((p) => !allChildren.has(p));
+    const buildNode = (name, visited = new Set()) => {
+      if (visited.has(name)) return { name, value: nodeValues.get(name) || 0 };
+      const nextVisited = new Set(visited);
+      nextVisited.add(name);
+      const kids = [...new Set(childrenByParent.get(name) || [])];
+      if (kids.length === 0) {
+        return { name, value: nodeValues.get(name) || 0 };
+      }
+      const childNodes = kids.map((k) => buildNode(k, nextVisited));
+      const sumKids = childNodes.reduce((acc, n) => acc + (n.value || 0), 0);
+      return {
+        name,
+        value: nodeValues.get(name) || sumKids,
+        children: childNodes,
+      };
+    };
+
+    if (roots.length === 1) {
+      return buildNode(roots[0]);
+    }
+    if (roots.length > 1) {
+      const childNodes = roots.map((r) => buildNode(r));
+      return {
+        name: mapping.rootName || "All",
+        value: childNodes.reduce((acc, n) => acc + (n.value || 0), 0),
+        children: childNodes,
+      };
+    }
+    return null;
+  }, [rows, fields, mapping]);
+
+  const isRadial = radial || mapping.layout === "radial";
+  const orient = mapping.orient || "LR";
+  const edgeShape = mapping.edgeShape || "curve";
+
+  const getOption = useCallback(
+    (tokens) => ({
+      tooltip: {
+        trigger: "item",
+        triggerOn: "mousemove",
+        backgroundColor: tokens.bgPrimary,
+        borderColor: tokens.border,
+        textStyle: { color: tokens.textPrimary, fontSize: 11 },
+        formatter: (p) => {
+          const val = p.data?.value;
+          return val !== undefined && val !== null
+            ? `<b>${p.name}</b><br/>Value: ${formatNumber(val)}`
+            : `<b>${p.name}</b>`;
+        },
+      },
+      series: [
+        {
+          type: "tree",
+          data: treeData ? [treeData] : [],
+          layout: isRadial ? "radial" : "orthogonal",
+          orient: isRadial ? undefined : orient,
+          edgeShape: isRadial ? "curve" : edgeShape,
+          top: isRadial ? "16%" : orient === "TB" ? "12%" : "6%",
+          bottom: isRadial ? "16%" : orient === "BT" ? "12%" : "6%",
+          left: isRadial ? "14%" : orient === "LR" ? "10%" : "6%",
+          right: isRadial ? "14%" : orient === "LR" ? "18%" : "10%",
+          symbol: "circle",
+          symbolSize: isRadial ? 7 : 8,
+          roam: true,
+          expandAndCollapse: true,
+          initialTreeDepth: 3,
+          animationDuration: 450,
+          animationDurationUpdate: 450,
+          itemStyle: {
+            color: "#0ea5e9",
+            borderColor: "#38bdf8",
+            borderWidth: 1.5,
+          },
+          lineStyle: {
+            color: tokens.border || "#475569",
+            width: 1.4,
+            curveness: 0.45,
+          },
+          label: isRadial
+            ? {
+                color: tokens.textPrimary,
+                fontSize: 10,
+                rotate: "radial",
+              }
+            : {
+                position: orient === "TB" ? "top" : orient === "BT" ? "bottom" : "left",
+                verticalAlign: "middle",
+                align: orient === "TB" || orient === "BT" ? "center" : "right",
+                color: tokens.textPrimary,
+                fontSize: 10,
+              },
+          leaves: isRadial
+            ? {
+                label: {
+                  color: tokens.textSecondary,
+                  fontSize: 9.5,
+                  rotate: "radial",
+                },
+              }
+            : {
+                label: {
+                  position: orient === "TB" ? "bottom" : orient === "BT" ? "top" : "right",
+                  verticalAlign: "middle",
+                  align: orient === "TB" || orient === "BT" ? "center" : "left",
+                  color: tokens.textSecondary,
+                  fontSize: 10,
+                },
+              },
+          emphasis: {
+            focus: "descendant",
+          },
+        },
+      ],
+    }),
+    [treeData, isRadial, orient, edgeShape]
+  );
+
+  if (!treeData) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No hierarchical rows returned (expect multi-level columns or parent/child columns)
+      </div>
+    );
+  }
+
+  return (
+    <EChartBox
+      getOption={getOption}
+      onPointClick={
+        onSelectFilter && fields[0]?.name
+          ? (params) => {
+              if (params?.name && params.name !== (mapping.rootName || "All")) {
+                onSelectFilter(mapping.xField || fields[0].name, params.name);
+              }
+            }
+          : undefined
+      }
+      className="w-full h-full min-h-[180px]"
     />
   );
 }

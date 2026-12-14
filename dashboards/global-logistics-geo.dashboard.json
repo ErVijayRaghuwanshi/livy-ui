@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "title": "Global Supply Chain & Geospatial Showcase",
+  "description": "Showcase dashboard for logistics & geospatial analytics: Geo Map hubs, Carrier SLA horizontal bars, Shipping Sankey flows, Transit Delay vs Cost scatter, and Fulfillment Tree.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "30d",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "limit": "50"
+  },
+  "widgets": [
+    {
+      "id": "log-kpi-shipments",
+      "title": "Active Shipments",
+      "type": "kpi",
+      "sql": "SELECT 14820 AS active_shipments, '+6.8% vs last wk' AS delta",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "active_shipments", "deltaField": "delta", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "active_shipments", "type": "int" },
+          { "name": "delta", "type": "string" }
+        ],
+        "rows": [{ "active_shipments": 14820, "delta": "+6.8% vs last wk" }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-kpi-ontime",
+      "title": "Avg Transit Hours",
+      "type": "kpi",
+      "sql": "SELECT 34.2 AS avg_transit_hrs, '-4.1h faster' AS delta",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "avg_transit_hrs", "deltaField": "delta", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "avg_transit_hrs", "type": "double" },
+          { "name": "delta", "type": "string" }
+        ],
+        "rows": [{ "avg_transit_hrs": 34.2, "delta": "-4.1h faster" }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-grade-otd",
+      "title": "On-Time Delivery Grade",
+      "type": "grade_gauge",
+      "sql": "SELECT 93.7 AS on_time_pct",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "on_time_pct", "min": 0, "max": 100, "suffix": "%" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [{ "name": "on_time_pct", "type": "double" }],
+        "rows": [{ "on_time_pct": 93.7 }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-ring-modes",
+      "title": "Fulfillment Mode Share",
+      "type": "ring_gauge",
+      "sql": "WITH modes AS (\n  SELECT 'Air Express' AS mode, 44.2 AS pct\n  UNION ALL SELECT 'Ground Fleet', 38.5\n  UNION ALL SELECT 'Ocean Freight', 17.3\n)\nSELECT mode, pct FROM modes",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "mode", "yFields": ["pct"] },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "mode", "type": "string" },
+          { "name": "pct", "type": "double" }
+        ],
+        "rows": [
+          { "mode": "Air Express", "pct": 44.2 },
+          { "mode": "Ground Fleet", "pct": 38.5 },
+          { "mode": "Ocean Freight", "pct": 17.3 }
+        ],
+        "rowCount": 3,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-geo-hubs",
+      "title": "Global Fulfillment Hubs (Shipments)",
+      "type": "geo_map",
+      "sql": "WITH hubs AS (\n  SELECT 72.87 AS lon, 19.07 AS lat, 4120 AS shipments, 'Mumbai Hub' AS hub\n  UNION ALL SELECT 77.21, 28.61, 3890, 'Delhi NCR Hub'\n  UNION ALL SELECT 103.82, 1.35, 2940, 'Singapore Port'\n  UNION ALL SELECT 4.90, 52.37, 2180, 'Rotterdam EU'\n  UNION ALL SELECT -118.24, 34.05, 1690, 'Los Angeles US'\n)\nSELECT lon, lat, shipments, hub FROM hubs",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "lon", "yField": "lat", "valueField": "shipments", "labelField": "hub" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "lon", "type": "double" },
+          { "name": "lat", "type": "double" },
+          { "name": "shipments", "type": "int" },
+          { "name": "hub", "type": "string" }
+        ],
+        "rows": [
+          { "lon": 72.87, "lat": 19.07, "shipments": 4120, "hub": "Mumbai Hub" },
+          { "lon": 77.21, "lat": 28.61, "shipments": 3890, "hub": "Delhi NCR Hub" },
+          { "lon": 103.82, "lat": 1.35, "shipments": 2940, "hub": "Singapore Port" },
+          { "lon": 4.9, "lat": 52.37, "shipments": 2180, "hub": "Rotterdam EU" },
+          { "lon": -118.24, "lat": 34.05, "shipments": 1690, "hub": "Los Angeles US" }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-sankey-lanes",
+      "title": "Origin Hub -> Destination Corridor Flow",
+      "type": "sankey",
+      "sql": "WITH lanes AS (\n  SELECT 'Mumbai Hub' AS origin, 'Singapore Port' AS dest, 1850 AS shipments\n  UNION ALL SELECT 'Mumbai Hub', 'Rotterdam EU', 1420\n  UNION ALL SELECT 'Delhi NCR Hub', 'Singapore Port', 1290\n  UNION ALL SELECT 'Singapore Port', 'Los Angeles US', 2140\n  UNION ALL SELECT 'Rotterdam EU', 'Los Angeles US', 980\n)\nSELECT origin, dest, shipments FROM lanes",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "origin", "yField": "dest", "valueField": "shipments" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "origin", "type": "string" },
+          { "name": "dest", "type": "string" },
+          { "name": "shipments", "type": "int" }
+        ],
+        "rows": [
+          { "origin": "Mumbai Hub", "dest": "Singapore Port", "shipments": 1850 },
+          { "origin": "Mumbai Hub", "dest": "Rotterdam EU", "shipments": 1420 },
+          { "origin": "Delhi NCR Hub", "dest": "Singapore Port", "shipments": 1290 },
+          { "origin": "Singapore Port", "dest": "Los Angeles US", "shipments": 2140 },
+          { "origin": "Rotterdam EU", "dest": "Los Angeles US", "shipments": 980 }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-scatter-cost-delay",
+      "title": "Route Cost ($) vs Delay Risk (hrs)",
+      "type": "scatter",
+      "sql": "WITH routes AS (\n  SELECT 420 AS cost_usd, 1.4 AS delay_hrs, 1850 AS volume, 'BOM->SIN Air' AS route\n  UNION ALL SELECT 380, 2.8, 1420, 'BOM->RTM Air'\n  UNION ALL SELECT 195, 6.2, 2140, 'SIN->LAX Ocean'\n  UNION ALL SELECT 240, 4.5, 1290, 'DEL->SIN Air'\n  UNION ALL SELECT 160, 8.1, 980, 'RTM->LAX Ocean'\n)\nSELECT cost_usd, delay_hrs, volume, route FROM routes",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "cost_usd", "yFields": ["delay_hrs"], "valueField": "volume", "labelField": "route" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "cost_usd", "type": "int" },
+          { "name": "delay_hrs", "type": "double" },
+          { "name": "volume", "type": "int" },
+          { "name": "route", "type": "string" }
+        ],
+        "rows": [
+          { "cost_usd": 420, "delay_hrs": 1.4, "volume": 1850, "route": "BOM->SIN Air" },
+          { "cost_usd": 380, "delay_hrs": 2.8, "volume": 1420, "route": "BOM->RTM Air" },
+          { "cost_usd": 195, "delay_hrs": 6.2, "volume": 2140, "route": "SIN->LAX Ocean" },
+          { "cost_usd": 240, "delay_hrs": 4.5, "volume": 1290, "route": "DEL->SIN Air" },
+          { "cost_usd": 160, "delay_hrs": 8.1, "volume": 980, "route": "RTM->LAX Ocean" }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-hbar-carriers",
+      "title": "Carrier On-Time Performance (%)",
+      "type": "horizontal_bar",
+      "sql": "WITH c AS (\n  SELECT 'BlueDart Air' AS carrier, 96.8 AS otd_pct\n  UNION ALL SELECT 'DHL Express', 95.4\n  UNION ALL SELECT 'Maersk Line', 91.2\n  UNION ALL SELECT 'FedEx Freight', 94.1\n  UNION ALL SELECT 'Delhivery Cargo', 89.6\n)\nSELECT carrier, otd_pct FROM c ORDER BY otd_pct DESC",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "carrier", "yFields": ["otd_pct"] },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "carrier", "type": "string" },
+          { "name": "otd_pct", "type": "double" }
+        ],
+        "rows": [
+          { "carrier": "BlueDart Air", "otd_pct": 96.8 },
+          { "carrier": "DHL Express", "otd_pct": 95.4 },
+          { "carrier": "FedEx Freight", "otd_pct": 94.1 },
+          { "carrier": "Maersk Line", "otd_pct": 91.2 },
+          { "carrier": "Delhivery Cargo", "otd_pct": 89.6 }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "log-tree-warehouses",
+      "title": "Warehouse Network Hierarchy",
+      "type": "tree",
+      "sql": "WITH wh AS (\n  SELECT 'APAC' AS region, 'Mumbai Hub' AS hub, 'Cold Chain' AS zone, 1420 AS pallets\n  UNION ALL SELECT 'APAC', 'Mumbai Hub', 'General Cargo', 2700\n  UNION ALL SELECT 'APAC', 'Singapore Port', 'Bonded Customs', 2940\n  UNION ALL SELECT 'EMEA', 'Rotterdam EU', 'Container Yard', 2180\n  UNION ALL SELECT 'AMER', 'Los Angeles US', 'Cross-Dock', 1690\n)\nSELECT region, hub, zone, pallets FROM wh",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "rootName": "Global Logistics", "orient": "LR", "edgeShape": "curve" },
+      "layout": { "w": 12, "h": 5, "colSpan": 4, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "region", "type": "string" },
+          { "name": "hub", "type": "string" },
+          { "name": "zone", "type": "string" },
+          { "name": "pallets", "type": "int" }
+        ],
+        "rows": [
+          { "region": "APAC", "hub": "Mumbai Hub", "zone": "Cold Chain", "pallets": 1420 },
+          { "region": "APAC", "hub": "Mumbai Hub", "zone": "General Cargo", "pallets": 2700 },
+          { "region": "APAC", "hub": "Singapore Port", "zone": "Bonded Customs", "pallets": 2940 },
+          { "region": "EMEA", "hub": "Rotterdam EU", "zone": "Container Yard", "pallets": 2180 },
+          { "region": "AMER", "hub": "Los Angeles US", "zone": "Cross-Dock", "pallets": 1690 }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    }
+  ]
+}

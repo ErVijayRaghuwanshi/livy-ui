@@ -104,6 +104,8 @@ export const WIDGET_TYPES = [
   { id: "pie", label: "Donut / Pie" },
   { id: "treemap", label: "Treemap" },
   { id: "gauge", label: "Radial Gauge" },
+  { id: "ring_gauge", label: "Ring Gauge (Multi-Metric)" },
+  { id: "grade_gauge", label: "Grade / Stage Gauge" },
   { id: "radar", label: "Radar Chart" },
   { id: "heatmap", label: "Matrix Heatmap" },
   { id: "calendar", label: "Calendar Heatmap" },
@@ -112,6 +114,8 @@ export const WIDGET_TYPES = [
   { id: "funnel", label: "Funnel" },
   { id: "graph", label: "Network Graph" },
   { id: "sankey", label: "Sankey Flow" },
+  { id: "tree", label: "Tree Hierarchy" },
+  { id: "radial_tree", label: "Radial Tree" },
   { id: "geo_map", label: "Geo / Map" },
   { id: "table", label: "Data Table" },
   { id: "markdown", label: "Markdown Note" },
@@ -334,7 +338,7 @@ export function inferWidgetMapping(fields = [], type = "table") {
       format: "number",
     };
   }
-  if (type === "gauge") {
+  if (type === "gauge" || type === "grade_gauge") {
     return {
       valueField: numericFields[0]?.name || fields[0]?.name || "",
       min: 0,
@@ -342,7 +346,7 @@ export function inferWidgetMapping(fields = [], type = "table") {
       suffix: "%",
     };
   }
-  if (type === "heatmap" || type === "graph" || type === "sankey") {
+  if (type === "heatmap" || type === "graph" || type === "sankey" || type === "tree" || type === "radial_tree") {
     return {
       xField: labelFields[0]?.name || fields[0]?.name || "",
       yField: labelFields[1]?.name || fields[1]?.name || "",
@@ -375,13 +379,14 @@ export function inferWidgetMapping(fields = [], type = "table") {
     type === "area" ||
     type === "pie" ||
     type === "treemap" ||
+    type === "ring_gauge" ||
     type === "radar" ||
     type === "funnel"
   ) {
     return {
       xField,
       yFields:
-        type === "pie" || type === "treemap" || type === "horizontal_bar" || type === "funnel"
+        type === "pie" || type === "treemap" || type === "ring_gauge" || type === "horizontal_bar" || type === "funnel"
           ? [yFields[0]]
           : yFields,
     };

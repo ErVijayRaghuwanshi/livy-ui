@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "title": "Telecom CDR & Network Intelligence",
+  "description": "Live Apache Doris analytics on the default cdr table: KPIs, SLA grade & ring gauges, daily trends, MNO/city breakdown, geo distribution, hierarchical trees, heatmaps, and recent records.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "city": "ALL",
+    "mno": "ALL",
+    "status": "ALL",
+    "limit": "90"
+  },
+  "widgets": [
+    {
+      "id": "cdr-kpi-total",
+      "title": "Total CDR Events",
+      "type": "kpi",
+      "sql": "SELECT COUNT(*) AS total_cdrs\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "total_cdrs",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-kpi-callers",
+      "title": "Unique Callers",
+      "type": "kpi",
+      "sql": "SELECT COUNT(DISTINCT calling_num) AS unique_callers\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "unique_callers",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-kpi-duration",
+      "title": "Avg Call Duration (sec)",
+      "type": "kpi",
+      "sql": "SELECT ROUND(AVG(CASE WHEN duration_sec > 0 THEN duration_sec END), 1) AS avg_duration_sec\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "avg_duration_sec",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-grade-gauge-sla",
+      "title": "Answer SLA Grade (%)",
+      "type": "grade_gauge",
+      "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN UPPER(status) IN ('ANSWERED', 'CONNECTED') THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) AS answer_rate_pct\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "answer_rate_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-area-daily-trend",
+      "title": "Daily CDR Volume by Status",
+      "type": "area",
+      "sql": "SELECT\n  DATE_FORMAT(timestamp, '%Y-%m-%d') AS call_date,\n  SUM(CASE WHEN UPPER(status) IN ('ANSWERED', 'CONNECTED') THEN 1 ELSE 0 END) AS answered,\n  SUM(CASE WHEN UPPER(status) = 'MISSED' THEN 1 ELSE 0 END) AS missed,\n  SUM(CASE WHEN UPPER(status) = 'FAILED' THEN 1 ELSE 0 END) AS failed\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY DATE_FORMAT(timestamp, '%Y-%m-%d')\nORDER BY call_date ASC\nLIMIT {{limit}}",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "call_date",
+        "yFields": ["answered", "missed", "failed"]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-ring-gauge-status",
+      "title": "Call Status Share (Ring Gauge)",
+      "type": "ring_gauge",
+      "sql": "SELECT\n  UPPER(status) AS status,\n  ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 1) AS share_pct\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY UPPER(status)\nORDER BY share_pct DESC\nLIMIT 4",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "status",
+        "yFields": ["share_pct"]
+      },
+      "layout": {
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-pie-call-type",
+      "title": "Traffic Share by Call Type",
+      "type": "pie",
+      "sql": "SELECT UPPER(call_type) AS call_type, COUNT(*) AS total_calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nGROUP BY UPPER(call_type)\nORDER BY total_calls DESC",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "call_type",
+        "yFields": ["total_calls"]
+      },
+      "layout": {
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-stacked-mno-status",
+      "title": "Operator (MNO) Volume by Status",
+      "type": "stacked_bar",
+      "sql": "SELECT\n  caller_mno,\n  SUM(CASE WHEN UPPER(status) IN ('ANSWERED', 'CONNECTED') THEN 1 ELSE 0 END) AS answered,\n  SUM(CASE WHEN UPPER(status) = 'MISSED' THEN 1 ELSE 0 END) AS missed,\n  SUM(CASE WHEN UPPER(status) = 'FAILED' THEN 1 ELSE 0 END) AS failed\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY caller_mno\nORDER BY (answered + missed + failed) DESC",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "caller_mno",
+        "yFields": ["answered", "missed", "failed"]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-hbar-city",
+      "title": "CDR Volume by City",
+      "type": "horizontal_bar",
+      "sql": "SELECT city, COUNT(*) AS total_calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nGROUP BY city\nORDER BY total_calls DESC",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "city",
+        "yFields": ["total_calls"]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-tree-network",
+      "title": "City -> Operator -> Call Type Tree",
+      "type": "tree",
+      "sql": "SELECT city, caller_mno, UPPER(call_type) AS call_type, COUNT(*) AS calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nGROUP BY city, caller_mno, UPPER(call_type)\nORDER BY calls DESC\nLIMIT 60",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "CDR Network",
+        "orient": "LR",
+        "edgeShape": "curve"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-radial-tree-status",
+      "title": "Radial Network Hierarchy (City -> MNO -> Status)",
+      "type": "radial_tree",
+      "sql": "SELECT city, caller_mno, UPPER(status) AS status, COUNT(*) AS calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY city, caller_mno, UPPER(status)\nORDER BY calls DESC\nLIMIT 60",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Network"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-geo-cities",
+      "title": "City Traffic Geo Distribution",
+      "type": "geo_map",
+      "sql": "SELECT\n  ROUND(AVG(longitude), 4) AS lon,\n  ROUND(AVG(latitude), 4) AS lat,\n  COUNT(*) AS total_calls,\n  city\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND latitude IS NOT NULL\n  AND longitude IS NOT NULL\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nGROUP BY city\nORDER BY total_calls DESC",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "lon",
+        "yField": "lat",
+        "valueField": "total_calls",
+        "labelField": "city"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-sankey-mno-city",
+      "title": "Operator -> City Traffic Flow",
+      "type": "sankey",
+      "sql": "SELECT caller_mno AS source, city AS target, COUNT(*) AS calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nGROUP BY caller_mno, city\nORDER BY calls DESC\nLIMIT 20",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "source",
+        "yField": "target",
+        "valueField": "calls"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-heatmap-day-hour",
+      "title": "Call Volume Heatmap (Day x Hour)",
+      "type": "heatmap",
+      "sql": "SELECT\n  DATE_FORMAT(timestamp, '%a') AS day_of_week,\n  LPAD(CAST(HOUR(timestamp) AS VARCHAR(2)), 2, '0') AS hour_of_day,\n  COUNT(*) AS calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY DATE_FORMAT(timestamp, '%a'), LPAD(CAST(HOUR(timestamp) AS VARCHAR(2)), 2, '0')",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "day_of_week",
+        "yField": "hour_of_day",
+        "valueField": "calls"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-bar-top-bts",
+      "title": "Top 10 Busiest BTS Towers",
+      "type": "bar",
+      "sql": "SELECT\n  bts_id,\n  COUNT(*) AS total_calls,\n  SUM(CASE WHEN UPPER(status) = 'FAILED' THEN 1 ELSE 0 END) AS failed_calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY bts_id\nORDER BY total_calls DESC\nLIMIT 10",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "bts_id",
+        "yFields": ["total_calls", "failed_calls"]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-calendar-daily",
+      "title": "Daily CDR Activity Calendar",
+      "type": "calendar",
+      "sql": "SELECT\n  DATE_FORMAT(timestamp, '%Y-%m-%d') AS call_date,\n  COUNT(*) AS total_calls\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\nGROUP BY DATE_FORMAT(timestamp, '%Y-%m-%d')\nORDER BY call_date ASC",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "call_date",
+        "valueField": "total_calls"
+      },
+      "layout": {
+        "w": 12,
+        "h": 5,
+        "colSpan": 4,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "cdr-table-recent",
+      "title": "Recent CDR Records",
+      "type": "table",
+      "sql": "SELECT\n  record_id,\n  timestamp,\n  calling_num,\n  called_num,\n  call_type,\n  duration_sec,\n  caller_mno,\n  bts_id,\n  city,\n  status\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  AND ('{{mno}}' = 'ALL' OR caller_mno = '{{mno}}')\n  AND ('{{status}}' = 'ALL' OR UPPER(status) = UPPER('{{status}}'))\nORDER BY timestamp DESC\nLIMIT {{limit}}",
+      "compute": {
+        "engine": "doris",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 2
+      }
+    }
+  ]
+}

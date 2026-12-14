@@ -45,6 +45,15 @@ export default function DashboardView({
   const [editingWidget, setEditingWidget] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [maximizedWidget, setMaximizedWidget] = useState(null);
+
+  useEffect(() => {
+    if (!maximizedWidget) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMaximizedWidget(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [maximizedWidget]);
   const [lineageFocusWidgetId, setLineageFocusWidgetId] = useState(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState(null);
   const [refreshProgress, setRefreshProgress] = useState(null);
@@ -922,31 +931,24 @@ export default function DashboardView({
         </>
       )}
 
-      {/* Maximized Widget Modal */}
+      {/* Maximized Widget Focus Modal */}
       {maximizedWidget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-5"
           onClick={() => setMaximizedWidget(null)}
         >
           <div
-            className="w-full max-w-4xl rounded-xl border border-(--color-border) bg-(--color-bg-primary) p-4 shadow-2xl space-y-3"
+            className="w-[96vw] h-[88vh] max-w-[1600px] flex flex-col rounded-xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setMaximizedWidget(null)}
-                className="p-1.5 rounded-lg bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
-                title="Close Focus View"
-              >
-                <X size={15} />
-              </button>
-            </div>
             <WidgetCard
               widget={maximizedWidget}
               runtimeState={runtimeByWidget[maximizedWidget.id]}
+              activeFilter={crossFilter}
+              onSelectFilter={handleSelectFilter}
               isMaximizedView={true}
               zoomPaused={false}
+              onCloseMaximize={() => setMaximizedWidget(null)}
               onRefresh={runWidget}
               onEdit={(w) => {
                 setMaximizedWidget(null);

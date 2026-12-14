@@ -144,14 +144,14 @@ export default function WidgetEditorModal({
       mapping:
         type === "kpi"
           ? { valueField: valueField.trim(), deltaField: deltaField.trim(), format: "number" }
-          : type === "gauge"
+          : type === "gauge" || type === "grade_gauge"
           ? {
               valueField: valueField.trim(),
               min: Number(gaugeMin) || 0,
               max: Number(gaugeMax) || 100,
               suffix: gaugeSuffix,
             }
-          : type === "heatmap" || type === "graph" || type === "sankey"
+          : type === "heatmap" || type === "graph" || type === "sankey" || type === "tree" || type === "radial_tree"
           ? {
               xField: xField.trim(),
               yField: yFieldSingle.trim(),
@@ -384,7 +384,7 @@ export default function WidgetEditorModal({
                 </div>
               )}
 
-              {(type === "kpi" || type === "gauge") && (
+              {(type === "kpi" || type === "gauge" || type === "grade_gauge") && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1 text-(--color-text-secondary)">
                     Value Column
@@ -471,13 +471,15 @@ export default function WidgetEditorModal({
               {(type === "heatmap" ||
                 type === "graph" ||
                 type === "sankey" ||
+                type === "tree" ||
+                type === "radial_tree" ||
                 type === "calendar" ||
                 type === "geo_map" ||
                 type === "bubble") && (
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                    {type === "graph" || type === "sankey"
-                      ? "Source Column"
+                    {type === "graph" || type === "sankey" || type === "tree" || type === "radial_tree"
+                      ? "Source / Parent Column"
                       : type === "calendar"
                       ? "Date Column (YYYY-MM-DD)"
                       : type === "geo_map"
@@ -507,8 +509,8 @@ export default function WidgetEditorModal({
                   </label>
                   {type !== "calendar" && (
                     <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                      {type === "graph" || type === "sankey"
-                        ? "Target Column"
+                      {type === "graph" || type === "sankey" || type === "tree" || type === "radial_tree"
+                        ? "Target / Child Column"
                         : type === "geo_map"
                         ? "Latitude Column"
                         : "Y Column"}
@@ -622,6 +624,7 @@ export default function WidgetEditorModal({
                 type === "area" ||
                 type === "pie" ||
                 type === "treemap" ||
+                type === "ring_gauge" ||
                 type === "radar" ||
                 type === "scatter" ||
                 type === "funnel") && (

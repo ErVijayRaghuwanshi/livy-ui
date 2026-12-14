@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "title": "IB Telecom CDR — Target Monitoring & Anomaly Detection",
+  "description": "Intelligence Bureau (IB) forensic CDR dashboard on the default cdr table: cloned IMEI / multi-SIM detection, impossible travel (city-jump) alerts, nocturnal burst targets, communication network graph, BTS radial hierarchy, and evidence log.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "target_num": "ALL",
+    "city": "ALL",
+    "limit": "50"
+  },
+  "widgets": [
+    {
+      "id": "ib-kpi-cloned-imei",
+      "title": "Multi-SIM / Cloned IMEIs",
+      "type": "kpi",
+      "sql": "WITH flagged AS (\n  SELECT caller_imei\n  FROM cdr\n  WHERE $__timeFilter(timestamp)\n    AND caller_imei IS NOT NULL AND caller_imei != ''\n    AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n    AND ('{{city}}' = 'ALL' OR city = '{{city}}')\n  GROUP BY caller_imei\n  HAVING COUNT(DISTINCT caller_imsi) > 1 OR COUNT(DISTINCT calling_num) > 1\n)\nSELECT COUNT(*) AS cloned_imei_count FROM flagged",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "valueField": "cloned_imei_count", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-kpi-city-jumps",
+      "title": "Impossible Travel Alerts (<6h)",
+      "type": "kpi",
+      "sql": "WITH ordered AS (\n  SELECT\n    calling_num,\n    timestamp,\n    city,\n    LAG(city) OVER (PARTITION BY calling_num ORDER BY timestamp) AS prev_city,\n    LAG(timestamp) OVER (PARTITION BY calling_num ORDER BY timestamp) AS prev_ts\n  FROM cdr\n  WHERE $__timeFilter(timestamp)\n    AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}')\n)\nSELECT COUNT(*) AS jump_alerts\nFROM ordered\nWHERE prev_city IS NOT NULL\n  AND prev_city != city\n  AND TIMESTAMPDIFF(MINUTE, prev_ts, timestamp) <= 360",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "valueField": "jump_alerts", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-kpi-nocturnal",
+      "title": "Nocturnal Events (00:00-04:59)",
+      "type": "kpi",
+      "sql": "SELECT COUNT(*) AS nocturnal_events\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND HOUR(timestamp) BETWEEN 0 AND 4\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "valueField": "nocturnal_events", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-grade-nocturnal-share",
+      "title": "Nocturnal / Covert Share (%)",
+      "type": "grade_gauge",
+      "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN HOUR(timestamp) BETWEEN 0 AND 4 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) AS nocturnal_pct\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "valueField": "nocturnal_pct", "min": 0, "max": 100, "suffix": "%" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-bar-device-rotation",
+      "title": "Top Device / SIM Rotation Targets (MSISDN)",
+      "type": "bar",
+      "sql": "SELECT\n  calling_num,\n  COUNT(DISTINCT caller_imei) AS imei_count,\n  COUNT(DISTINCT caller_imsi) AS imsi_count,\n  COUNT(DISTINCT city) AS city_count\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY calling_num\nORDER BY imei_count DESC, city_count DESC\nLIMIT 12",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "calling_num", "yFields": ["imei_count", "imsi_count"] },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-hbar-nocturnal-targets",
+      "title": "Top Nocturnal Burst Targets (00:00-04:59)",
+      "type": "horizontal_bar",
+      "sql": "SELECT\n  calling_num,\n  COUNT(*) AS night_calls,\n  SUM(CASE WHEN UPPER(call_type) = 'VOIP' THEN 1 ELSE 0 END) AS night_voip\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND HOUR(timestamp) BETWEEN 0 AND 4\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY calling_num\nORDER BY night_calls DESC\nLIMIT 10",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "calling_num", "yFields": ["night_calls"] },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-graph-contact-network",
+      "title": "Target Communication Network Graph",
+      "type": "graph",
+      "sql": "SELECT calling_num AS source, called_num AS target, COUNT(*) AS interactions\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY calling_num, called_num\nORDER BY interactions DESC\nLIMIT 35",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "source", "yField": "target", "valueField": "interactions" },
+      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-radial-tree-bts",
+      "title": "City -> BTS Tower -> Target Radial Hierarchy",
+      "type": "radial_tree",
+      "sql": "SELECT city, bts_id, calling_num, COUNT(*) AS events\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY city, bts_id, calling_num\nORDER BY events DESC\nLIMIT 50",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "rootName": "IB Watch" },
+      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-geo-tower-footprint",
+      "title": "Suspect Cell-Tower Geo Footprint",
+      "type": "geo_map",
+      "sql": "SELECT\n  ROUND(AVG(longitude), 4) AS lon,\n  ROUND(AVG(latitude), 4) AS lat,\n  COUNT(*) AS events,\n  bts_id\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND latitude IS NOT NULL AND longitude IS NOT NULL\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY bts_id\nORDER BY events DESC\nLIMIT 40",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "lon", "yField": "lat", "valueField": "events", "labelField": "bts_id" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-heatmap-behavior",
+      "title": "Target Behavioral Fingerprint (Day x Hour)",
+      "type": "heatmap",
+      "sql": "SELECT\n  DATE_FORMAT(timestamp, '%a') AS day_of_week,\n  LPAD(CAST(HOUR(timestamp) AS VARCHAR(2)), 2, '0') AS hour_of_day,\n  COUNT(*) AS events\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY DATE_FORMAT(timestamp, '%a'), LPAD(CAST(HOUR(timestamp) AS VARCHAR(2)), 2, '0')",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "day_of_week", "yField": "hour_of_day", "valueField": "events" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-table-city-jumps",
+      "title": "Impossible Travel / Rapid City-Jump Alerts",
+      "type": "table",
+      "sql": "WITH ordered AS (\n  SELECT\n    calling_num,\n    timestamp,\n    city,\n    bts_id,\n    LAG(city) OVER (PARTITION BY calling_num ORDER BY timestamp) AS prev_city,\n    LAG(timestamp) OVER (PARTITION BY calling_num ORDER BY timestamp) AS prev_ts,\n    LAG(bts_id) OVER (PARTITION BY calling_num ORDER BY timestamp) AS prev_bts\n  FROM cdr\n  WHERE $__timeFilter(timestamp)\n    AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}')\n)\nSELECT\n  calling_num,\n  prev_city,\n  city AS next_city,\n  prev_bts,\n  bts_id AS next_bts,\n  prev_ts,\n  timestamp AS next_ts,\n  TIMESTAMPDIFF(MINUTE, prev_ts, timestamp) AS gap_minutes\nFROM ordered\nWHERE prev_city IS NOT NULL\n  AND prev_city != city\n  AND TIMESTAMPDIFF(MINUTE, prev_ts, timestamp) <= 360\nORDER BY gap_minutes ASC\nLIMIT {{limit}}",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": {},
+      "layout": { "w": 7, "h": 6, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-table-cloned-imei",
+      "title": "Cloned / Multi-SIM IMEI Watchlist",
+      "type": "table",
+      "sql": "SELECT\n  caller_imei,\n  COUNT(DISTINCT caller_imsi) AS imsi_count,\n  COUNT(DISTINCT calling_num) AS msisdn_count,\n  COUNT(DISTINCT city) AS city_count,\n  COUNT(*) AS total_events\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND caller_imei IS NOT NULL AND caller_imei != ''\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY caller_imei\nHAVING COUNT(DISTINCT caller_imsi) > 1 OR COUNT(DISTINCT calling_num) > 1\nORDER BY imsi_count DESC, total_events DESC\nLIMIT {{limit}}",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": {},
+      "layout": { "w": 5, "h": 6, "colSpan": 2, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-calendar-activity",
+      "title": "Target Activity Calendar",
+      "type": "calendar",
+      "sql": "SELECT\n  DATE_FORMAT(timestamp, '%Y-%m-%d') AS call_date,\n  COUNT(*) AS total_events\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nGROUP BY DATE_FORMAT(timestamp, '%Y-%m-%d')\nORDER BY call_date ASC",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": { "xField": "call_date", "valueField": "total_events" },
+      "layout": { "w": 12, "h": 5, "colSpan": 4, "rowSpan": 1 }
+    },
+    {
+      "id": "ib-table-evidence",
+      "title": "Forensic CDR Evidence Log",
+      "type": "table",
+      "sql": "SELECT\n  record_id,\n  timestamp,\n  calling_num,\n  called_num,\n  caller_imsi,\n  caller_imei,\n  bts_id,\n  cell_id,\n  lac,\n  city,\n  duration_sec,\n  status\nFROM cdr\nWHERE $__timeFilter(timestamp)\n  AND ('{{target_num}}' = 'ALL' OR calling_num = '{{target_num}}' OR called_num = '{{target_num}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nORDER BY timestamp DESC\nLIMIT {{limit}}",
+      "compute": { "engine": "doris", "hostId": null, "database": "" },
+      "mapping": {},
+      "layout": { "w": 12, "h": 7, "colSpan": 4, "rowSpan": 2 }
+    }
+  ]
+}

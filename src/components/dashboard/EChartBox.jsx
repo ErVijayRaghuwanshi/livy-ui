@@ -12,6 +12,7 @@ import {
   GraphChart,
   SankeyChart,
   TreemapChart,
+  TreeChart,
   RadarChart,
   MapChart,
 } from "echarts/charts";
@@ -38,6 +39,7 @@ echarts.use([
   GraphChart,
   SankeyChart,
   TreemapChart,
+  TreeChart,
   RadarChart,
   MapChart,
   GridComponent,

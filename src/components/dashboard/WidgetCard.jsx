@@ -8,6 +8,8 @@ import {
   AlertCircle,
   Copy,
   Maximize2,
+  Minimize2,
+  X,
   MoreVertical,
   Terminal,
   Info,
@@ -22,12 +24,15 @@ import {
   LineAreaChart,
   PieDonutChart,
   GaugeChart,
+  GradeGaugeChart,
+  RingGaugeChart,
   HeatmapChart,
   ScatterPlot,
   FunnelChart,
   NetworkGraphChart,
   SankeyFlowChart,
   TreemapChartView,
+  TreeChartView,
   RadarChartView,
   BubbleScatterChart,
   CalendarHeatmapChart,
@@ -76,6 +81,7 @@ export default function WidgetCard({
   onDelete,
   onDuplicate,
   onMaximize,
+  onCloseMaximize,
   onInspectLineage,
   onOpenInSqlEditor,
   onVisibilityChange,
@@ -339,6 +345,16 @@ export default function WidgetCard({
         );
       case "gauge":
         return <GaugeChart data={data} mapping={widget.mapping} />;
+      case "grade_gauge":
+        return <GradeGaugeChart data={data} mapping={widget.mapping} />;
+      case "ring_gauge":
+        return (
+          <RingGaugeChart
+            data={data}
+            mapping={widget.mapping}
+            onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
+          />
+        );
       case "heatmap":
         return <HeatmapChart data={data} mapping={widget.mapping} />;
       case "scatter":
@@ -381,6 +397,16 @@ export default function WidgetCard({
           <TreemapChartView
             data={data}
             mapping={widget.mapping}
+            onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
+          />
+        );
+      case "tree":
+      case "radial_tree":
+        return (
+          <TreeChartView
+            data={data}
+            mapping={widget.mapping}
+            radial={widget.type === "radial_tree"}
             onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
           />
         );
@@ -434,9 +460,7 @@ export default function WidgetCard({
         }
       }}
       style={isGridMode ? { gridRowEnd: `span ${norm.h}` } : undefined}
-      className={`group relative col-span-1 ${colClass} flex flex-col rounded-xl border bg-(--color-bg-secondary) ${
-        compactCards ? "p-2" : "p-3"
-      } shadow-xs min-w-0 min-h-0 transition-shadow ${
+      className={`group relative col-span-1 ${isMaximizedView ? "h-full flex-1 p-4 sm:p-5" : `${colClass} ${compactCards ? "p-2" : "p-3"}`} flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 transition-shadow ${
         isDragging
           ? "opacity-45 border-(--color-accent)"
           : isDragOver
@@ -468,22 +492,48 @@ export default function WidgetCard({
           {isEditMode && !isMaximizedView && (
             <GripVertical size={13} className="text-(--color-text-muted) shrink-0" />
           )}
-          <h3 className="text-[13px] font-semibold text-(--color-text-primary) truncate">
+          <h3 className={`${isMaximizedView ? "text-base" : "text-[13px]"} font-semibold text-(--color-text-primary) truncate`}>
             {widget.title || "Untitled Panel"}
           </h3>
           {loading && <Loader2 size={12} className="animate-spin text-(--color-accent) shrink-0" />}
         </div>
 
-        <div className="flex items-center gap-0.5 shrink-0" ref={menuRef}>
+        <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
           {widget.type !== "markdown" && (
             <button
               type="button"
               onClick={() => onRefresh(widget)}
               disabled={loading}
-              className="hidden group-hover:inline-flex focus:inline-flex p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer disabled:opacity-50"
+              className={`${
+                isMaximizedView ? "inline-flex" : "hidden group-hover:inline-flex focus:inline-flex"
+              } p-1.5 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer disabled:opacity-50`}
               title="Refresh Panel"
             >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+              <RefreshCw size={isMaximizedView ? 14 : 13} className={loading ? "animate-spin" : ""} />
+            </button>
+          )}
+
+          {isMaximizedView && widget.type !== "markdown" && onInspectLineage && (
+            <button
+              type="button"
+              onClick={() => onInspectLineage(widget.id)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-(--color-bg-tertiary) text-xs text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
+              title="Inspect SQL Lineage"
+            >
+              <GitBranch size={13} />
+              <span className="hidden sm:inline">Lineage</span>
+            </button>
+          )}
+
+          {isMaximizedView && onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(widget)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-(--color-bg-tertiary) text-xs text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
+              title="Edit Panel"
+            >
+              <Pencil size={13} />
+              <span className="hidden sm:inline">Edit</span>
             </button>
           )}
 
@@ -495,6 +545,21 @@ export default function WidgetCard({
               title="Maximize Panel"
             >
               <Maximize2 size={12} />
+            </button>
+          )}
+
+          {isMaximizedView && onCloseMaximize && (
+            <button
+              type="button"
+              onClick={onCloseMaximize}
+              className="inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-xs font-medium text-(--color-text-primary) transition-colors cursor-pointer"
+              title="Close Focus View (Esc)"
+            >
+              <Minimize2 size={13} />
+              <span className="hidden sm:inline">Exit</span>
+              <kbd className="hidden md:inline text-[10px] font-mono text-(--color-text-muted) px-1 py-0.2 rounded bg-(--color-bg-primary) border border-(--color-border)">
+                Esc
+              </kbd>
             </button>
           )}
 
