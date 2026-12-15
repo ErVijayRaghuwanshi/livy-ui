@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "title": "Madhya Pradesh Tourism & Heritage Analytics",
+  "description": "Multi-site tourism analytics across 45+ monuments, temples, forts, waterfalls, and tiger reserves in Madhya Pradesh (Ujjain, Mandu, Khajuraho, Gwalior, Bhopal, Indore, Orchha, Pachmarhi, Jabalpur & Tiger Reserves).",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "30d",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "circuit": "ALL",
+    "city": "ALL",
+    "limit": "60"
+  },
+  "widgets": [
+    {
+      "id": "mp-kpi-footfall",
+      "title": "Total Tourist Footfall",
+      "type": "kpi",
+      "sql": "WITH f AS (\n  SELECT 14860000 AS total_visitors, '+21.4% YoY' AS delta, 1 AS seq\n  UNION ALL SELECT 13920000, '+18.2%', 2\n  UNION ALL SELECT 12840000, '+15.4%', 3\n  UNION ALL SELECT 11980000, '+12.8%', 4\n)\nSELECT total_visitors, delta FROM f ORDER BY seq ASC",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "total_visitors", "deltaField": "delta", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "total_visitors", "type": "bigint" },
+          { "name": "delta", "type": "string" }
+        ],
+        "rows": [
+          { "total_visitors": 14860000, "delta": "+21.4% YoY" },
+          { "total_visitors": 13920000, "delta": "+18.2%" },
+          { "total_visitors": 12840000, "delta": "+15.4%" },
+          { "total_visitors": 11980000, "delta": "+12.8%" }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-kpi-sites-tracked",
+      "title": "Monuments & Sites Tracked",
+      "type": "kpi",
+      "sql": "SELECT 46 AS sites_tracked, '9 Major Hubs' AS delta",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "sites_tracked", "deltaField": "delta", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "sites_tracked", "type": "int" },
+          { "name": "delta", "type": "string" }
+        ],
+        "rows": [{ "sites_tracked": 46, "delta": "9 Major Hubs" }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-kpi-foreign",
+      "title": "International Visitors",
+      "type": "kpi",
+      "sql": "SELECT 342800 AS foreign_visitors, '+26.2% YoY' AS delta",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "foreign_visitors", "deltaField": "delta", "format": "number" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "foreign_visitors", "type": "int" },
+          { "name": "delta", "type": "string" }
+        ],
+        "rows": [{ "foreign_visitors": 342800, "delta": "+26.2% YoY" }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-grade-satisfaction",
+      "title": "Visitor Satisfaction Index",
+      "type": "grade_gauge",
+      "sql": "SELECT 91.8 AS satisfaction_pct",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "valueField": "satisfaction_pct", "min": 0, "max": 100, "suffix": "%" },
+      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [{ "name": "satisfaction_pct", "type": "double" }],
+        "rows": [{ "satisfaction_pct": 91.8 }],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-area-monthly-trend",
+      "title": "Monthly Footfall (Domestic vs International, K)",
+      "type": "area",
+      "sql": "WITH m AS (\n  SELECT 'Jul' AS month_name, 620 AS domestic_k, 12 AS foreign_k\n  UNION ALL SELECT 'Aug', 710, 15\n  UNION ALL SELECT 'Sep', 920, 21\n  UNION ALL SELECT 'Oct', 1480, 36\n  UNION ALL SELECT 'Nov', 1940, 49\n  UNION ALL SELECT 'Dec', 2280, 58\n)\nSELECT month_name, domestic_k, foreign_k FROM m",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "month_name", "yFields": ["domestic_k", "foreign_k"] },
+      "layout": { "w": 8, "h": 5, "colSpan": 3, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "month_name", "type": "string" },
+          { "name": "domestic_k", "type": "int" },
+          { "name": "foreign_k", "type": "int" }
+        ],
+        "rows": [
+          { "month_name": "Jul", "domestic_k": 620, "foreign_k": 12 },
+          { "month_name": "Aug", "domestic_k": 710, "foreign_k": 15 },
+          { "month_name": "Sep", "domestic_k": 920, "foreign_k": 21 },
+          { "month_name": "Oct", "domestic_k": 1480, "foreign_k": 36 },
+          { "month_name": "Nov", "domestic_k": 1940, "foreign_k": 49 },
+          { "month_name": "Dec", "domestic_k": 2280, "foreign_k": 58 }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-ring-circuits",
+      "title": "Tourism Circuit Share (%)",
+      "type": "ring_gauge",
+      "sql": "WITH c AS (\n  SELECT 'Spiritual' AS circuit, 48.2 AS share_pct\n  UNION ALL SELECT 'Heritage', 27.6\n  UNION ALL SELECT 'Wildlife', 15.1\n  UNION ALL SELECT 'Nature', 9.1\n)\nSELECT circuit, share_pct FROM c",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "circuit", "yFields": ["share_pct"] },
+      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "circuit", "type": "string" },
+          { "name": "share_pct", "type": "double" }
+        ],
+        "rows": [
+          { "circuit": "Spiritual", "share_pct": 48.2 },
+          { "circuit": "Heritage", "share_pct": 27.6 },
+          { "circuit": "Wildlife", "share_pct": 15.1 },
+          { "circuit": "Nature", "share_pct": 9.1 }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-geo-sites",
+      "title": "MP Monuments & Attractions Map (46 Sites)",
+      "type": "geo_map",
+      "sql": "WITH sites AS (\n  SELECT 75.7682 AS lon, 23.1828 AS lat, 3650 AS footfall_k, 'Ujjain: Mahakaleshwar Temple' AS site\n  UNION ALL SELECT 75.7715, 23.1815, 3120, 'Ujjain: Mahakal Lok Corridor'\n  UNION ALL SELECT 75.7745, 23.2145, 1180, 'Ujjain: Kal Bhairav Temple'\n  UNION ALL SELECT 75.7640, 23.1800, 940, 'Ujjain: Ram Ghat (Shipra)'\n  UNION ALL SELECT 75.7662, 23.1839, 860, 'Ujjain: Harsiddhi Mata Temple'\n  UNION ALL SELECT 75.7850, 23.2110, 520, 'Ujjain: Sandipani Ashram'\n  UNION ALL SELECT 75.3982, 22.3685, 410, 'Mandu: Jahaz Mahal'\n  UNION ALL SELECT 75.3965, 22.3668, 340, 'Mandu: Hindola Mahal'\n  UNION ALL SELECT 75.4058, 22.3324, 380, 'Mandu: Rani Roopmati Pavilion'\n  UNION ALL SELECT 75.4040, 22.3392, 310, 'Mandu: Baz Bahadur Palace'\n  UNION ALL SELECT 75.3998, 22.3562, 295, 'Mandu: Hoshang Shah Tomb'\n  UNION ALL SELECT 75.4010, 22.3555, 280, 'Mandu: Jami Masjid'\n  UNION ALL SELECT 79.9199, 24.8520, 980, 'Khajuraho: Western Group (UNESCO)'\n  UNION ALL SELECT 79.9332, 24.8475, 460, 'Khajuraho: Eastern Jain Temples'\n  UNION ALL SELECT 79.9278, 24.8280, 310, 'Khajuraho: Dulhadev (Southern)'\n  UNION ALL SELECT 80.0250, 24.8920, 290, 'Khajuraho: Raneh Falls Canyon'\n  UNION ALL SELECT 78.1686, 26.2300, 1140, 'Gwalior: Gwalior Fort'\n  UNION ALL SELECT 78.1695, 26.2085, 720, 'Gwalior: Jai Vilas Palace'\n  UNION ALL SELECT 78.1680, 26.2240, 480, 'Gwalior: Sas-Bahu & Teli Mandir'\n  UNION ALL SELECT 77.3860, 23.2485, 760, 'Bhopal: Upper Lake (Bhojtal)'\n  UNION ALL SELECT 77.3875, 23.2355, 640, 'Bhopal: Tribal Museum'\n  UNION ALL SELECT 77.3650, 23.2280, 580, 'Bhopal: Van Vihar National Park'\n  UNION ALL SELECT 77.3915, 23.2625, 490, 'Bhopal: Taj-ul-Masajid'\n  UNION ALL SELECT 75.8472, 22.7179, 890, 'Indore: Rajwada Palace'\n  UNION ALL SELECT 75.8465, 22.7005, 620, 'Indore: Lal Bagh Palace'\n  UNION ALL SELECT 75.8842, 22.7244, 1120, 'Indore: Chhappan Dukaan'\n  UNION ALL SELECT 75.8050, 22.5020, 410, 'Indore: Patalpani Waterfall'\n  UNION ALL SELECT 78.6410, 25.3519, 490, 'Orchha: Jahangir Mahal Fort'\n  UNION ALL SELECT 78.6415, 25.3490, 460, 'Orchha: Ram Raja Temple'\n  UNION ALL SELECT 78.6440, 25.3420, 390, 'Orchha: Royal Chhatris'\n  UNION ALL SELECT 78.4346, 22.4674, 810, 'Pachmarhi: Dhoopgarh Peak'\n  UNION ALL SELECT 78.4210, 22.4560, 690, 'Pachmarhi: Bee Falls'\n  UNION ALL SELECT 78.4420, 22.4780, 540, 'Pachmarhi: Jata Shankar Caves'\n  UNION ALL SELECT 79.8022, 23.1297, 630, 'Jabalpur: Bhedaghat Marble Rocks'\n  UNION ALL SELECT 79.8110, 23.1265, 610, 'Jabalpur: Dhuandhar Falls'\n  UNION ALL SELECT 76.1511, 22.2455, 1680, 'Omkareshwar Jyotirlinga'\n  UNION ALL SELECT 80.8655, 25.1778, 1240, 'Chitrakoot Ramghat'\n  UNION ALL SELECT 80.7586, 24.2625, 910, 'Maihar Sharda Devi'\n  UNION ALL SELECT 75.5880, 22.1772, 680, 'Maheshwar Ahilya Fort'\n  UNION ALL SELECT 81.7588, 22.6749, 540, 'Amarkantak Narmada Udgam'\n  UNION ALL SELECT 77.7399, 23.4793, 640, 'Sanchi Stupa (UNESCO)'\n  UNION ALL SELECT 77.6125, 22.9372, 320, 'Bhimbetka Rock Shelters (UNESCO)'\n  UNION ALL SELECT 81.0242, 23.7225, 540, 'Bandhavgarh Tiger Reserve'\n  UNION ALL SELECT 80.6115, 22.3345, 510, 'Kanha National Park'\n  UNION ALL SELECT 79.3106, 21.7686, 380, 'Pench Tiger Reserve'\n  UNION ALL SELECT 77.1250, 25.7550, 190, 'Kuno Cheetah National Park'\n)\nSELECT lon, lat, footfall_k, site FROM sites",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "lon", "yField": "lat", "valueField": "footfall_k", "labelField": "site" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "lon", "type": "double" },
+          { "name": "lat", "type": "double" },
+          { "name": "footfall_k", "type": "int" },
+          { "name": "site", "type": "string" }
+        ],
+        "rows": [
+          { "lon": 75.7682, "lat": 23.1828, "footfall_k": 3650, "site": "Ujjain: Mahakaleshwar Temple" },
+          { "lon": 75.7715, "lat": 23.1815, "footfall_k": 3120, "site": "Ujjain: Mahakal Lok Corridor" },
+          { "lon": 75.7745, "lat": 23.2145, "footfall_k": 1180, "site": "Ujjain: Kal Bhairav Temple" },
+          { "lon": 75.764, "lat": 23.18, "footfall_k": 940, "site": "Ujjain: Ram Ghat (Shipra)" },
+          { "lon": 75.7662, "lat": 23.1839, "footfall_k": 860, "site": "Ujjain: Harsiddhi Mata Temple" },
+          { "lon": 75.785, "lat": 23.211, "footfall_k": 520, "site": "Ujjain: Sandipani Ashram" },
+          { "lon": 75.3982, "lat": 22.3685, "footfall_k": 410, "site": "Mandu: Jahaz Mahal" },
+          { "lon": 75.3965, "lat": 22.3668, "footfall_k": 340, "site": "Mandu: Hindola Mahal" },
+          { "lon": 75.4058, "lat": 22.3324, "footfall_k": 380, "site": "Mandu: Rani Roopmati Pavilion" },
+          { "lon": 75.404, "lat": 22.3392, "footfall_k": 310, "site": "Mandu: Baz Bahadur Palace" },
+          { "lon": 75.3998, "lat": 22.3562, "footfall_k": 295, "site": "Mandu: Hoshang Shah Tomb" },
+          { "lon": 75.401, "lat": 22.3555, "footfall_k": 280, "site": "Mandu: Jami Masjid" },
+          { "lon": 79.9199, "lat": 24.852, "footfall_k": 980, "site": "Khajuraho: Western Group (UNESCO)" },
+          { "lon": 79.9332, "lat": 24.8475, "footfall_k": 460, "site": "Khajuraho: Eastern Jain Temples" },
+          { "lon": 79.9278, "lat": 24.828, "footfall_k": 310, "site": "Khajuraho: Dulhadev (Southern)" },
+          { "lon": 80.025, "lat": 24.892, "footfall_k": 290, "site": "Khajuraho: Raneh Falls Canyon" },
+          { "lon": 78.1686, "lat": 26.23, "footfall_k": 1140, "site": "Gwalior: Gwalior Fort" },
+          { "lon": 78.1695, "lat": 26.2085, "footfall_k": 720, "site": "Gwalior: Jai Vilas Palace" },
+          { "lon": 78.168, "lat": 26.224, "footfall_k": 480, "site": "Gwalior: Sas-Bahu & Teli Mandir" },
+          { "lon": 77.386, "lat": 23.2485, "footfall_k": 760, "site": "Bhopal: Upper Lake (Bhojtal)" },
+          { "lon": 77.3875, "lat": 23.2355, "footfall_k": 640, "site": "Bhopal: Tribal Museum" },
+          { "lon": 77.365, "lat": 23.228, "footfall_k": 580, "site": "Bhopal: Van Vihar National Park" },
+          { "lon": 77.3915, "lat": 23.2625, "footfall_k": 490, "site": "Bhopal: Taj-ul-Masajid" },
+          { "lon": 75.8472, "lat": 22.7179, "footfall_k": 890, "site": "Indore: Rajwada Palace" },
+          { "lon": 75.8465, "lat": 22.7005, "footfall_k": 620, "site": "Indore: Lal Bagh Palace" },
+          { "lon": 75.8842, "lat": 22.7244, "footfall_k": 1120, "site": "Indore: Chhappan Dukaan" },
+          { "lon": 75.805, "lat": 22.502, "footfall_k": 410, "site": "Indore: Patalpani Waterfall" },
+          { "lon": 78.641, "lat": 25.3519, "footfall_k": 490, "site": "Orchha: Jahangir Mahal Fort" },
+          { "lon": 78.6415, "lat": 25.349, "footfall_k": 460, "site": "Orchha: Ram Raja Temple" },
+          { "lon": 78.644, "lat": 25.342, "footfall_k": 390, "site": "Orchha: Royal Chhatris" },
+          { "lon": 78.4346, "lat": 22.4674, "footfall_k": 810, "site": "Pachmarhi: Dhoopgarh Peak" },
+          { "lon": 78.421, "lat": 22.456, "footfall_k": 690, "site": "Pachmarhi: Bee Falls" },
+          { "lon": 78.442, "lat": 22.478, "footfall_k": 540, "site": "Pachmarhi: Jata Shankar Caves" },
+          { "lon": 79.8022, "lat": 23.1297, "footfall_k": 630, "site": "Jabalpur: Bhedaghat Marble Rocks" },
+          { "lon": 79.811, "lat": 23.1265, "footfall_k": 610, "site": "Jabalpur: Dhuandhar Falls" },
+          { "lon": 76.1511, "lat": 22.2455, "footfall_k": 1680, "site": "Omkareshwar Jyotirlinga" },
+          { "lon": 80.8655, "lat": 25.1778, "footfall_k": 1240, "site": "Chitrakoot Ramghat" },
+          { "lon": 80.7586, "lat": 24.2625, "footfall_k": 910, "site": "Maihar Sharda Devi" },
+          { "lon": 75.588, "lat": 22.1772, "footfall_k": 680, "site": "Maheshwar Ahilya Fort" },
+          { "lon": 81.7588, "lat": 22.6749, "footfall_k": 540, "site": "Amarkantak Narmada Udgam" },
+          { "lon": 77.7399, "lat": 23.4793, "footfall_k": 640, "site": "Sanchi Stupa (UNESCO)" },
+          { "lon": 77.6125, "lat": 22.9372, "footfall_k": 320, "site": "Bhimbetka Rock Shelters (UNESCO)" },
+          { "lon": 81.0242, "lat": 23.7225, "footfall_k": 540, "site": "Bandhavgarh Tiger Reserve" },
+          { "lon": 80.6115, "lat": 22.3345, "footfall_k": 510, "site": "Kanha National Park" },
+          { "lon": 79.3106, "lat": 21.7686, "footfall_k": 380, "site": "Pench Tiger Reserve" },
+          { "lon": 77.125, "lat": 25.755, "footfall_k": 190, "site": "Kuno Cheetah National Park" }
+        ],
+        "rowCount": 46,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-tree-city-sites",
+      "title": "City Hub -> Monument / Sub-Site Hierarchy (Tree)",
+      "type": "tree",
+      "sql": "WITH t AS (\n  SELECT 'Ujjain' AS city, 'Mahakaleshwar Temple' AS site, 3650 AS visitors_k\n  UNION ALL SELECT 'Ujjain', 'Mahakal Lok Corridor', 3120\n  UNION ALL SELECT 'Ujjain', 'Kal Bhairav Temple', 1180\n  UNION ALL SELECT 'Ujjain', 'Ram Ghat (Shipra)', 940\n  UNION ALL SELECT 'Ujjain', 'Harsiddhi Mata Temple', 860\n  UNION ALL SELECT 'Ujjain', 'Sandipani Ashram', 520\n  UNION ALL SELECT 'Mandu', 'Jahaz Mahal', 410\n  UNION ALL SELECT 'Mandu', 'Rani Roopmati Pavilion', 380\n  UNION ALL SELECT 'Mandu', 'Hindola Mahal', 340\n  UNION ALL SELECT 'Mandu', 'Baz Bahadur Palace', 310\n  UNION ALL SELECT 'Mandu', 'Hoshang Shah Tomb', 295\n  UNION ALL SELECT 'Mandu', 'Jami Masjid', 280\n  UNION ALL SELECT 'Khajuraho', 'Western Group (UNESCO)', 980\n  UNION ALL SELECT 'Khajuraho', 'Eastern Jain Temples', 460\n  UNION ALL SELECT 'Khajuraho', 'Dulhadev Temple', 310\n  UNION ALL SELECT 'Khajuraho', 'Raneh Falls Canyon', 290\n  UNION ALL SELECT 'Gwalior', 'Gwalior Fort', 1140\n  UNION ALL SELECT 'Gwalior', 'Jai Vilas Palace', 720\n  UNION ALL SELECT 'Gwalior', 'Sas-Bahu & Teli Mandir', 480\n  UNION ALL SELECT 'Bhopal', 'Upper Lake (Bhojtal)', 760\n  UNION ALL SELECT 'Bhopal', 'Tribal Museum', 640\n  UNION ALL SELECT 'Bhopal', 'Van Vihar Park', 580\n  UNION ALL SELECT 'Bhopal', 'Taj-ul-Masajid', 490\n  UNION ALL SELECT 'Pachmarhi', 'Dhoopgarh Peak', 810\n  UNION ALL SELECT 'Pachmarhi', 'Bee Falls', 690\n  UNION ALL SELECT 'Pachmarhi', 'Jata Shankar Caves', 540\n)\nSELECT city, site, visitors_k FROM t WHERE '{{city}}' = 'ALL' OR city = '{{city}}'",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "rootName": "MP Hubs", "orient": "LR", "edgeShape": "curve" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "city", "type": "string" },
+          { "name": "site", "type": "string" },
+          { "name": "visitors_k", "type": "int" }
+        ],
+        "rows": [
+          { "city": "Ujjain", "site": "Mahakaleshwar Temple", "visitors_k": 3650 },
+          { "city": "Ujjain", "site": "Mahakal Lok Corridor", "visitors_k": 3120 },
+          { "city": "Ujjain", "site": "Kal Bhairav Temple", "visitors_k": 1180 },
+          { "city": "Ujjain", "site": "Ram Ghat (Shipra)", "visitors_k": 940 },
+          { "city": "Ujjain", "site": "Harsiddhi Mata Temple", "visitors_k": 860 },
+          { "city": "Ujjain", "site": "Sandipani Ashram", "visitors_k": 520 },
+          { "city": "Mandu", "site": "Jahaz Mahal", "visitors_k": 410 },
+          { "city": "Mandu", "site": "Rani Roopmati Pavilion", "visitors_k": 380 },
+          { "city": "Mandu", "site": "Hindola Mahal", "visitors_k": 340 },
+          { "city": "Mandu", "site": "Baz Bahadur Palace", "visitors_k": 310 },
+          { "city": "Mandu", "site": "Hoshang Shah Tomb", "visitors_k": 295 },
+          { "city": "Mandu", "site": "Jami Masjid", "visitors_k": 280 },
+          { "city": "Khajuraho", "site": "Western Group (UNESCO)", "visitors_k": 980 },
+          { "city": "Khajuraho", "site": "Eastern Jain Temples", "visitors_k": 460 },
+          { "city": "Khajuraho", "site": "Dulhadev Temple", "visitors_k": 310 },
+          { "city": "Khajuraho", "site": "Raneh Falls Canyon", "visitors_k": 290 },
+          { "city": "Gwalior", "site": "Gwalior Fort", "visitors_k": 1140 },
+          { "city": "Gwalior", "site": "Jai Vilas Palace", "visitors_k": 720 },
+          { "city": "Gwalior", "site": "Sas-Bahu & Teli Mandir", "visitors_k": 480 },
+          { "city": "Bhopal", "site": "Upper Lake (Bhojtal)", "visitors_k": 760 },
+          { "city": "Bhopal", "site": "Tribal Museum", "visitors_k": 640 },
+          { "city": "Bhopal", "site": "Van Vihar Park", "visitors_k": 580 },
+          { "city": "Bhopal", "site": "Taj-ul-Masajid", "visitors_k": 490 },
+          { "city": "Pachmarhi", "site": "Dhoopgarh Peak", "visitors_k": 810 },
+          { "city": "Pachmarhi", "site": "Bee Falls", "visitors_k": 690 },
+          { "city": "Pachmarhi", "site": "Jata Shankar Caves", "visitors_k": 540 }
+        ],
+        "rowCount": 26,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-sankey-hubs",
+      "title": "Transit Gateway -> Destination Flow (K)",
+      "type": "sankey",
+      "sql": "WITH s AS (\n  SELECT 'Indore Hub' AS gateway, 'Ujjain' AS dest, 2450 AS visitors_k\n  UNION ALL SELECT 'Indore Hub', 'Omkareshwar', 1180\n  UNION ALL SELECT 'Indore Hub', 'Maheshwar', 520\n  UNION ALL SELECT 'Indore Hub', 'Mandu', 410\n  UNION ALL SELECT 'Bhopal Hub', 'Sanchi Stupa', 560\n  UNION ALL SELECT 'Bhopal Hub', 'Pachmarhi', 610\n  UNION ALL SELECT 'Bhopal Hub', 'Bhimbetka', 290\n  UNION ALL SELECT 'Jabalpur Hub', 'Bhedaghat', 590\n  UNION ALL SELECT 'Jabalpur Hub', 'Kanha', 420\n  UNION ALL SELECT 'Jabalpur Hub', 'Bandhavgarh', 460\n  UNION ALL SELECT 'Gwalior Hub', 'Orchha', 410\n  UNION ALL SELECT 'Gwalior Hub', 'Khajuraho', 540\n)\nSELECT gateway, dest, visitors_k FROM s",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "gateway", "yField": "dest", "valueField": "visitors_k" },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "gateway", "type": "string" },
+          { "name": "dest", "type": "string" },
+          { "name": "visitors_k", "type": "int" }
+        ],
+        "rows": [
+          { "gateway": "Indore Hub", "dest": "Ujjain", "visitors_k": 2450 },
+          { "gateway": "Indore Hub", "dest": "Omkareshwar", "visitors_k": 1180 },
+          { "gateway": "Indore Hub", "dest": "Maheshwar", "visitors_k": 520 },
+          { "gateway": "Indore Hub", "dest": "Mandu", "visitors_k": 410 },
+          { "gateway": "Bhopal Hub", "dest": "Sanchi Stupa", "visitors_k": 560 },
+          { "gateway": "Bhopal Hub", "dest": "Pachmarhi", "visitors_k": 610 },
+          { "gateway": "Bhopal Hub", "dest": "Bhimbetka", "visitors_k": 290 },
+          { "gateway": "Jabalpur Hub", "dest": "Bhedaghat", "visitors_k": 590 },
+          { "gateway": "Jabalpur Hub", "dest": "Kanha", "visitors_k": 420 },
+          { "gateway": "Jabalpur Hub", "dest": "Bandhavgarh", "visitors_k": 460 },
+          { "gateway": "Gwalior Hub", "dest": "Orchha", "visitors_k": 410 },
+          { "gateway": "Gwalior Hub", "dest": "Khajuraho", "visitors_k": 540 }
+        ],
+        "rowCount": 12,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-hbar-city-totals",
+      "title": "Combined Multi-Site Footfall by City Hub (K)",
+      "type": "horizontal_bar",
+      "sql": "WITH hubs AS (\n  SELECT 'Ujjain (6 sites)' AS hub, 10270 AS visitors_k\n  UNION ALL SELECT 'Indore (4 sites)', 3040\n  UNION ALL SELECT 'Bhopal (4 sites)', 2470\n  UNION ALL SELECT 'Gwalior (3 sites)', 2340\n  UNION ALL SELECT 'Khajuraho (4 sites)', 2040\n  UNION ALL SELECT 'Pachmarhi (3 sites)', 2040\n  UNION ALL SELECT 'Mandu (6 sites)', 2015\n  UNION ALL SELECT 'Omkareshwar', 1680\n  UNION ALL SELECT 'Orchha (3 sites)', 1340\n  UNION ALL SELECT 'Jabalpur Bhedaghat', 1240\n)\nSELECT hub, visitors_k FROM hubs ORDER BY visitors_k DESC",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "hub", "yFields": ["visitors_k"] },
+      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "hub", "type": "string" },
+          { "name": "visitors_k", "type": "int" }
+        ],
+        "rows": [
+          { "hub": "Ujjain (6 sites)", "visitors_k": 10270 },
+          { "hub": "Indore (4 sites)", "visitors_k": 3040 },
+          { "hub": "Bhopal (4 sites)", "visitors_k": 2470 },
+          { "hub": "Gwalior (3 sites)", "visitors_k": 2340 },
+          { "hub": "Khajuraho (4 sites)", "visitors_k": 2040 },
+          { "hub": "Pachmarhi (3 sites)", "visitors_k": 2040 },
+          { "hub": "Mandu (6 sites)", "visitors_k": 2015 },
+          { "hub": "Omkareshwar", "visitors_k": 1680 },
+          { "hub": "Orchha (3 sites)", "visitors_k": 1340 },
+          { "hub": "Jabalpur Bhedaghat", "visitors_k": 1240 }
+        ],
+        "rowCount": 10,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-radar-readiness",
+      "title": "Circuit Readiness Scorecard",
+      "type": "radar",
+      "sql": "WITH r AS (\n  SELECT 'Accessibility' AS metric, 88 AS heritage, 92 AS wildlife\n  UNION ALL SELECT 'Hospitality', 85, 94\n  UNION ALL SELECT 'Digital Ticketing', 91, 96\n  UNION ALL SELECT 'Cleanliness', 89, 93\n  UNION ALL SELECT 'Safety', 94, 95\n)\nSELECT metric, heritage, wildlife FROM r",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "metric", "yFields": ["heritage", "wildlife"] },
+      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "metric", "type": "string" },
+          { "name": "heritage", "type": "int" },
+          { "name": "wildlife", "type": "int" }
+        ],
+        "rows": [
+          { "metric": "Accessibility", "heritage": 88, "wildlife": 92 },
+          { "metric": "Hospitality", "heritage": 85, "wildlife": 94 },
+          { "metric": "Digital Ticketing", "heritage": 91, "wildlife": 96 },
+          { "metric": "Cleanliness", "heritage": 89, "wildlife": 93 },
+          { "metric": "Safety", "heritage": 94, "wildlife": 95 }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-treemap-revenue",
+      "title": "Tourism Revenue Share by Circuit (INR Cr)",
+      "type": "treemap",
+      "sql": "WITH rev AS (\n  SELECT 'Spiritual Circuit' AS circuit, 1840 AS inr_cr\n  UNION ALL SELECT 'Heritage & UNESCO', 1420\n  UNION ALL SELECT 'Tiger Reserves', 1190\n  UNION ALL SELECT 'Hill & Waterfalls', 560\n)\nSELECT circuit, inr_cr FROM rev",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "circuit", "yFields": ["inr_cr"] },
+      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "circuit", "type": "string" },
+          { "name": "inr_cr", "type": "int" }
+        ],
+        "rows": [
+          { "circuit": "Spiritual Circuit", "inr_cr": 1840 },
+          { "circuit": "Heritage & UNESCO", "inr_cr": 1420 },
+          { "circuit": "Tiger Reserves", "inr_cr": 1190 },
+          { "circuit": "Hill & Waterfalls", "inr_cr": 560 }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-calendar-dec",
+      "title": "December Peak Season Footfall Calendar (K)",
+      "type": "calendar",
+      "sql": "WITH cal AS (\n  SELECT '2026-12-01' AS dt, 62 AS visitors_k\n  UNION ALL SELECT '2026-12-02', 64\n  UNION ALL SELECT '2026-12-03', 68\n  UNION ALL SELECT '2026-12-04', 75\n  UNION ALL SELECT '2026-12-05', 94\n  UNION ALL SELECT '2026-12-06', 102\n  UNION ALL SELECT '2026-12-07', 71\n  UNION ALL SELECT '2026-12-08', 73\n  UNION ALL SELECT '2026-12-09', 79\n  UNION ALL SELECT '2026-12-10', 84\n  UNION ALL SELECT '2026-12-11', 91\n  UNION ALL SELECT '2026-12-12', 114\n  UNION ALL SELECT '2026-12-13', 118\n)\nSELECT dt, visitors_k FROM cal",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": { "xField": "dt", "valueField": "visitors_k" },
+      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "cachedResult": {
+        "fields": [
+          { "name": "dt", "type": "string" },
+          { "name": "visitors_k", "type": "int" }
+        ],
+        "rows": [
+          { "dt": "2026-12-01", "visitors_k": 62 },
+          { "dt": "2026-12-02", "visitors_k": 64 },
+          { "dt": "2026-12-03", "visitors_k": 68 },
+          { "dt": "2026-12-04", "visitors_k": 75 },
+          { "dt": "2026-12-05", "visitors_k": 94 },
+          { "dt": "2026-12-06", "visitors_k": 102 },
+          { "dt": "2026-12-07", "visitors_k": 71 },
+          { "dt": "2026-12-08", "visitors_k": 73 },
+          { "dt": "2026-12-09", "visitors_k": 79 },
+          { "dt": "2026-12-10", "visitors_k": 84 },
+          { "dt": "2026-12-11", "visitors_k": 91 },
+          { "dt": "2026-12-12", "visitors_k": 114 },
+          { "dt": "2026-12-13", "visitors_k": 118 }
+        ],
+        "rowCount": 13,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "mp-table-sites",
+      "title": "MP Multi-Site Directory (Filter by {{circuit}} or {{city}})",
+      "type": "table",
+      "sql": "WITH sites AS (\n  SELECT 'Mahakaleshwar Jyotirlinga' AS monument, 'Ujjain' AS city, 'Spiritual' AS circuit, 3650000 AS annual_visitors, 2.5 AS avg_visit_hrs, 'Oct-Mar' AS peak_season\n  UNION ALL SELECT 'Mahakal Lok Corridor', 'Ujjain', 'Spiritual', 3120000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Kal Bhairav Temple', 'Ujjain', 'Spiritual', 1180000, 1.0, 'Oct-Mar'\n  UNION ALL SELECT 'Ram Ghat (Shipra Aarti)', 'Ujjain', 'Spiritual', 940000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Harsiddhi Mata Temple', 'Ujjain', 'Spiritual', 860000, 1.0, 'Oct-Mar'\n  UNION ALL SELECT 'Sandipani Ashram & Vedh Shala', 'Ujjain', 'Spiritual', 520000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Jahaz Mahal (Ship Palace)', 'Mandu', 'Heritage', 410000, 2.0, 'Jul-Feb'\n  UNION ALL SELECT 'Rani Roopmati Pavilion', 'Mandu', 'Heritage', 380000, 1.5, 'Jul-Feb'\n  UNION ALL SELECT 'Hindola Mahal (Swinging Palace)', 'Mandu', 'Heritage', 340000, 1.0, 'Jul-Feb'\n  UNION ALL SELECT 'Baz Bahadur Palace', 'Mandu', 'Heritage', 310000, 1.0, 'Jul-Feb'\n  UNION ALL SELECT 'Hoshang Shah Tomb', 'Mandu', 'Heritage', 295000, 1.0, 'Oct-Feb'\n  UNION ALL SELECT 'Jami Masjid & Ashrafi Mahal', 'Mandu', 'Heritage', 280000, 1.0, 'Oct-Feb'\n  UNION ALL SELECT 'Western Group of Temples (UNESCO)', 'Khajuraho', 'Heritage', 980000, 3.0, 'Oct-Feb'\n  UNION ALL SELECT 'Eastern Group (Jain Temples)', 'Khajuraho', 'Heritage', 460000, 1.5, 'Oct-Feb'\n  UNION ALL SELECT 'Dulhadev & Southern Group', 'Khajuraho', 'Heritage', 310000, 1.5, 'Oct-Feb'\n  UNION ALL SELECT 'Raneh Falls Canyon', 'Khajuraho', 'Nature', 290000, 2.0, 'Aug-Feb'\n  UNION ALL SELECT 'Gwalior Fort & Man Mandir', 'Gwalior', 'Heritage', 1140000, 3.0, 'Oct-Feb'\n  UNION ALL SELECT 'Jai Vilas Palace Museum', 'Gwalior', 'Heritage', 720000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Sas-Bahu & Teli Ka Mandir', 'Gwalior', 'Heritage', 480000, 1.5, 'Oct-Feb'\n  UNION ALL SELECT 'Upper Lake (Bhojtal) & Boat Club', 'Bhopal', 'Nature', 760000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'MP Tribal Museum', 'Bhopal', 'Heritage', 640000, 2.0, 'All Year'\n  UNION ALL SELECT 'Van Vihar National Park', 'Bhopal', 'Wildlife', 580000, 2.5, 'Oct-Mar'\n  UNION ALL SELECT 'Taj-ul-Masajid', 'Bhopal', 'Heritage', 490000, 1.0, 'Oct-Mar'\n  UNION ALL SELECT 'Chhappan Dukaan Food Street', 'Indore', 'Heritage', 1120000, 1.5, 'All Year'\n  UNION ALL SELECT 'Rajwada Palace', 'Indore', 'Heritage', 890000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Lal Bagh Palace', 'Indore', 'Heritage', 620000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Patalpani Waterfall', 'Indore', 'Nature', 410000, 2.5, 'Jul-Dec'\n  UNION ALL SELECT 'Jahangir Mahal & Orchha Fort', 'Orchha', 'Heritage', 490000, 2.5, 'Oct-Mar'\n  UNION ALL SELECT 'Ram Raja Temple', 'Orchha', 'Spiritual', 460000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Royal Chhatris (Betwa River)', 'Orchha', 'Heritage', 390000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Dhoopgarh Sunset Peak', 'Pachmarhi', 'Nature', 810000, 2.0, 'Oct-Jun'\n  UNION ALL SELECT 'Bee Falls & Apsara Vihar', 'Pachmarhi', 'Nature', 690000, 3.0, 'Jul-Feb'\n  UNION ALL SELECT 'Jata Shankar & Pandav Caves', 'Pachmarhi', 'Spiritual', 540000, 2.0, 'Oct-Jun'\n  UNION ALL SELECT 'Bhedaghat Marble Rocks', 'Jabalpur', 'Nature', 630000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Dhuandhar Falls', 'Jabalpur', 'Nature', 610000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Omkareshwar Jyotirlinga', 'Omkareshwar', 'Spiritual', 1680000, 3.0, 'Oct-Mar'\n  UNION ALL SELECT 'Sanchi Stupa (UNESCO)', 'Sanchi', 'Heritage', 640000, 2.5, 'Nov-Feb'\n  UNION ALL SELECT 'Bhimbetka Rock Shelters (UNESCO)', 'Bhimbetka', 'Heritage', 320000, 2.0, 'Nov-Feb'\n  UNION ALL SELECT 'Bandhavgarh Tiger Reserve', 'Bandhavgarh', 'Wildlife', 540000, 6.0, 'Nov-Jun'\n  UNION ALL SELECT 'Kanha National Park', 'Kanha', 'Wildlife', 510000, 6.0, 'Nov-Jun'\n)\nSELECT monument, city, circuit, annual_visitors, avg_visit_hrs, peak_season\nFROM sites\nWHERE ('{{circuit}}' = 'ALL' OR circuit = '{{circuit}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nLIMIT {{limit}}",
+      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "mapping": {},
+      "layout": { "w": 12, "h": 8, "colSpan": 4, "rowSpan": 2 },
+      "cachedResult": {
+        "fields": [
+          { "name": "monument", "type": "string" },
+          { "name": "city", "type": "string" },
+          { "name": "circuit", "type": "string" },
+          { "name": "annual_visitors", "type": "int" },
+          { "name": "avg_visit_hrs", "type": "double" },
+          { "name": "peak_season", "type": "string" }
+        ],
+        "rows": [
+          { "monument": "Mahakaleshwar Jyotirlinga", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 3650000, "avg_visit_hrs": 2.5, "peak_season": "Oct-Mar" },
+          { "monument": "Mahakal Lok Corridor", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 3120000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
+          { "monument": "Kal Bhairav Temple", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 1180000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Mar" },
+          { "monument": "Ram Ghat (Shipra Aarti)", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 940000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Harsiddhi Mata Temple", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 860000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Mar" },
+          { "monument": "Sandipani Ashram & Vedh Shala", "city": "Ujjain", "circuit": "Spiritual", "annual_visitors": 520000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Jahaz Mahal (Ship Palace)", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 410000, "avg_visit_hrs": 2.0, "peak_season": "Jul-Feb" },
+          { "monument": "Rani Roopmati Pavilion", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 380000, "avg_visit_hrs": 1.5, "peak_season": "Jul-Feb" },
+          { "monument": "Hindola Mahal (Swinging Palace)", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 340000, "avg_visit_hrs": 1.0, "peak_season": "Jul-Feb" },
+          { "monument": "Baz Bahadur Palace", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 310000, "avg_visit_hrs": 1.0, "peak_season": "Jul-Feb" },
+          { "monument": "Hoshang Shah Tomb", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 295000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Feb" },
+          { "monument": "Jami Masjid & Ashrafi Mahal", "city": "Mandu", "circuit": "Heritage", "annual_visitors": 280000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Feb" },
+          { "monument": "Western Group of Temples (UNESCO)", "city": "Khajuraho", "circuit": "Heritage", "annual_visitors": 980000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Feb" },
+          { "monument": "Eastern Group (Jain Temples)", "city": "Khajuraho", "circuit": "Heritage", "annual_visitors": 460000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Feb" },
+          { "monument": "Dulhadev & Southern Group", "city": "Khajuraho", "circuit": "Heritage", "annual_visitors": 310000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Feb" },
+          { "monument": "Raneh Falls Canyon", "city": "Khajuraho", "circuit": "Nature", "annual_visitors": 290000, "avg_visit_hrs": 2.0, "peak_season": "Aug-Feb" },
+          { "monument": "Gwalior Fort & Man Mandir", "city": "Gwalior", "circuit": "Heritage", "annual_visitors": 1140000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Feb" },
+          { "monument": "Jai Vilas Palace Museum", "city": "Gwalior", "circuit": "Heritage", "annual_visitors": 720000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
+          { "monument": "Sas-Bahu & Teli Ka Mandir", "city": "Gwalior", "circuit": "Heritage", "annual_visitors": 480000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Feb" },
+          { "monument": "Upper Lake (Bhojtal) & Boat Club", "city": "Bhopal", "circuit": "Nature", "annual_visitors": 760000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
+          { "monument": "MP Tribal Museum", "city": "Bhopal", "circuit": "Heritage", "annual_visitors": 640000, "avg_visit_hrs": 2.0, "peak_season": "All Year" },
+          { "monument": "Van Vihar National Park", "city": "Bhopal", "circuit": "Wildlife", "annual_visitors": 580000, "avg_visit_hrs": 2.5, "peak_season": "Oct-Mar" },
+          { "monument": "Taj-ul-Masajid", "city": "Bhopal", "circuit": "Heritage", "annual_visitors": 490000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Mar" },
+          { "monument": "Chhappan Dukaan Food Street", "city": "Indore", "circuit": "Heritage", "annual_visitors": 1120000, "avg_visit_hrs": 1.5, "peak_season": "All Year" },
+          { "monument": "Rajwada Palace", "city": "Indore", "circuit": "Heritage", "annual_visitors": 890000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Lal Bagh Palace", "city": "Indore", "circuit": "Heritage", "annual_visitors": 620000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Patalpani Waterfall", "city": "Indore", "circuit": "Nature", "annual_visitors": 410000, "avg_visit_hrs": 2.5, "peak_season": "Jul-Dec" },
+          { "monument": "Jahangir Mahal & Orchha Fort", "city": "Orchha", "circuit": "Heritage", "annual_visitors": 490000, "avg_visit_hrs": 2.5, "peak_season": "Oct-Mar" },
+          { "monument": "Ram Raja Temple", "city": "Orchha", "circuit": "Spiritual", "annual_visitors": 460000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Royal Chhatris (Betwa River)", "city": "Orchha", "circuit": "Heritage", "annual_visitors": 390000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Dhoopgarh Sunset Peak", "city": "Pachmarhi", "circuit": "Nature", "annual_visitors": 810000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Jun" },
+          { "monument": "Bee Falls & Apsara Vihar", "city": "Pachmarhi", "circuit": "Nature", "annual_visitors": 690000, "avg_visit_hrs": 3.0, "peak_season": "Jul-Feb" },
+          { "monument": "Jata Shankar & Pandav Caves", "city": "Pachmarhi", "circuit": "Spiritual", "annual_visitors": 540000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Jun" },
+          { "monument": "Bhedaghat Marble Rocks", "city": "Jabalpur", "circuit": "Nature", "annual_visitors": 630000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
+          { "monument": "Dhuandhar Falls", "city": "Jabalpur", "circuit": "Nature", "annual_visitors": 610000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
+          { "monument": "Omkareshwar Jyotirlinga", "city": "Omkareshwar", "circuit": "Spiritual", "annual_visitors": 1680000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Mar" },
+          { "monument": "Sanchi Stupa (UNESCO)", "city": "Sanchi", "circuit": "Heritage", "annual_visitors": 640000, "avg_visit_hrs": 2.5, "peak_season": "Nov-Feb" },
+          { "monument": "Bhimbetka Rock Shelters (UNESCO)", "city": "Bhimbetka", "circuit": "Heritage", "annual_visitors": 320000, "avg_visit_hrs": 2.0, "peak_season": "Nov-Feb" },
+          { "monument": "Bandhavgarh Tiger Reserve", "city": "Bandhavgarh", "circuit": "Wildlife", "annual_visitors": 540000, "avg_visit_hrs": 6.0, "peak_season": "Nov-Jun" },
+          { "monument": "Kanha National Park", "city": "Kanha", "circuit": "Wildlife", "annual_visitors": 510000, "avg_visit_hrs": 6.0, "peak_season": "Nov-Jun" }
+        ],
+        "rowCount": 40,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    }
+  ]
+}

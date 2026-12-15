@@ -7,6 +7,9 @@ import { useLivy } from "../../context/LivyContext";
 import {
   parseDashboardContent,
   serializeDashboardContent,
+  normalizeWidgetLayout,
+  resolveGridLayout,
+  moveWidgetToGridPos,
 } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery, removeParameterFromSql } from "../../utils/dashboardRunner";
 import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
@@ -59,8 +62,11 @@ export default function DashboardView({
   const [refreshProgress, setRefreshProgress] = useState(null);
   const [draggedWidgetId, setDraggedWidgetId] = useState(null);
   const [dragOverWidgetId, setDragOverWidgetId] = useState(null);
+  const [dropPreview, setDropPreview] = useState(null);
   const [crossFilter, setCrossFilter] = useState(null);
   const dragOverRef = useRef(null);
+  const dropPreviewRef = useRef(null);
+  const gridRef = useRef(null);
 
   const { model, error: parseError } = useMemo(
     () => parseDashboardContent(file?.content),
@@ -277,17 +283,53 @@ export default function DashboardView({
 
   const layoutMode = model.layoutMode === "auto" ? "auto" : "grid";
 
+  const resolvedWidgets = useMemo(
+    () => (layoutMode === "grid" ? resolveGridLayout(model.widgets || []) : model.widgets || []),
+    [layoutMode, model.widgets]
+  );
+
   const handleStartPanelDrag = useCallback(
     (e, sourceId) => {
       if (!isEditMode || !sourceId) return;
       e.preventDefault();
       setDraggedWidgetId(sourceId);
       dragOverRef.current = null;
+      dropPreviewRef.current = null;
+
+      const gridEl = gridRef.current;
+      const isDesktopGrid = layoutMode === "grid" && gridEl && window.innerWidth >= 1024;
+      const sourceWidget = resolvedWidgets.find((w) => w.id === sourceId);
+      const sourceNorm = sourceWidget ? normalizeWidgetLayout(sourceWidget) : null;
+      const cardEl = e.currentTarget?.closest?.("[data-widget-id]");
+      const grabOffsetX = cardEl ? e.clientX - cardEl.getBoundingClientRect().left : 40;
 
       const onPointerMove = (moveEvt) => {
+        if (isDesktopGrid && gridEl && sourceNorm) {
+          const rect = gridEl.getBoundingClientRect();
+          const gap = 12;
+          const colStep = (rect.width + gap) / 12;
+          const rowStep = 44 + gap;
+          const relX = moveEvt.clientX - rect.left - grabOffsetX;
+          const relY = moveEvt.clientY - rect.top - 16;
+          const targetX = Math.min(
+            12 - sourceNorm.w,
+            Math.max(0, Math.round(relX / colStep))
+          );
+          const targetY = Math.max(0, Math.round(relY / rowStep));
+          const nextPreview = {
+            x: targetX,
+            y: targetY,
+            w: sourceNorm.w,
+            h: sourceNorm.h,
+          };
+          dropPreviewRef.current = nextPreview;
+          setDropPreview(nextPreview);
+          return;
+        }
+
         const els = document.elementsFromPoint(moveEvt.clientX, moveEvt.clientY);
-        const cardEl = els.find((el) => el.getAttribute?.("data-widget-id"));
-        const targetId = cardEl?.getAttribute("data-widget-id") || null;
+        const targetCard = els.find((el) => el.getAttribute?.("data-widget-id"));
+        const targetId = targetCard?.getAttribute("data-widget-id") || null;
         if (targetId && targetId !== sourceId) {
           dragOverRef.current = targetId;
           setDragOverWidgetId(targetId);
@@ -298,13 +340,21 @@ export default function DashboardView({
       };
 
       const onPointerUp = () => {
-        const targetId = dragOverRef.current;
-        if (targetId && targetId !== sourceId) {
-          handleReorderWidgets(sourceId, targetId);
+        if (isDesktopGrid && dropPreviewRef.current) {
+          const { x, y } = dropPreviewRef.current;
+          const nextWidgets = moveWidgetToGridPos(resolvedWidgets, sourceId, x, y);
+          commitModel({ ...model, widgets: nextWidgets });
+        } else {
+          const targetId = dragOverRef.current;
+          if (targetId && targetId !== sourceId) {
+            handleReorderWidgets(sourceId, targetId);
+          }
         }
         setDraggedWidgetId(null);
         setDragOverWidgetId(null);
+        setDropPreview(null);
         dragOverRef.current = null;
+        dropPreviewRef.current = null;
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerup", onPointerUp);
       };
@@ -312,16 +362,20 @@ export default function DashboardView({
       window.addEventListener("pointermove", onPointerMove);
       window.addEventListener("pointerup", onPointerUp);
     },
-    [isEditMode, handleReorderWidgets]
+    [isEditMode, layoutMode, resolvedWidgets, model, commitModel, handleReorderWidgets]
   );
 
   const handleResizeWidget = (widgetId, nextLayout) => {
-    const nextWidgets = (model.widgets || []).map((w) =>
+    const base = layoutMode === "grid" ? resolvedWidgets : model.widgets || [];
+    const nextWidgets = base.map((w) =>
       w.id === widgetId
         ? { ...w, layout: { ...(w.layout || {}), ...nextLayout } }
         : w
     );
-    commitModel({ ...model, widgets: nextWidgets });
+    commitModel({
+      ...model,
+      widgets: layoutMode === "grid" ? resolveGridLayout(nextWidgets, widgetId) : nextWidgets,
+    });
   };
 
   const handleDuplicateWidget = (widget) => {
@@ -886,15 +940,27 @@ export default function DashboardView({
             </div>
           )}
 
-          {/* Responsive Auto or 12-Column Grafana Grid */}
+          {/* Responsive Auto or 12-Column 2D Grafana Grid */}
           <div
+            ref={gridRef}
             className={
               layoutMode === "grid"
-                ? "grid grid-cols-1 lg:grid-cols-12 lg:auto-rows-[44px] grid-flow-dense gap-3"
+                ? "grid grid-cols-1 lg:grid-cols-12 lg:auto-rows-[44px] gap-3 relative"
                 : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
             }
           >
-            {(model.widgets || []).map((widget) => (
+            {layoutMode === "grid" && dropPreview && (
+              <div
+                style={{
+                  "--w-col-start": dropPreview.x + 1,
+                  "--w-col-span": dropPreview.w,
+                  "--w-row-start": dropPreview.y + 1,
+                  "--w-row-span": dropPreview.h,
+                }}
+                className="hidden lg:block pointer-events-none lg:[grid-column:var(--w-col-start)/span_var(--w-col-span)] lg:[grid-row:var(--w-row-start)/span_var(--w-row-span)] rounded-xl border-2 border-dashed border-(--color-accent) bg-(--color-accent)/10 z-10"
+              />
+            )}
+            {resolvedWidgets.map((widget) => (
               <WidgetCard
                 key={widget.id}
                 widget={widget}

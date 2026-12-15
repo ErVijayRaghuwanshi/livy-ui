@@ -413,7 +413,10 @@ export function normalizeWidgetLayout(widget) {
   const legacyCol = Math.min(4, Math.max(1, Number(layout.colSpan) || 1));
   const legacyRow = Math.min(2, Math.max(1, Number(layout.rowSpan) || 1));
   const defaultH =
-    widget?.type === "kpi" || widget?.type === "gauge"
+    widget?.type === "kpi" ||
+    widget?.type === "gauge" ||
+    widget?.type === "grade_gauge" ||
+    widget?.type === "ring_gauge"
       ? 3
       : widget?.type === "table"
       ? 7
@@ -421,10 +424,131 @@ export function normalizeWidgetLayout(widget) {
 
   const w = layout.w ? Math.min(12, Math.max(2, Number(layout.w))) : legacyCol * 3;
   const h = layout.h ? Math.min(16, Math.max(3, Number(layout.h))) : legacyRow * defaultH;
+  const hasX = Number.isFinite(Number(layout.x)) && layout.x !== null && layout.x !== "";
+  const hasY = Number.isFinite(Number(layout.y)) && layout.y !== null && layout.y !== "";
+  const x = hasX ? Math.min(12 - w, Math.max(0, Math.round(Number(layout.x)))) : undefined;
+  const y = hasY ? Math.max(0, Math.round(Number(layout.y))) : undefined;
   return {
+    x,
+    y,
     w,
     h,
     colSpan: Math.min(4, Math.max(1, Math.round(w / 3))),
     rowSpan: h >= 9 ? 2 : 1,
   };
+}
+
+function rectsCollide(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/**
+ * Resolves explicit 12-column (x, y, w, h) coordinates for all widgets,
+ * auto-packing legacy widgets without (x, y) and pushing colliding widgets down.
+ * @param {Array<object>} widgets
+ * @param {string|null} [pinnedId]
+ * @returns {Array<object>}
+ */
+export function resolveGridLayout(widgets = [], pinnedId = null) {
+  const entries = (widgets || []).map((widget, idx) => ({
+    widget,
+    idx,
+    norm: normalizeWidgetLayout(widget),
+  }));
+
+  const placed = [];
+  const findBlocker = (rect) => placed.find((p) => rectsCollide(rect, p));
+
+  const placeAt = (entry, startX, startY) => {
+    const rect = {
+      id: entry.widget.id,
+      x: Math.min(12 - entry.norm.w, Math.max(0, startX)),
+      y: Math.max(0, startY),
+      w: entry.norm.w,
+      h: entry.norm.h,
+    };
+    let blocker = findBlocker(rect);
+    while (blocker) {
+      rect.y = blocker.y + blocker.h;
+      blocker = findBlocker(rect);
+    }
+    placed.push(rect);
+    return rect;
+  };
+
+  const pinned = pinnedId ? entries.find((e) => e.widget.id === pinnedId) : null;
+  if (pinned) {
+    placeAt(pinned, pinned.norm.x ?? 0, pinned.norm.y ?? 0);
+  }
+
+  const withCoords = entries
+    .filter((e) => e !== pinned && e.norm.x !== undefined && e.norm.y !== undefined)
+    .sort((a, b) => a.norm.y - b.norm.y || a.norm.x - b.norm.x || a.idx - b.idx);
+
+  withCoords.forEach((e) => {
+    placeAt(e, e.norm.x, e.norm.y);
+  });
+
+  // Auto-pack legacy widgets without explicit (x, y) left-to-right, top-to-bottom
+  const legacy = entries.filter(
+    (e) => e !== pinned && (e.norm.x === undefined || e.norm.y === undefined)
+  );
+  legacy.forEach((e) => {
+    let found = null;
+    for (let y = 0; y < 500 && !found; y++) {
+      for (let x = 0; x <= 12 - e.norm.w; x++) {
+        const candidate = { x, y, w: e.norm.w, h: e.norm.h };
+        if (!findBlocker(candidate)) {
+          found = candidate;
+          break;
+        }
+      }
+    }
+    placeAt(e, found ? found.x : 0, found ? found.y : 0);
+  });
+
+  const rectById = new Map(placed.map((r) => [r.id, r]));
+  return entries
+    .map((e) => {
+      const r = rectById.get(e.widget.id);
+      return {
+        ...e.widget,
+        layout: {
+          ...(e.widget.layout || {}),
+          x: r.x,
+          y: r.y,
+          w: r.w,
+          h: r.h,
+          colSpan: e.norm.colSpan,
+          rowSpan: e.norm.rowSpan,
+        },
+      };
+    })
+    .sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+}
+
+/**
+ * Moves a widget to explicit (targetX, targetY) in the 12-column grid and resolves collisions.
+ * @param {Array<object>} widgets
+ * @param {string} widgetId
+ * @param {number} targetX
+ * @param {number} targetY
+ * @returns {Array<object>}
+ */
+export function moveWidgetToGridPos(widgets = [], widgetId, targetX, targetY) {
+  const updated = (widgets || []).map((w) => {
+    if (w.id !== widgetId) return w;
+    const norm = normalizeWidgetLayout(w);
+    return {
+      ...w,
+      layout: {
+        ...(w.layout || {}),
+        x: Math.min(12 - norm.w, Math.max(0, Math.round(targetX))),
+        y: Math.max(0, Math.round(targetY)),
+        w: norm.w,
+        h: norm.h,
+      },
+    };
+  });
+  return resolveGridLayout(updated, widgetId);
 }

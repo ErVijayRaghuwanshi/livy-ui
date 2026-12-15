@@ -91,6 +91,7 @@ function readThemeTokens() {
 export default function EChartBox({
   getOption,
   onPointClick,
+  onGeoRoam,
   zoomPaused = false,
   className = "w-full h-full min-h-33.75",
 }) {
@@ -98,6 +99,8 @@ export default function EChartBox({
   const chartRef = useRef(null);
   const onClickRef = useRef(onPointClick);
   onClickRef.current = onPointClick;
+  const onGeoRoamRef = useRef(onGeoRoam);
+  onGeoRoamRef.current = onGeoRoam;
   const zoomPausedRef = useRef(zoomPaused);
   zoomPausedRef.current = zoomPaused;
 
@@ -125,6 +128,19 @@ export default function EChartBox({
 
     chart.on("click", (params) => {
       onClickRef.current?.(params);
+    });
+
+    chart.on("georoam", () => {
+      if (!onGeoRoamRef.current) return;
+      const opt = chart.getOption();
+      const geo0 = Array.isArray(opt?.geo) ? opt.geo[0] : opt?.geo;
+      if (Array.isArray(geo0?.center) && geo0?.zoom) {
+        onGeoRoamRef.current({
+          lon: Number(geo0.center[0]),
+          lat: Number(geo0.center[1]),
+          zoom: Number(geo0.zoom),
+        });
+      }
     });
 
     // Double-click any zoomed/panned chart to reset zoom

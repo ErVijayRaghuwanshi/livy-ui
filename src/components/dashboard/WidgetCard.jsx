@@ -352,6 +352,7 @@ export default function WidgetCard({
           <RingGaugeChart
             data={data}
             mapping={widget.mapping}
+            isMaximizedView={isMaximizedView}
             onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
           />
         );
@@ -459,8 +460,27 @@ export default function WidgetCard({
           setZoomActive(true);
         }
       }}
-      style={isGridMode ? { gridRowEnd: `span ${norm.h}` } : undefined}
-      className={`group relative col-span-1 ${isMaximizedView ? "h-full flex-1 p-4 sm:p-5" : `${colClass} ${compactCards ? "p-2" : "p-3"}`} flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 transition-shadow ${
+      style={
+        isGridMode
+          ? norm.x !== undefined && norm.y !== undefined
+            ? {
+                "--w-col-start": norm.x + 1,
+                "--w-col-span": norm.w,
+                "--w-row-start": norm.y + 1,
+                "--w-row-span": norm.h,
+              }
+            : { gridRowEnd: `span ${norm.h}` }
+          : undefined
+      }
+      className={`group relative col-span-1 ${
+        isMaximizedView
+          ? "h-full flex-1 p-4 sm:p-5"
+          : `${
+              isGridMode && norm.x !== undefined && norm.y !== undefined
+                ? "lg:[grid-column:var(--w-col-start)/span_var(--w-col-span)] lg:[grid-row:var(--w-row-start)/span_var(--w-row-span)]"
+                : colClass
+            } ${compactCards ? "p-2" : "p-3"}`
+      } flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 transition-shadow ${
         isDragging
           ? "opacity-45 border-(--color-accent)"
           : isDragOver
@@ -727,7 +747,7 @@ export default function WidgetCard({
         </div>
       </div>
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col">{renderContent()}</div>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">{renderContent()}</div>
 
       {/* Live Resize Badge */}
       {resizeInfo && (

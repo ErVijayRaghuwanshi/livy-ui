@@ -1,0 +1,2858 @@
+{
+  "version": 1,
+  "title": "Pan-India Tourism & Heritage Analytics",
+  "description": "Comprehensive All-India tourism analytics across 6 regions, 28+ States & UTs, and 70 iconic destinations (UNESCO Heritage, Spiritual/Pilgrimage, Tiger Reserves, Hill Stations, Beaches & Islands).",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "30d",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "region": "ALL",
+    "circuit": "ALL",
+    "state": "ALL",
+    "limit": "100"
+  },
+  "widgets": [
+    {
+      "id": "in-kpi-domestic",
+      "title": "Annual Domestic Visits",
+      "type": "kpi",
+      "sql": "WITH d AS (\n  SELECT 2510000000 AS domestic_visits, '+19.8% YoY' AS delta, 1 AS seq\n  UNION ALL SELECT 2290000000, '+17.2%', 2\n  UNION ALL SELECT 2080000000, '+14.6%', 3\n  UNION ALL SELECT 1890000000, '+12.1%', 4\n)\nSELECT domestic_visits, delta FROM d ORDER BY seq ASC",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "domestic_visits",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "domestic_visits",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "domestic_visits": 2510000000,
+            "delta": "+19.8% YoY"
+          },
+          {
+            "domestic_visits": 2290000000,
+            "delta": "+17.2%"
+          },
+          {
+            "domestic_visits": 2080000000,
+            "delta": "+14.6%"
+          },
+          {
+            "domestic_visits": 1890000000,
+            "delta": "+12.1%"
+          }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-kpi-fta",
+      "title": "Foreign Tourist Arrivals (FTA)",
+      "type": "kpi",
+      "sql": "WITH f AS (\n  SELECT 11420000 AS fta_visits, '+23.5% YoY' AS delta, 1 AS seq\n  UNION ALL SELECT 10250000, '+19.4%', 2\n  UNION ALL SELECT 9240000, '+16.8%', 3\n  UNION ALL SELECT 8410000, '+14.1%', 4\n)\nSELECT fta_visits, delta FROM f ORDER BY seq ASC",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "fta_visits",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "fta_visits",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "fta_visits": 11420000,
+            "delta": "+23.5% YoY"
+          },
+          {
+            "fta_visits": 10250000,
+            "delta": "+19.4%"
+          },
+          {
+            "fta_visits": 9240000,
+            "delta": "+16.8%"
+          },
+          {
+            "fta_visits": 8410000,
+            "delta": "+14.1%"
+          }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-kpi-sites",
+      "title": "States & Sites Tracked",
+      "type": "kpi",
+      "sql": "SELECT 106 AS sites_tracked, '29+ States & UTs' AS delta",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "sites_tracked",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "sites_tracked",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "sites_tracked": 106,
+            "delta": "29+ States & UTs"
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-grade-readiness",
+      "title": "National Tourism Readiness",
+      "type": "grade_gauge",
+      "sql": "SELECT 92.4 AS readiness_pct",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "readiness_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "readiness_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "readiness_pct": 92.4
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-area-monthly",
+      "title": "Monthly Footfall Trend (Domestic M vs International K)",
+      "type": "area",
+      "sql": "WITH m AS (\n  SELECT 'Jan' AS month_name, 224 AS domestic_m, 1180 AS intl_k\n  UNION ALL SELECT 'Feb', 210, 1120\n  UNION ALL SELECT 'Mar', 198, 980\n  UNION ALL SELECT 'Apr', 182, 740\n  UNION ALL SELECT 'May', 195, 620\n  UNION ALL SELECT 'Jun', 178, 590\n  UNION ALL SELECT 'Jul', 154, 680\n  UNION ALL SELECT 'Aug', 168, 760\n  UNION ALL SELECT 'Sep', 186, 840\n  UNION ALL SELECT 'Oct', 238, 1090\n  UNION ALL SELECT 'Nov', 274, 1340\n  UNION ALL SELECT 'Dec', 303, 1520\n)\nSELECT month_name, domestic_m, intl_k FROM m",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "month_name",
+        "yFields": [
+          "domestic_m",
+          "intl_k"
+        ]
+      },
+      "layout": {
+        "w": 8,
+        "h": 5,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "month_name",
+            "type": "string"
+          },
+          {
+            "name": "domestic_m",
+            "type": "int"
+          },
+          {
+            "name": "intl_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "month_name": "Jan",
+            "domestic_m": 224,
+            "intl_k": 1180
+          },
+          {
+            "month_name": "Feb",
+            "domestic_m": 210,
+            "intl_k": 1120
+          },
+          {
+            "month_name": "Mar",
+            "domestic_m": 198,
+            "intl_k": 980
+          },
+          {
+            "month_name": "Apr",
+            "domestic_m": 182,
+            "intl_k": 740
+          },
+          {
+            "month_name": "May",
+            "domestic_m": 195,
+            "intl_k": 620
+          },
+          {
+            "month_name": "Jun",
+            "domestic_m": 178,
+            "intl_k": 590
+          },
+          {
+            "month_name": "Jul",
+            "domestic_m": 154,
+            "intl_k": 680
+          },
+          {
+            "month_name": "Aug",
+            "domestic_m": 168,
+            "intl_k": 760
+          },
+          {
+            "month_name": "Sep",
+            "domestic_m": 186,
+            "intl_k": 840
+          },
+          {
+            "month_name": "Oct",
+            "domestic_m": 238,
+            "intl_k": 1090
+          },
+          {
+            "month_name": "Nov",
+            "domestic_m": 274,
+            "intl_k": 1340
+          },
+          {
+            "month_name": "Dec",
+            "domestic_m": 303,
+            "intl_k": 1520
+          }
+        ],
+        "rowCount": 12,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-ring-circuits",
+      "title": "National Circuit Share (%)",
+      "type": "ring_gauge",
+      "sql": "WITH c AS (\n  SELECT 'Spiritual' AS circuit, 41.2 AS share_pct\n  UNION ALL SELECT 'Heritage', 29.8\n  UNION ALL SELECT 'Wildlife & Hills', 17.4\n  UNION ALL SELECT 'Beaches & Islands', 11.6\n)\nSELECT circuit, share_pct FROM c",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "circuit",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "circuit",
+            "type": "string"
+          },
+          {
+            "name": "share_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "circuit": "Spiritual",
+            "share_pct": 41.2
+          },
+          {
+            "circuit": "Heritage",
+            "share_pct": 29.8
+          },
+          {
+            "circuit": "Wildlife & Hills",
+            "share_pct": 17.4
+          },
+          {
+            "circuit": "Beaches & Islands",
+            "share_pct": 11.6
+          }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-geo-sites",
+      "title": "Pan-India Tourist Destinations Map (106 Sites)",
+      "type": "geo_map",
+      "sql": "WITH sites AS (\n  SELECT 78.0421 AS lon, 27.1751 AS lat, 8900 AS footfall_k, 'Taj Mahal, Agra (UP)' AS site\n  UNION ALL SELECT 83.0104, 25.3109, 11400, 'Kashi Vishwanath, Varanasi (UP)'\n  UNION ALL SELECT 82.1945, 26.7956, 13200, 'Ram Mandir, Ayodhya (UP)'\n  UNION ALL SELECT 77.241, 28.6562, 6200, 'Red Fort & Qutub, Delhi'\n  UNION ALL SELECT 74.8765, 31.62, 9800, 'Golden Temple, Amritsar (PB)'\n  UNION ALL SELECT 77.1734, 31.1048, 3400, 'Shimla Mall & Ridge (HP)'\n  UNION ALL SELECT 77.1892, 32.2432, 3100, 'Manali & Solang (HP)'\n  UNION ALL SELECT 76.3234, 32.219, 1450, 'Dharamshala & McLeodGanj (HP)'\n  UNION ALL SELECT 78.2676, 30.0869, 4200, 'Rishikesh (UK)'\n  UNION ALL SELECT 78.1642, 29.9457, 7800, 'Haridwar Har Ki Pauri (UK)'\n  UNION ALL SELECT 79.0669, 30.7352, 1950, 'Kedarnath Dham (UK)'\n  UNION ALL SELECT 79.4912, 30.7433, 1820, 'Badrinath Dham (UK)'\n  UNION ALL SELECT 74.8732, 34.1106, 2950, 'Dal Lake, Srinagar (J&K)'\n  UNION ALL SELECT 74.3805, 34.0484, 1680, 'Gulmarg (J&K)'\n  UNION ALL SELECT 78.66, 33.7595, 940, 'Pangong Tso & Leh (Ladakh)'\n  UNION ALL SELECT 75.8513, 26.9855, 5490, 'Amber Fort & Hawa Mahal, Jaipur (RJ)'\n  UNION ALL SELECT 73.6835, 24.5764, 3900, 'City Palace & Pichola, Udaipur (RJ)'\n  UNION ALL SELECT 73.0186, 26.298, 2890, 'Mehrangarh Fort, Jodhpur (RJ)'\n  UNION ALL SELECT 70.9128, 26.9124, 2370, 'Sonar Quila & Sam, Jaisalmer (RJ)'\n  UNION ALL SELECT 76.5026, 26.0173, 1050, 'Ranthambore Tiger Reserve (RJ)'\n  UNION ALL SELECT 73.7191, 21.838, 5100, 'Statue of Unity, Kevadia (GJ)'\n  UNION ALL SELECT 70.795, 21.1243, 890, 'Gir National Park (GJ)'\n  UNION ALL SELECT 70.4014, 20.888, 4200, 'Somnath Jyotirlinga (GJ)'\n  UNION ALL SELECT 68.9685, 22.2442, 3600, 'Dwarka Dwarkadhish (GJ)'\n  UNION ALL SELECT 69.8597, 23.8337, 1740, 'Rann of Kutch (GJ)'\n  UNION ALL SELECT 72.8347, 18.922, 7400, 'Gateway of India, Mumbai (MH)'\n  UNION ALL SELECT 75.7033, 20.5519, 1420, 'Ajanta & Ellora Caves (MH)'\n  UNION ALL SELECT 74.477, 19.7645, 8900, 'Shirdi Sai Baba (MH)'\n  UNION ALL SELECT 73.4091, 18.7557, 3200, 'Lonavala & Karla (MH)'\n  UNION ALL SELECT 73.7517, 15.5553, 8400, 'Baga & Old Goa (GA)'\n  UNION ALL SELECT 75.7682, 23.1828, 6770, 'Mahakaleshwar & Mahakal Lok, Ujjain (MP)'\n  UNION ALL SELECT 79.9199, 24.852, 1440, 'Khajuraho Temples (MP)'\n  UNION ALL SELECT 77.7399, 23.4793, 640, 'Sanchi Stupa (MP)'\n  UNION ALL SELECT 75.3982, 22.3685, 1120, 'Mandu Jahaz Mahal (MP)'\n  UNION ALL SELECT 78.1686, 26.23, 1860, 'Gwalior Fort (MP)'\n  UNION ALL SELECT 78.4346, 22.4674, 1500, 'Pachmarhi Hill Station (MP)'\n  UNION ALL SELECT 81.0242, 23.7225, 540, 'Bandhavgarh Tiger Reserve (MP)'\n  UNION ALL SELECT 80.6115, 22.3345, 510, 'Kanha National Park (MP)'\n  UNION ALL SELECT 81.701, 19.207, 760, 'Chitrakote Falls, Bastar (CG)'\n  UNION ALL SELECT 76.46, 15.335, 1680, 'Hampi Ruins (KA)'\n  UNION ALL SELECT 76.6552, 12.3052, 4100, 'Mysuru Palace (KA)'\n  UNION ALL SELECT 75.7382, 12.4244, 2150, 'Coorg Madikeri (KA)'\n  UNION ALL SELECT 77.5848, 12.9507, 4600, 'Bengaluru Lalbagh & Cubbon (KA)'\n  UNION ALL SELECT 76.695, 11.4102, 3300, 'Ooty Nilgiris (TN)'\n  UNION ALL SELECT 77.4892, 10.2381, 2400, 'Kodaikanal (TN)'\n  UNION ALL SELECT 78.1193, 9.9195, 5200, 'Meenakshi Temple, Madurai (TN)'\n  UNION ALL SELECT 80.1945, 12.6208, 2600, 'Mahabalipuram (TN)'\n  UNION ALL SELECT 79.3129, 9.2876, 4800, 'Rameshwaram (TN)'\n  UNION ALL SELECT 77.5385, 8.0883, 3900, 'Kanyakumari Vivekananda Rock (TN)'\n  UNION ALL SELECT 77.0595, 10.0889, 2850, 'Munnar Tea Hills (KL)'\n  UNION ALL SELECT 76.3388, 9.4981, 2400, 'Alleppey Backwaters (KL)'\n  UNION ALL SELECT 76.2421, 9.9658, 3100, 'Fort Kochi (KL)'\n  UNION ALL SELECT 76.9786, 8.4004, 1950, 'Kovalam Beach (KL)'\n  UNION ALL SELECT 79.3472, 13.6833, 14800, 'Tirupati Balaji, Tirumala (AP)'\n  UNION ALL SELECT 82.8775, 18.3273, 1120, 'Araku Valley, Visakhapatnam (AP)'\n  UNION ALL SELECT 78.4747, 17.3616, 5600, 'Charminar & Golconda, Hyderabad (TS)'\n  UNION ALL SELECT 79.83, 11.9341, 2100, 'White Town, Puducherry (PY)'\n  UNION ALL SELECT 88.3426, 22.5448, 5800, 'Victoria Memorial, Kolkata (WB)'\n  UNION ALL SELECT 88.2663, 27.041, 2300, 'Darjeeling Tiger Hill (WB)'\n  UNION ALL SELECT 88.899, 21.9497, 890, 'Sundarbans National Park (WB)'\n  UNION ALL SELECT 85.8179, 19.8048, 7600, 'Puri Jagannath Temple (OD)'\n  UNION ALL SELECT 86.0945, 19.8876, 3200, 'Konark Sun Temple (OD)'\n  UNION ALL SELECT 85.3206, 19.7136, 1180, 'Chilika Lake (OD)'\n  UNION ALL SELECT 84.9914, 24.6961, 2450, 'Mahabodhi Temple, Bodh Gaya (BR)'\n  UNION ALL SELECT 85.443, 25.1357, 1320, 'Nalanda & Rajgir (BR)'\n  UNION ALL SELECT 93.3712, 26.5775, 620, 'Kaziranga National Park (AS)'\n  UNION ALL SELECT 91.7055, 26.1665, 3400, 'Kamakhya Temple, Guwahati (AS)'\n  UNION ALL SELECT 91.8933, 25.5788, 1680, 'Shillong & Cherrapunji (ML)'\n  UNION ALL SELECT 91.8594, 27.5861, 480, 'Tawang Monastery (AR)'\n  UNION ALL SELECT 88.6138, 27.3314, 1420, 'Gangtok & Tsomgo Lake (SK)'\n  UNION ALL SELECT 93.8165, 24.5335, 390, 'Loktak Lake (MN)'\n  UNION ALL SELECT 92.9876, 11.981, 740, 'Radhanagar Beach, Havelock (AN)'\n  UNION ALL SELECT 72.642, 10.5667, 210, 'Agatti & Bangaram (LD)'\n  UNION ALL SELECT 73.5305, 19.9322, 3100, 'Trimbakeshwar Jyotirlinga, Nashik (MH)'\n  UNION ALL SELECT 73.5358, 19.072, 1850, 'Bhimashankar Jyotirlinga (MH)'\n  UNION ALL SELECT 75.1695, 20.025, 1620, 'Grishneshwar Jyotirlinga, Ellora (MH)'\n  UNION ALL SELECT 78.8685, 16.0736, 2940, 'Mallikarjuna Jyotirlinga, Srisailam (AP)'\n  UNION ALL SELECT 86.699, 24.4925, 5400, 'Baidyanath Dham Jyotirlinga, Deoghar (JH)'\n  UNION ALL SELECT 69.0865, 22.3358, 1780, 'Nageshwar Jyotirlinga, Dwarka (GJ)'\n  UNION ALL SELECT 76.1511, 22.2455, 1680, 'Omkareshwar Jyotirlinga (MP)'\n  UNION ALL SELECT 74.949, 33.0308, 9200, 'Vaishno Devi Shrine, Katra (J&K)'\n  UNION ALL SELECT 75.5041, 34.2156, 510, 'Amarnath Cave Shrine (J&K)'\n  UNION ALL SELECT 78.9398, 30.9947, 1120, 'Gangotri Dham (UK)'\n  UNION ALL SELECT 78.4628, 30.9993, 980, 'Yamunotri Dham (UK)'\n  UNION ALL SELECT 77.6737, 27.5806, 12400, 'Mathura & Vrindavan Banke Bihari (UP)'\n  UNION ALL SELECT 81.8825, 25.4304, 14500, 'Triveni Sangam, Prayagraj (UP)'\n  UNION ALL SELECT 76.0394, 10.5947, 6400, 'Guruvayur Sri Krishna Temple (KL)'\n  UNION ALL SELECT 77.0812, 9.4337, 11200, 'Sabarimala Ayyappa Temple (KL)'\n  UNION ALL SELECT 76.9436, 8.4828, 4900, 'Padmanabhaswamy Temple, Trivandrum (KL)'\n  UNION ALL SELECT 79.1318, 10.7828, 3100, 'Brihadeeswarar Temple, Thanjavur (TN)'\n  UNION ALL SELECT 71.8124, 21.5096, 1340, 'Palitana Shatrunjaya Jain Temples (GJ)'\n  UNION ALL SELECT 79.8505, 10.6819, 3200, 'Basilica of Our Lady of Good Health, Velankanni (TN)'\n  UNION ALL SELECT 79.6152, 30.6992, 420, 'Hemkund Sahib Gurudwara (UK)'\n  UNION ALL SELECT 77.6611, 27.0945, 2100, 'Fatehpur Sikri (UP - UNESCO)'\n  UNION ALL SELECT 83.0227, 25.3811, 1890, 'Sarnath Dhamek Stupa (UP)'\n  UNION ALL SELECT 72.1017, 23.8589, 890, 'Rani Ki Vav, Patan (GJ - UNESCO)'\n  UNION ALL SELECT 73.5333, 22.4833, 760, 'Champaner-Pavagadh (GJ - UNESCO)'\n  UNION ALL SELECT 70.2116, 23.8867, 290, 'Dholavira Harappan City (GJ - UNESCO)'\n  UNION ALL SELECT 72.9315, 18.9633, 1450, 'Elephanta Caves, Mumbai (MH - UNESCO)'\n  UNION ALL SELECT 79.9433, 18.2593, 640, 'Ramappa Temple, Warangal (TS - UNESCO)'\n  UNION ALL SELECT 75.8165, 15.9482, 820, 'Pattadakal & Badami Caves (KA - UNESCO)'\n  UNION ALL SELECT 75.8655, 13.1628, 1180, 'Belur & Halebidu Hoysala Temples (KA - UNESCO)'\n  UNION ALL SELECT 75.7361, 16.8303, 940, 'Gol Gumbaz, Vijayapura (KA)'\n  UNION ALL SELECT 84.0094, 24.9484, 410, 'Sher Shah Suri Tomb, Sasaram (BR)'\n  UNION ALL SELECT 74.645, 24.8878, 790, 'Chittorgarh & Kumbhalgarh Forts (RJ - UNESCO)'\n  UNION ALL SELECT 94.6373, 26.9821, 520, 'Sivasagar Ahom Monuments (AS)'\n)\nSELECT lon, lat, footfall_k, site FROM sites",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "lon",
+        "yField": "lat",
+        "valueField": "footfall_k",
+        "labelField": "site"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "lon",
+            "type": "double"
+          },
+          {
+            "name": "lat",
+            "type": "double"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "lon": 78.0421,
+            "lat": 27.1751,
+            "footfall_k": 8900,
+            "site": "Taj Mahal, Agra (UP)"
+          },
+          {
+            "lon": 83.0104,
+            "lat": 25.3109,
+            "footfall_k": 11400,
+            "site": "Kashi Vishwanath, Varanasi (UP)"
+          },
+          {
+            "lon": 82.1945,
+            "lat": 26.7956,
+            "footfall_k": 13200,
+            "site": "Ram Mandir, Ayodhya (UP)"
+          },
+          {
+            "lon": 77.241,
+            "lat": 28.6562,
+            "footfall_k": 6200,
+            "site": "Red Fort & Qutub, Delhi"
+          },
+          {
+            "lon": 74.8765,
+            "lat": 31.62,
+            "footfall_k": 9800,
+            "site": "Golden Temple, Amritsar (PB)"
+          },
+          {
+            "lon": 77.1734,
+            "lat": 31.1048,
+            "footfall_k": 3400,
+            "site": "Shimla Mall & Ridge (HP)"
+          },
+          {
+            "lon": 77.1892,
+            "lat": 32.2432,
+            "footfall_k": 3100,
+            "site": "Manali & Solang (HP)"
+          },
+          {
+            "lon": 76.3234,
+            "lat": 32.219,
+            "footfall_k": 1450,
+            "site": "Dharamshala & McLeodGanj (HP)"
+          },
+          {
+            "lon": 78.2676,
+            "lat": 30.0869,
+            "footfall_k": 4200,
+            "site": "Rishikesh (UK)"
+          },
+          {
+            "lon": 78.1642,
+            "lat": 29.9457,
+            "footfall_k": 7800,
+            "site": "Haridwar Har Ki Pauri (UK)"
+          },
+          {
+            "lon": 79.0669,
+            "lat": 30.7352,
+            "footfall_k": 1950,
+            "site": "Kedarnath Dham (UK)"
+          },
+          {
+            "lon": 79.4912,
+            "lat": 30.7433,
+            "footfall_k": 1820,
+            "site": "Badrinath Dham (UK)"
+          },
+          {
+            "lon": 74.8732,
+            "lat": 34.1106,
+            "footfall_k": 2950,
+            "site": "Dal Lake, Srinagar (J&K)"
+          },
+          {
+            "lon": 74.3805,
+            "lat": 34.0484,
+            "footfall_k": 1680,
+            "site": "Gulmarg (J&K)"
+          },
+          {
+            "lon": 78.66,
+            "lat": 33.7595,
+            "footfall_k": 940,
+            "site": "Pangong Tso & Leh (Ladakh)"
+          },
+          {
+            "lon": 75.8513,
+            "lat": 26.9855,
+            "footfall_k": 5490,
+            "site": "Amber Fort & Hawa Mahal, Jaipur (RJ)"
+          },
+          {
+            "lon": 73.6835,
+            "lat": 24.5764,
+            "footfall_k": 3900,
+            "site": "City Palace & Pichola, Udaipur (RJ)"
+          },
+          {
+            "lon": 73.0186,
+            "lat": 26.298,
+            "footfall_k": 2890,
+            "site": "Mehrangarh Fort, Jodhpur (RJ)"
+          },
+          {
+            "lon": 70.9128,
+            "lat": 26.9124,
+            "footfall_k": 2370,
+            "site": "Sonar Quila & Sam, Jaisalmer (RJ)"
+          },
+          {
+            "lon": 76.5026,
+            "lat": 26.0173,
+            "footfall_k": 1050,
+            "site": "Ranthambore Tiger Reserve (RJ)"
+          },
+          {
+            "lon": 73.7191,
+            "lat": 21.838,
+            "footfall_k": 5100,
+            "site": "Statue of Unity, Kevadia (GJ)"
+          },
+          {
+            "lon": 70.795,
+            "lat": 21.1243,
+            "footfall_k": 890,
+            "site": "Gir National Park (GJ)"
+          },
+          {
+            "lon": 70.4014,
+            "lat": 20.888,
+            "footfall_k": 4200,
+            "site": "Somnath Jyotirlinga (GJ)"
+          },
+          {
+            "lon": 68.9685,
+            "lat": 22.2442,
+            "footfall_k": 3600,
+            "site": "Dwarka Dwarkadhish (GJ)"
+          },
+          {
+            "lon": 69.8597,
+            "lat": 23.8337,
+            "footfall_k": 1740,
+            "site": "Rann of Kutch (GJ)"
+          },
+          {
+            "lon": 72.8347,
+            "lat": 18.922,
+            "footfall_k": 7400,
+            "site": "Gateway of India, Mumbai (MH)"
+          },
+          {
+            "lon": 75.7033,
+            "lat": 20.5519,
+            "footfall_k": 1420,
+            "site": "Ajanta & Ellora Caves (MH)"
+          },
+          {
+            "lon": 74.477,
+            "lat": 19.7645,
+            "footfall_k": 8900,
+            "site": "Shirdi Sai Baba (MH)"
+          },
+          {
+            "lon": 73.4091,
+            "lat": 18.7557,
+            "footfall_k": 3200,
+            "site": "Lonavala & Karla (MH)"
+          },
+          {
+            "lon": 73.7517,
+            "lat": 15.5553,
+            "footfall_k": 8400,
+            "site": "Baga & Old Goa (GA)"
+          },
+          {
+            "lon": 75.7682,
+            "lat": 23.1828,
+            "footfall_k": 6770,
+            "site": "Mahakaleshwar & Mahakal Lok, Ujjain (MP)"
+          },
+          {
+            "lon": 79.9199,
+            "lat": 24.852,
+            "footfall_k": 1440,
+            "site": "Khajuraho Temples (MP)"
+          },
+          {
+            "lon": 77.7399,
+            "lat": 23.4793,
+            "footfall_k": 640,
+            "site": "Sanchi Stupa (MP)"
+          },
+          {
+            "lon": 75.3982,
+            "lat": 22.3685,
+            "footfall_k": 1120,
+            "site": "Mandu Jahaz Mahal (MP)"
+          },
+          {
+            "lon": 78.1686,
+            "lat": 26.23,
+            "footfall_k": 1860,
+            "site": "Gwalior Fort (MP)"
+          },
+          {
+            "lon": 78.4346,
+            "lat": 22.4674,
+            "footfall_k": 1500,
+            "site": "Pachmarhi Hill Station (MP)"
+          },
+          {
+            "lon": 81.0242,
+            "lat": 23.7225,
+            "footfall_k": 540,
+            "site": "Bandhavgarh Tiger Reserve (MP)"
+          },
+          {
+            "lon": 80.6115,
+            "lat": 22.3345,
+            "footfall_k": 510,
+            "site": "Kanha National Park (MP)"
+          },
+          {
+            "lon": 81.701,
+            "lat": 19.207,
+            "footfall_k": 760,
+            "site": "Chitrakote Falls, Bastar (CG)"
+          },
+          {
+            "lon": 76.46,
+            "lat": 15.335,
+            "footfall_k": 1680,
+            "site": "Hampi Ruins (KA)"
+          },
+          {
+            "lon": 76.6552,
+            "lat": 12.3052,
+            "footfall_k": 4100,
+            "site": "Mysuru Palace (KA)"
+          },
+          {
+            "lon": 75.7382,
+            "lat": 12.4244,
+            "footfall_k": 2150,
+            "site": "Coorg Madikeri (KA)"
+          },
+          {
+            "lon": 77.5848,
+            "lat": 12.9507,
+            "footfall_k": 4600,
+            "site": "Bengaluru Lalbagh & Cubbon (KA)"
+          },
+          {
+            "lon": 76.695,
+            "lat": 11.4102,
+            "footfall_k": 3300,
+            "site": "Ooty Nilgiris (TN)"
+          },
+          {
+            "lon": 77.4892,
+            "lat": 10.2381,
+            "footfall_k": 2400,
+            "site": "Kodaikanal (TN)"
+          },
+          {
+            "lon": 78.1193,
+            "lat": 9.9195,
+            "footfall_k": 5200,
+            "site": "Meenakshi Temple, Madurai (TN)"
+          },
+          {
+            "lon": 80.1945,
+            "lat": 12.6208,
+            "footfall_k": 2600,
+            "site": "Mahabalipuram (TN)"
+          },
+          {
+            "lon": 79.3129,
+            "lat": 9.2876,
+            "footfall_k": 4800,
+            "site": "Rameshwaram (TN)"
+          },
+          {
+            "lon": 77.5385,
+            "lat": 8.0883,
+            "footfall_k": 3900,
+            "site": "Kanyakumari Vivekananda Rock (TN)"
+          },
+          {
+            "lon": 77.0595,
+            "lat": 10.0889,
+            "footfall_k": 2850,
+            "site": "Munnar Tea Hills (KL)"
+          },
+          {
+            "lon": 76.3388,
+            "lat": 9.4981,
+            "footfall_k": 2400,
+            "site": "Alleppey Backwaters (KL)"
+          },
+          {
+            "lon": 76.2421,
+            "lat": 9.9658,
+            "footfall_k": 3100,
+            "site": "Fort Kochi (KL)"
+          },
+          {
+            "lon": 76.9786,
+            "lat": 8.4004,
+            "footfall_k": 1950,
+            "site": "Kovalam Beach (KL)"
+          },
+          {
+            "lon": 79.3472,
+            "lat": 13.6833,
+            "footfall_k": 14800,
+            "site": "Tirupati Balaji, Tirumala (AP)"
+          },
+          {
+            "lon": 82.8775,
+            "lat": 18.3273,
+            "footfall_k": 1120,
+            "site": "Araku Valley, Visakhapatnam (AP)"
+          },
+          {
+            "lon": 78.4747,
+            "lat": 17.3616,
+            "footfall_k": 5600,
+            "site": "Charminar & Golconda, Hyderabad (TS)"
+          },
+          {
+            "lon": 79.83,
+            "lat": 11.9341,
+            "footfall_k": 2100,
+            "site": "White Town, Puducherry (PY)"
+          },
+          {
+            "lon": 88.3426,
+            "lat": 22.5448,
+            "footfall_k": 5800,
+            "site": "Victoria Memorial, Kolkata (WB)"
+          },
+          {
+            "lon": 88.2663,
+            "lat": 27.041,
+            "footfall_k": 2300,
+            "site": "Darjeeling Tiger Hill (WB)"
+          },
+          {
+            "lon": 88.899,
+            "lat": 21.9497,
+            "footfall_k": 890,
+            "site": "Sundarbans National Park (WB)"
+          },
+          {
+            "lon": 85.8179,
+            "lat": 19.8048,
+            "footfall_k": 7600,
+            "site": "Puri Jagannath Temple (OD)"
+          },
+          {
+            "lon": 86.0945,
+            "lat": 19.8876,
+            "footfall_k": 3200,
+            "site": "Konark Sun Temple (OD)"
+          },
+          {
+            "lon": 85.3206,
+            "lat": 19.7136,
+            "footfall_k": 1180,
+            "site": "Chilika Lake (OD)"
+          },
+          {
+            "lon": 84.9914,
+            "lat": 24.6961,
+            "footfall_k": 2450,
+            "site": "Mahabodhi Temple, Bodh Gaya (BR)"
+          },
+          {
+            "lon": 85.443,
+            "lat": 25.1357,
+            "footfall_k": 1320,
+            "site": "Nalanda & Rajgir (BR)"
+          },
+          {
+            "lon": 93.3712,
+            "lat": 26.5775,
+            "footfall_k": 620,
+            "site": "Kaziranga National Park (AS)"
+          },
+          {
+            "lon": 91.7055,
+            "lat": 26.1665,
+            "footfall_k": 3400,
+            "site": "Kamakhya Temple, Guwahati (AS)"
+          },
+          {
+            "lon": 91.8933,
+            "lat": 25.5788,
+            "footfall_k": 1680,
+            "site": "Shillong & Cherrapunji (ML)"
+          },
+          {
+            "lon": 91.8594,
+            "lat": 27.5861,
+            "footfall_k": 480,
+            "site": "Tawang Monastery (AR)"
+          },
+          {
+            "lon": 88.6138,
+            "lat": 27.3314,
+            "footfall_k": 1420,
+            "site": "Gangtok & Tsomgo Lake (SK)"
+          },
+          {
+            "lon": 93.8165,
+            "lat": 24.5335,
+            "footfall_k": 390,
+            "site": "Loktak Lake (MN)"
+          },
+          {
+            "lon": 92.9876,
+            "lat": 11.981,
+            "footfall_k": 740,
+            "site": "Radhanagar Beach, Havelock (AN)"
+          },
+          {
+            "lon": 72.642,
+            "lat": 10.5667,
+            "footfall_k": 210,
+            "site": "Agatti & Bangaram (LD)"
+          },
+          {
+            "lon": 73.5305,
+            "lat": 19.9322,
+            "footfall_k": 3100,
+            "site": "Trimbakeshwar Jyotirlinga, Nashik (MH)"
+          },
+          {
+            "lon": 73.5358,
+            "lat": 19.072,
+            "footfall_k": 1850,
+            "site": "Bhimashankar Jyotirlinga (MH)"
+          },
+          {
+            "lon": 75.1695,
+            "lat": 20.025,
+            "footfall_k": 1620,
+            "site": "Grishneshwar Jyotirlinga, Ellora (MH)"
+          },
+          {
+            "lon": 78.8685,
+            "lat": 16.0736,
+            "footfall_k": 2940,
+            "site": "Mallikarjuna Jyotirlinga, Srisailam (AP)"
+          },
+          {
+            "lon": 86.699,
+            "lat": 24.4925,
+            "footfall_k": 5400,
+            "site": "Baidyanath Dham Jyotirlinga, Deoghar (JH)"
+          },
+          {
+            "lon": 69.0865,
+            "lat": 22.3358,
+            "footfall_k": 1780,
+            "site": "Nageshwar Jyotirlinga, Dwarka (GJ)"
+          },
+          {
+            "lon": 76.1511,
+            "lat": 22.2455,
+            "footfall_k": 1680,
+            "site": "Omkareshwar Jyotirlinga (MP)"
+          },
+          {
+            "lon": 74.949,
+            "lat": 33.0308,
+            "footfall_k": 9200,
+            "site": "Vaishno Devi Shrine, Katra (J&K)"
+          },
+          {
+            "lon": 75.5041,
+            "lat": 34.2156,
+            "footfall_k": 510,
+            "site": "Amarnath Cave Shrine (J&K)"
+          },
+          {
+            "lon": 78.9398,
+            "lat": 30.9947,
+            "footfall_k": 1120,
+            "site": "Gangotri Dham (UK)"
+          },
+          {
+            "lon": 78.4628,
+            "lat": 30.9993,
+            "footfall_k": 980,
+            "site": "Yamunotri Dham (UK)"
+          },
+          {
+            "lon": 77.6737,
+            "lat": 27.5806,
+            "footfall_k": 12400,
+            "site": "Mathura & Vrindavan Banke Bihari (UP)"
+          },
+          {
+            "lon": 81.8825,
+            "lat": 25.4304,
+            "footfall_k": 14500,
+            "site": "Triveni Sangam, Prayagraj (UP)"
+          },
+          {
+            "lon": 76.0394,
+            "lat": 10.5947,
+            "footfall_k": 6400,
+            "site": "Guruvayur Sri Krishna Temple (KL)"
+          },
+          {
+            "lon": 77.0812,
+            "lat": 9.4337,
+            "footfall_k": 11200,
+            "site": "Sabarimala Ayyappa Temple (KL)"
+          },
+          {
+            "lon": 76.9436,
+            "lat": 8.4828,
+            "footfall_k": 4900,
+            "site": "Padmanabhaswamy Temple, Trivandrum (KL)"
+          },
+          {
+            "lon": 79.1318,
+            "lat": 10.7828,
+            "footfall_k": 3100,
+            "site": "Brihadeeswarar Temple, Thanjavur (TN)"
+          },
+          {
+            "lon": 71.8124,
+            "lat": 21.5096,
+            "footfall_k": 1340,
+            "site": "Palitana Shatrunjaya Jain Temples (GJ)"
+          },
+          {
+            "lon": 79.8505,
+            "lat": 10.6819,
+            "footfall_k": 3200,
+            "site": "Basilica of Our Lady of Good Health, Velankanni (TN)"
+          },
+          {
+            "lon": 79.6152,
+            "lat": 30.6992,
+            "footfall_k": 420,
+            "site": "Hemkund Sahib Gurudwara (UK)"
+          },
+          {
+            "lon": 77.6611,
+            "lat": 27.0945,
+            "footfall_k": 2100,
+            "site": "Fatehpur Sikri (UP - UNESCO)"
+          },
+          {
+            "lon": 83.0227,
+            "lat": 25.3811,
+            "footfall_k": 1890,
+            "site": "Sarnath Dhamek Stupa (UP)"
+          },
+          {
+            "lon": 72.1017,
+            "lat": 23.8589,
+            "footfall_k": 890,
+            "site": "Rani Ki Vav, Patan (GJ - UNESCO)"
+          },
+          {
+            "lon": 73.5333,
+            "lat": 22.4833,
+            "footfall_k": 760,
+            "site": "Champaner-Pavagadh (GJ - UNESCO)"
+          },
+          {
+            "lon": 70.2116,
+            "lat": 23.8867,
+            "footfall_k": 290,
+            "site": "Dholavira Harappan City (GJ - UNESCO)"
+          },
+          {
+            "lon": 72.9315,
+            "lat": 18.9633,
+            "footfall_k": 1450,
+            "site": "Elephanta Caves, Mumbai (MH - UNESCO)"
+          },
+          {
+            "lon": 79.9433,
+            "lat": 18.2593,
+            "footfall_k": 640,
+            "site": "Ramappa Temple, Warangal (TS - UNESCO)"
+          },
+          {
+            "lon": 75.8165,
+            "lat": 15.9482,
+            "footfall_k": 820,
+            "site": "Pattadakal & Badami Caves (KA - UNESCO)"
+          },
+          {
+            "lon": 75.8655,
+            "lat": 13.1628,
+            "footfall_k": 1180,
+            "site": "Belur & Halebidu Hoysala Temples (KA - UNESCO)"
+          },
+          {
+            "lon": 75.7361,
+            "lat": 16.8303,
+            "footfall_k": 940,
+            "site": "Gol Gumbaz, Vijayapura (KA)"
+          },
+          {
+            "lon": 84.0094,
+            "lat": 24.9484,
+            "footfall_k": 410,
+            "site": "Sher Shah Suri Tomb, Sasaram (BR)"
+          },
+          {
+            "lon": 74.645,
+            "lat": 24.8878,
+            "footfall_k": 790,
+            "site": "Chittorgarh & Kumbhalgarh Forts (RJ - UNESCO)"
+          },
+          {
+            "lon": 94.6373,
+            "lat": 26.9821,
+            "footfall_k": 520,
+            "site": "Sivasagar Ahom Monuments (AS)"
+          }
+        ],
+        "rowCount": 106,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-stacked-regions",
+      "title": "Domestic (M) vs International (K) by Indian Region",
+      "type": "stacked_bar",
+      "sql": "WITH r AS (\n  SELECT 'North' AS region, 680 AS domestic_m, 3420 AS intl_k\n  UNION ALL SELECT 'South', 740, 2890\n  UNION ALL SELECT 'West', 520, 3180\n  UNION ALL SELECT 'Central', 260, 720\n  UNION ALL SELECT 'East', 245, 960\n  UNION ALL SELECT 'Northeast & Islands', 65, 250\n)\nSELECT region, domestic_m, intl_k FROM r",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "region",
+        "yFields": [
+          "domestic_m",
+          "intl_k"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "domestic_m",
+            "type": "int"
+          },
+          {
+            "name": "intl_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "region": "North",
+            "domestic_m": 680,
+            "intl_k": 3420
+          },
+          {
+            "region": "South",
+            "domestic_m": 740,
+            "intl_k": 2890
+          },
+          {
+            "region": "West",
+            "domestic_m": 520,
+            "intl_k": 3180
+          },
+          {
+            "region": "Central",
+            "domestic_m": 260,
+            "intl_k": 720
+          },
+          {
+            "region": "East",
+            "domestic_m": 245,
+            "intl_k": 960
+          },
+          {
+            "region": "Northeast & Islands",
+            "domestic_m": 65,
+            "intl_k": 250
+          }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-tree-regions",
+      "title": "India Region -> State -> Top Landmark (Tree)",
+      "type": "tree",
+      "sql": "WITH t AS (\n  SELECT 'North' AS region, 'Uttar Pradesh' AS state, 'Taj Mahal & Varanasi' AS site, 20300 AS footfall_k\n  UNION ALL SELECT 'North', 'Delhi', 'Red Fort & Qutub Minar', 6200\n  UNION ALL SELECT 'North', 'Punjab', 'Golden Temple Amritsar', 9800\n  UNION ALL SELECT 'North', 'Uttarakhand', 'Rishikesh & Char Dham', 15770\n  UNION ALL SELECT 'North', 'Himachal Pradesh', 'Shimla & Manali', 7950\n  UNION ALL SELECT 'North', 'J&K & Ladakh', 'Dal Lake & Pangong Tso', 5570\n  UNION ALL SELECT 'West', 'Rajasthan', 'Jaipur, Udaipur & Jaisalmer', 14650\n  UNION ALL SELECT 'West', 'Gujarat', 'Statue of Unity & Somnath', 15530\n  UNION ALL SELECT 'West', 'Maharashtra', 'Shirdi, Mumbai & Ajanta-Ellora', 20920\n  UNION ALL SELECT 'West', 'Goa', 'Baga & Old Goa', 8400\n  UNION ALL SELECT 'Central', 'Madhya Pradesh', 'Ujjain, Khajuraho & Mandu', 14380\n  UNION ALL SELECT 'Central', 'Chhattisgarh', 'Chitrakote Falls Bastar', 760\n  UNION ALL SELECT 'South', 'Tamil Nadu', 'Madurai, Rameshwaram & Ooty', 22200\n  UNION ALL SELECT 'South', 'Andhra Pradesh', 'Tirupati Balaji & Araku', 15920\n  UNION ALL SELECT 'South', 'Karnataka', 'Mysuru, Hampi & Coorg', 12530\n  UNION ALL SELECT 'South', 'Kerala', 'Munnar, Alleppey & Kochi', 10300\n  UNION ALL SELECT 'South', 'Telangana', 'Charminar & Golconda', 5600\n  UNION ALL SELECT 'East', 'Odisha', 'Puri & Konark Sun Temple', 11980\n  UNION ALL SELECT 'East', 'West Bengal', 'Kolkata & Darjeeling', 8990\n  UNION ALL SELECT 'East', 'Bihar', 'Bodh Gaya & Nalanda', 3770\n  UNION ALL SELECT 'Northeast', 'Assam', 'Kamakhya & Kaziranga', 4020\n  UNION ALL SELECT 'Northeast', 'Meghalaya & Sikkim', 'Shillong & Gangtok', 3100\n  UNION ALL SELECT 'Islands', 'Andaman & Lakshadweep', 'Havelock & Agatti', 950\n)\nSELECT region, state, site, footfall_k FROM t WHERE '{{region}}' = 'ALL' OR region = '{{region}}'",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "India",
+        "orient": "LR",
+        "edgeShape": "curve"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "region": "North",
+            "state": "Uttar Pradesh",
+            "site": "Taj Mahal & Varanasi",
+            "footfall_k": 20300
+          },
+          {
+            "region": "North",
+            "state": "Delhi",
+            "site": "Red Fort & Qutub Minar",
+            "footfall_k": 6200
+          },
+          {
+            "region": "North",
+            "state": "Punjab",
+            "site": "Golden Temple Amritsar",
+            "footfall_k": 9800
+          },
+          {
+            "region": "North",
+            "state": "Uttarakhand",
+            "site": "Rishikesh & Char Dham",
+            "footfall_k": 15770
+          },
+          {
+            "region": "North",
+            "state": "Himachal Pradesh",
+            "site": "Shimla & Manali",
+            "footfall_k": 7950
+          },
+          {
+            "region": "North",
+            "state": "J&K & Ladakh",
+            "site": "Dal Lake & Pangong Tso",
+            "footfall_k": 5570
+          },
+          {
+            "region": "West",
+            "state": "Rajasthan",
+            "site": "Jaipur, Udaipur & Jaisalmer",
+            "footfall_k": 14650
+          },
+          {
+            "region": "West",
+            "state": "Gujarat",
+            "site": "Statue of Unity & Somnath",
+            "footfall_k": 15530
+          },
+          {
+            "region": "West",
+            "state": "Maharashtra",
+            "site": "Shirdi, Mumbai & Ajanta-Ellora",
+            "footfall_k": 20920
+          },
+          {
+            "region": "West",
+            "state": "Goa",
+            "site": "Baga & Old Goa",
+            "footfall_k": 8400
+          },
+          {
+            "region": "Central",
+            "state": "Madhya Pradesh",
+            "site": "Ujjain, Khajuraho & Mandu",
+            "footfall_k": 14380
+          },
+          {
+            "region": "Central",
+            "state": "Chhattisgarh",
+            "site": "Chitrakote Falls Bastar",
+            "footfall_k": 760
+          },
+          {
+            "region": "South",
+            "state": "Tamil Nadu",
+            "site": "Madurai, Rameshwaram & Ooty",
+            "footfall_k": 22200
+          },
+          {
+            "region": "South",
+            "state": "Andhra Pradesh",
+            "site": "Tirupati Balaji & Araku",
+            "footfall_k": 15920
+          },
+          {
+            "region": "South",
+            "state": "Karnataka",
+            "site": "Mysuru, Hampi & Coorg",
+            "footfall_k": 12530
+          },
+          {
+            "region": "South",
+            "state": "Kerala",
+            "site": "Munnar, Alleppey & Kochi",
+            "footfall_k": 10300
+          },
+          {
+            "region": "South",
+            "state": "Telangana",
+            "site": "Charminar & Golconda",
+            "footfall_k": 5600
+          },
+          {
+            "region": "East",
+            "state": "Odisha",
+            "site": "Puri & Konark Sun Temple",
+            "footfall_k": 11980
+          },
+          {
+            "region": "East",
+            "state": "West Bengal",
+            "site": "Kolkata & Darjeeling",
+            "footfall_k": 8990
+          },
+          {
+            "region": "East",
+            "state": "Bihar",
+            "site": "Bodh Gaya & Nalanda",
+            "footfall_k": 3770
+          },
+          {
+            "region": "Northeast",
+            "state": "Assam",
+            "site": "Kamakhya & Kaziranga",
+            "footfall_k": 4020
+          },
+          {
+            "region": "Northeast",
+            "state": "Meghalaya & Sikkim",
+            "site": "Shillong & Gangtok",
+            "footfall_k": 3100
+          },
+          {
+            "region": "Islands",
+            "state": "Andaman & Lakshadweep",
+            "site": "Havelock & Agatti",
+            "footfall_k": 950
+          }
+        ],
+        "rowCount": 23,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-radial-circuits",
+      "title": "Circuit -> State -> Iconic Site (Radial Tree)",
+      "type": "radial_tree",
+      "sql": "WITH rt AS (\n  SELECT 'Heritage' AS circuit, 'Uttar Pradesh' AS state, 'Taj Mahal' AS site, 8900 AS footfall_k\n  UNION ALL SELECT 'Heritage', 'Rajasthan', 'Amber & Mehrangarh', 8380\n  UNION ALL SELECT 'Heritage', 'Maharashtra', 'Ajanta & Ellora', 1420\n  UNION ALL SELECT 'Heritage', 'Madhya Pradesh', 'Khajuraho & Sanchi', 2080\n  UNION ALL SELECT 'Heritage', 'Karnataka', 'Hampi & Mysuru', 5780\n  UNION ALL SELECT 'Heritage', 'Odisha', 'Konark Sun Temple', 3200\n  UNION ALL SELECT 'Spiritual', 'Andhra Pradesh', 'Tirupati Balaji', 14800\n  UNION ALL SELECT 'Spiritual', 'Uttar Pradesh', 'Ayodhya & Varanasi', 24600\n  UNION ALL SELECT 'Spiritual', 'Punjab', 'Golden Temple', 9800\n  UNION ALL SELECT 'Spiritual', 'Madhya Pradesh', 'Ujjain Mahakal', 6770\n  UNION ALL SELECT 'Spiritual', 'Tamil Nadu', 'Madurai & Rameshwaram', 10000\n  UNION ALL SELECT 'Wildlife', 'Assam', 'Kaziranga', 620\n  UNION ALL SELECT 'Wildlife', 'Madhya Pradesh', 'Bandhavgarh & Kanha', 1050\n  UNION ALL SELECT 'Wildlife', 'Gujarat', 'Gir National Park', 890\n  UNION ALL SELECT 'Beaches & Hills', 'Goa', 'Baga & Palolem', 8400\n  UNION ALL SELECT 'Beaches & Hills', 'Kerala', 'Munnar & Alleppey', 5250\n  UNION ALL SELECT 'Beaches & Hills', 'Andaman', 'Havelock Island', 740\n)\nSELECT circuit, state, site, footfall_k FROM rt WHERE '{{circuit}}' = 'ALL' OR circuit = '{{circuit}}'",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Bharat"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "circuit",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "circuit": "Heritage",
+            "state": "Uttar Pradesh",
+            "site": "Taj Mahal",
+            "footfall_k": 8900
+          },
+          {
+            "circuit": "Heritage",
+            "state": "Rajasthan",
+            "site": "Amber & Mehrangarh",
+            "footfall_k": 8380
+          },
+          {
+            "circuit": "Heritage",
+            "state": "Maharashtra",
+            "site": "Ajanta & Ellora",
+            "footfall_k": 1420
+          },
+          {
+            "circuit": "Heritage",
+            "state": "Madhya Pradesh",
+            "site": "Khajuraho & Sanchi",
+            "footfall_k": 2080
+          },
+          {
+            "circuit": "Heritage",
+            "state": "Karnataka",
+            "site": "Hampi & Mysuru",
+            "footfall_k": 5780
+          },
+          {
+            "circuit": "Heritage",
+            "state": "Odisha",
+            "site": "Konark Sun Temple",
+            "footfall_k": 3200
+          },
+          {
+            "circuit": "Spiritual",
+            "state": "Andhra Pradesh",
+            "site": "Tirupati Balaji",
+            "footfall_k": 14800
+          },
+          {
+            "circuit": "Spiritual",
+            "state": "Uttar Pradesh",
+            "site": "Ayodhya & Varanasi",
+            "footfall_k": 24600
+          },
+          {
+            "circuit": "Spiritual",
+            "state": "Punjab",
+            "site": "Golden Temple",
+            "footfall_k": 9800
+          },
+          {
+            "circuit": "Spiritual",
+            "state": "Madhya Pradesh",
+            "site": "Ujjain Mahakal",
+            "footfall_k": 6770
+          },
+          {
+            "circuit": "Spiritual",
+            "state": "Tamil Nadu",
+            "site": "Madurai & Rameshwaram",
+            "footfall_k": 10000
+          },
+          {
+            "circuit": "Wildlife",
+            "state": "Assam",
+            "site": "Kaziranga",
+            "footfall_k": 620
+          },
+          {
+            "circuit": "Wildlife",
+            "state": "Madhya Pradesh",
+            "site": "Bandhavgarh & Kanha",
+            "footfall_k": 1050
+          },
+          {
+            "circuit": "Wildlife",
+            "state": "Gujarat",
+            "site": "Gir National Park",
+            "footfall_k": 890
+          },
+          {
+            "circuit": "Beaches & Hills",
+            "state": "Goa",
+            "site": "Baga & Palolem",
+            "footfall_k": 8400
+          },
+          {
+            "circuit": "Beaches & Hills",
+            "state": "Kerala",
+            "site": "Munnar & Alleppey",
+            "footfall_k": 5250
+          },
+          {
+            "circuit": "Beaches & Hills",
+            "state": "Andaman",
+            "site": "Havelock Island",
+            "footfall_k": 740
+          }
+        ],
+        "rowCount": 17,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-sankey-airports",
+      "title": "Major Airport Gateways -> Regional Circuits (K)",
+      "type": "sankey",
+      "sql": "WITH s AS (\n  SELECT 'DEL (Delhi)' AS hub, 'Golden Triangle (Agra-Jaipur)' AS dest, 8400 AS visitors_k\n  UNION ALL SELECT 'DEL (Delhi)', 'Himalayan (Shimla-Rishikesh-Leh)', 5200\n  UNION ALL SELECT 'BOM (Mumbai)', 'Goa & Konkan', 4100\n  UNION ALL SELECT 'BOM (Mumbai)', 'Udaipur & Gujarat', 3600\n  UNION ALL SELECT 'BOM (Mumbai)', 'Ajanta-Ellora & Shirdi', 2900\n  UNION ALL SELECT 'BLR (Bengaluru)', 'Mysuru-Coorg-Hampi', 4800\n  UNION ALL SELECT 'BLR (Bengaluru)', 'Ooty & Munnar', 2600\n  UNION ALL SELECT 'MAA (Chennai)', 'Madurai-Mahabalipuram-Puducherry', 4300\n  UNION ALL SELECT 'MAA (Chennai)', 'Tirupati Balaji', 3900\n  UNION ALL SELECT 'CCU (Kolkata)', 'Darjeeling & Sundarbans', 2700\n  UNION ALL SELECT 'CCU (Kolkata)', 'Puri & Konark', 3100\n  UNION ALL SELECT 'GAU (Guwahati)', 'Kaziranga, Shillong & Tawang', 2400\n)\nSELECT hub, dest, visitors_k FROM s",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "hub",
+        "yField": "dest",
+        "valueField": "visitors_k"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "hub",
+            "type": "string"
+          },
+          {
+            "name": "dest",
+            "type": "string"
+          },
+          {
+            "name": "visitors_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "hub": "DEL (Delhi)",
+            "dest": "Golden Triangle (Agra-Jaipur)",
+            "visitors_k": 8400
+          },
+          {
+            "hub": "DEL (Delhi)",
+            "dest": "Himalayan (Shimla-Rishikesh-Leh)",
+            "visitors_k": 5200
+          },
+          {
+            "hub": "BOM (Mumbai)",
+            "dest": "Goa & Konkan",
+            "visitors_k": 4100
+          },
+          {
+            "hub": "BOM (Mumbai)",
+            "dest": "Udaipur & Gujarat",
+            "visitors_k": 3600
+          },
+          {
+            "hub": "BOM (Mumbai)",
+            "dest": "Ajanta-Ellora & Shirdi",
+            "visitors_k": 2900
+          },
+          {
+            "hub": "BLR (Bengaluru)",
+            "dest": "Mysuru-Coorg-Hampi",
+            "visitors_k": 4800
+          },
+          {
+            "hub": "BLR (Bengaluru)",
+            "dest": "Ooty & Munnar",
+            "visitors_k": 2600
+          },
+          {
+            "hub": "MAA (Chennai)",
+            "dest": "Madurai-Mahabalipuram-Puducherry",
+            "visitors_k": 4300
+          },
+          {
+            "hub": "MAA (Chennai)",
+            "dest": "Tirupati Balaji",
+            "visitors_k": 3900
+          },
+          {
+            "hub": "CCU (Kolkata)",
+            "dest": "Darjeeling & Sundarbans",
+            "visitors_k": 2700
+          },
+          {
+            "hub": "CCU (Kolkata)",
+            "dest": "Puri & Konark",
+            "visitors_k": 3100
+          },
+          {
+            "hub": "GAU (Guwahati)",
+            "dest": "Kaziranga, Shillong & Tawang",
+            "visitors_k": 2400
+          }
+        ],
+        "rowCount": 12,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-hbar-top15",
+      "title": "Top 15 Most Visited Indian Destinations (K)",
+      "type": "horizontal_bar",
+      "sql": "WITH top AS (\n  SELECT 'Tirupati Balaji (AP)' AS site, 14800 AS visitors_k\n  UNION ALL SELECT 'Ram Mandir Ayodhya (UP)', 13200\n  UNION ALL SELECT 'Kashi Vishwanath (UP)', 11400\n  UNION ALL SELECT 'Golden Temple (PB)', 9800\n  UNION ALL SELECT 'Taj Mahal Agra (UP)', 8900\n  UNION ALL SELECT 'Shirdi Sai Baba (MH)', 8900\n  UNION ALL SELECT 'Baga & Old Goa (GA)', 8400\n  UNION ALL SELECT 'Haridwar (UK)', 7800\n  UNION ALL SELECT 'Puri Jagannath (OD)', 7600\n  UNION ALL SELECT 'Gateway of India (MH)', 7400\n  UNION ALL SELECT 'Ujjain Mahakal (MP)', 6770\n  UNION ALL SELECT 'Red Fort Delhi (DL)', 6200\n  UNION ALL SELECT 'Victoria Memorial (WB)', 5800\n  UNION ALL SELECT 'Charminar Hyderabad (TS)', 5600\n  UNION ALL SELECT 'Jaipur Amber Fort (RJ)', 5490\n)\nSELECT site, visitors_k FROM top ORDER BY visitors_k DESC",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "site",
+        "yFields": [
+          "visitors_k"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "site",
+            "type": "string"
+          },
+          {
+            "name": "visitors_k",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "site": "Tirupati Balaji (AP)",
+            "visitors_k": 14800
+          },
+          {
+            "site": "Ram Mandir Ayodhya (UP)",
+            "visitors_k": 13200
+          },
+          {
+            "site": "Kashi Vishwanath (UP)",
+            "visitors_k": 11400
+          },
+          {
+            "site": "Golden Temple (PB)",
+            "visitors_k": 9800
+          },
+          {
+            "site": "Taj Mahal Agra (UP)",
+            "visitors_k": 8900
+          },
+          {
+            "site": "Shirdi Sai Baba (MH)",
+            "visitors_k": 8900
+          },
+          {
+            "site": "Baga & Old Goa (GA)",
+            "visitors_k": 8400
+          },
+          {
+            "site": "Haridwar (UK)",
+            "visitors_k": 7800
+          },
+          {
+            "site": "Puri Jagannath (OD)",
+            "visitors_k": 7600
+          },
+          {
+            "site": "Gateway of India (MH)",
+            "visitors_k": 7400
+          },
+          {
+            "site": "Ujjain Mahakal (MP)",
+            "visitors_k": 6770
+          },
+          {
+            "site": "Red Fort Delhi (DL)",
+            "visitors_k": 6200
+          },
+          {
+            "site": "Victoria Memorial (WB)",
+            "visitors_k": 5800
+          },
+          {
+            "site": "Charminar Hyderabad (TS)",
+            "visitors_k": 5600
+          },
+          {
+            "site": "Jaipur Amber Fort (RJ)",
+            "visitors_k": 5490
+          }
+        ],
+        "rowCount": 15,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-treemap-gdp",
+      "title": "Tourism Revenue by Region (INR Cr)",
+      "type": "treemap",
+      "sql": "WITH gdp AS (\n  SELECT 'West (RJ-GJ-MH-GA)' AS region, 48500 AS inr_cr\n  UNION ALL SELECT 'South (TN-KA-KL-AP-TS)', 44200\n  UNION ALL SELECT 'North (UP-DL-UK-HP-PB)', 41800\n  UNION ALL SELECT 'East (WB-OD-BR)', 16400\n  UNION ALL SELECT 'Central (MP-CG)', 12900\n  UNION ALL SELECT 'Northeast & Islands', 5800\n)\nSELECT region, inr_cr FROM gdp",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "region",
+        "yFields": [
+          "inr_cr"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "inr_cr",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "region": "West (RJ-GJ-MH-GA)",
+            "inr_cr": 48500
+          },
+          {
+            "region": "South (TN-KA-KL-AP-TS)",
+            "inr_cr": 44200
+          },
+          {
+            "region": "North (UP-DL-UK-HP-PB)",
+            "inr_cr": 41800
+          },
+          {
+            "region": "East (WB-OD-BR)",
+            "inr_cr": 16400
+          },
+          {
+            "region": "Central (MP-CG)",
+            "inr_cr": 12900
+          },
+          {
+            "region": "Northeast & Islands",
+            "inr_cr": 5800
+          }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-radar-regions",
+      "title": "Regional Readiness Scorecard",
+      "type": "radar",
+      "sql": "WITH r AS (\n  SELECT 'Connectivity' AS metric, 94 AS north, 92 AS south, 95 AS west\n  UNION ALL SELECT 'Hospitality', 89, 93, 94\n  UNION ALL SELECT 'Digital Ticketing', 92, 95, 93\n  UNION ALL SELECT 'Safety', 88, 94, 92\n  UNION ALL SELECT 'Sustainability', 82, 91, 86\n)\nSELECT metric, north, south, west FROM r",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "metric",
+        "yFields": [
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "metric",
+            "type": "string"
+          },
+          {
+            "name": "north",
+            "type": "int"
+          },
+          {
+            "name": "south",
+            "type": "int"
+          },
+          {
+            "name": "west",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "metric": "Connectivity",
+            "north": 94,
+            "south": 92,
+            "west": 95
+          },
+          {
+            "metric": "Hospitality",
+            "north": 89,
+            "south": 93,
+            "west": 94
+          },
+          {
+            "metric": "Digital Ticketing",
+            "north": 92,
+            "south": 95,
+            "west": 93
+          },
+          {
+            "metric": "Safety",
+            "north": 88,
+            "south": 94,
+            "west": 92
+          },
+          {
+            "metric": "Sustainability",
+            "north": 82,
+            "south": 91,
+            "west": 86
+          }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-calendar-dec",
+      "title": "December Peak Season Daily Arrivals (M)",
+      "type": "calendar",
+      "sql": "WITH cal AS (\n  SELECT '2026-12-01' AS dt, 8 AS visits_m\n  UNION ALL SELECT '2026-12-02', 8\n  UNION ALL SELECT '2026-12-03', 9\n  UNION ALL SELECT '2026-12-04', 10\n  UNION ALL SELECT '2026-12-05', 12\n  UNION ALL SELECT '2026-12-06', 13\n  UNION ALL SELECT '2026-12-07', 9\n  UNION ALL SELECT '2026-12-08', 9\n  UNION ALL SELECT '2026-12-09', 10\n  UNION ALL SELECT '2026-12-10', 11\n  UNION ALL SELECT '2026-12-11', 12\n  UNION ALL SELECT '2026-12-12', 14\n  UNION ALL SELECT '2026-12-13', 15\n  UNION ALL SELECT '2026-12-14', 11\n)\nSELECT dt, visits_m FROM cal",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dt",
+        "valueField": "visits_m"
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "dt",
+            "type": "string"
+          },
+          {
+            "name": "visits_m",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "dt": "2026-12-01",
+            "visits_m": 8
+          },
+          {
+            "dt": "2026-12-02",
+            "visits_m": 8
+          },
+          {
+            "dt": "2026-12-03",
+            "visits_m": 9
+          },
+          {
+            "dt": "2026-12-04",
+            "visits_m": 10
+          },
+          {
+            "dt": "2026-12-05",
+            "visits_m": 12
+          },
+          {
+            "dt": "2026-12-06",
+            "visits_m": 13
+          },
+          {
+            "dt": "2026-12-07",
+            "visits_m": 9
+          },
+          {
+            "dt": "2026-12-08",
+            "visits_m": 9
+          },
+          {
+            "dt": "2026-12-09",
+            "visits_m": 10
+          },
+          {
+            "dt": "2026-12-10",
+            "visits_m": 11
+          },
+          {
+            "dt": "2026-12-11",
+            "visits_m": 12
+          },
+          {
+            "dt": "2026-12-12",
+            "visits_m": 14
+          },
+          {
+            "dt": "2026-12-13",
+            "visits_m": 15
+          },
+          {
+            "dt": "2026-12-14",
+            "visits_m": 11
+          }
+        ],
+        "rowCount": 14,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-bubble-economics",
+      "title": "Avg Stay (Days) vs Daily Spend (INR K, Bubble = Footfall)",
+      "type": "bubble",
+      "sql": "WITH b AS (\n  SELECT 4.2 AS avg_days, 18.5 AS spend_k, 8400 AS footfall_k, 'Goa' AS hub\n  UNION ALL SELECT 3.8, 16.4, 5250, 'Kerala (Munnar-Alleppey)'\n  UNION ALL SELECT 3.2, 15.8, 14650, 'Rajasthan (Jaipur-Udaipur)'\n  UNION ALL SELECT 4.6, 17.2, 5570, 'J&K & Ladakh'\n  UNION ALL SELECT 2.4, 11.2, 14380, 'Madhya Pradesh'\n  UNION ALL SELECT 2.1, 10.8, 20300, 'Agra-Varanasi-Ayodhya'\n  UNION ALL SELECT 4.5, 19.0, 740, 'Andaman Islands'\n  UNION ALL SELECT 3.4, 13.6, 4020, 'Assam & Meghalaya'\n)\nSELECT avg_days, spend_k, footfall_k, hub FROM b",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "avg_days",
+        "yFields": [
+          "spend_k"
+        ],
+        "valueField": "footfall_k",
+        "labelField": "hub"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "avg_days",
+            "type": "double"
+          },
+          {
+            "name": "spend_k",
+            "type": "double"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          },
+          {
+            "name": "hub",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "avg_days": 4.2,
+            "spend_k": 18.5,
+            "footfall_k": 8400,
+            "hub": "Goa"
+          },
+          {
+            "avg_days": 3.8,
+            "spend_k": 16.4,
+            "footfall_k": 5250,
+            "hub": "Kerala (Munnar-Alleppey)"
+          },
+          {
+            "avg_days": 3.2,
+            "spend_k": 15.8,
+            "footfall_k": 14650,
+            "hub": "Rajasthan (Jaipur-Udaipur)"
+          },
+          {
+            "avg_days": 4.6,
+            "spend_k": 17.2,
+            "footfall_k": 5570,
+            "hub": "J&K & Ladakh"
+          },
+          {
+            "avg_days": 2.4,
+            "spend_k": 11.2,
+            "footfall_k": 14380,
+            "hub": "Madhya Pradesh"
+          },
+          {
+            "avg_days": 2.1,
+            "spend_k": 10.8,
+            "footfall_k": 20300,
+            "hub": "Agra-Varanasi-Ayodhya"
+          },
+          {
+            "avg_days": 4.5,
+            "spend_k": 19.0,
+            "footfall_k": 740,
+            "hub": "Andaman Islands"
+          },
+          {
+            "avg_days": 3.4,
+            "spend_k": 13.6,
+            "footfall_k": 4020,
+            "hub": "Assam & Meghalaya"
+          }
+        ],
+        "rowCount": 8,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-pie-segments",
+      "title": "Travel Segment Distribution",
+      "type": "pie",
+      "sql": "WITH seg AS (\n  SELECT 'Pilgrimage & Spiritual' AS segment, 41 AS share_pct\n  UNION ALL SELECT 'Heritage & UNESCO', 30\n  UNION ALL SELECT 'Hill Stations & Nature', 14\n  UNION ALL SELECT 'Beaches & Islands', 9\n  UNION ALL SELECT 'Wildlife & Safari', 6\n)\nSELECT segment, share_pct FROM seg",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "segment",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "segment",
+            "type": "string"
+          },
+          {
+            "name": "share_pct",
+            "type": "int"
+          }
+        ],
+        "rows": [
+          {
+            "segment": "Pilgrimage & Spiritual",
+            "share_pct": 41
+          },
+          {
+            "segment": "Heritage & UNESCO",
+            "share_pct": 30
+          },
+          {
+            "segment": "Hill Stations & Nature",
+            "share_pct": 14
+          },
+          {
+            "segment": "Beaches & Islands",
+            "share_pct": 9
+          },
+          {
+            "segment": "Wildlife & Safari",
+            "share_pct": 6
+          }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    },
+    {
+      "id": "in-table-directory",
+      "title": "All-India Destinations Directory (Filter by {{region}}, {{circuit}}, {{state}})",
+      "type": "table",
+      "sql": "WITH sites AS (\n  SELECT 'Tirupati Balaji (Tirumala)' AS destination, 'Andhra Pradesh' AS state, 'South' AS region, 'Spiritual' AS circuit, 14800000 AS annual_visitors, 'All Year' AS peak_season\n  UNION ALL SELECT 'Triveni Sangam, Prayagraj', 'Uttar Pradesh', 'North', 'Spiritual', 14500000, 'Oct-Mar'\n  UNION ALL SELECT 'Ram Mandir, Ayodhya', 'Uttar Pradesh', 'North', 'Spiritual', 13200000, 'Oct-Mar'\n  UNION ALL SELECT 'Mathura & Vrindavan Banke Bihari', 'Uttar Pradesh', 'North', 'Spiritual', 12400000, 'Oct-Mar'\n  UNION ALL SELECT 'Kashi Vishwanath Corridor, Varanasi', 'Uttar Pradesh', 'North', 'Spiritual', 11400000, 'Oct-Mar'\n  UNION ALL SELECT 'Sabarimala Ayyappa Temple', 'Kerala', 'South', 'Spiritual', 11200000, 'Nov-Jan'\n  UNION ALL SELECT 'Golden Temple (Harmandir Sahib)', 'Punjab', 'North', 'Spiritual', 9800000, 'Oct-Mar'\n  UNION ALL SELECT 'Vaishno Devi Shrine, Katra', 'Jammu & Kashmir', 'North', 'Spiritual', 9200000, 'Mar-Oct'\n  UNION ALL SELECT 'Taj Mahal, Agra (UNESCO)', 'Uttar Pradesh', 'North', 'Heritage', 8900000, 'Oct-Mar'\n  UNION ALL SELECT 'Shirdi Sai Baba Temple', 'Maharashtra', 'West', 'Spiritual', 8900000, 'All Year'\n  UNION ALL SELECT 'Baga, Calangute & Old Goa (UNESCO)', 'Goa', 'West', 'Beaches & Islands', 8400000, 'Nov-Feb'\n  UNION ALL SELECT 'Har Ki Pauri, Haridwar', 'Uttarakhand', 'North', 'Spiritual', 7800000, 'Mar-Nov'\n  UNION ALL SELECT 'Puri Jagannath Temple', 'Odisha', 'East', 'Spiritual', 7600000, 'Oct-Mar'\n  UNION ALL SELECT 'Gateway of India & Marine Drive', 'Maharashtra', 'West', 'Heritage', 7400000, 'Nov-Feb'\n  UNION ALL SELECT 'Mahakaleshwar & Mahakal Lok, Ujjain', 'Madhya Pradesh', 'Central', 'Spiritual', 6770000, 'Oct-Mar'\n  UNION ALL SELECT 'Guruvayur Sri Krishna Temple', 'Kerala', 'South', 'Spiritual', 6400000, 'All Year'\n  UNION ALL SELECT 'Red Fort & Qutub Minar (UNESCO)', 'Delhi', 'North', 'Heritage', 6200000, 'Oct-Mar'\n  UNION ALL SELECT 'Victoria Memorial & Howrah, Kolkata', 'West Bengal', 'East', 'Heritage', 5800000, 'Oct-Mar'\n  UNION ALL SELECT 'Charminar & Golconda Fort, Hyderabad', 'Telangana', 'South', 'Heritage', 5600000, 'Oct-Feb'\n  UNION ALL SELECT 'Amber Fort & Hawa Mahal, Jaipur (UNESCO)', 'Rajasthan', 'West', 'Heritage', 5490000, 'Oct-Mar'\n  UNION ALL SELECT 'Baidyanath Dham Jyotirlinga, Deoghar', 'Jharkhand', 'East', 'Spiritual', 5400000, 'Jul-Mar'\n  UNION ALL SELECT 'Meenakshi Amman Temple, Madurai', 'Tamil Nadu', 'South', 'Spiritual', 5200000, 'Oct-Mar'\n  UNION ALL SELECT 'Statue of Unity, Kevadia', 'Gujarat', 'West', 'Heritage', 5100000, 'Oct-Mar'\n  UNION ALL SELECT 'Padmanabhaswamy Temple, Trivandrum', 'Kerala', 'South', 'Spiritual', 4900000, 'Oct-Mar'\n  UNION ALL SELECT 'Ramanathaswamy Temple, Rameshwaram', 'Tamil Nadu', 'South', 'Spiritual', 4800000, 'Oct-Apr'\n  UNION ALL SELECT 'Lalbagh & Cubbon Park, Bengaluru', 'Karnataka', 'South', 'Wildlife & Hills', 4600000, 'All Year'\n  UNION ALL SELECT 'Rishikesh Laxman Jhula & Ganga Aarti', 'Uttarakhand', 'North', 'Spiritual', 4200000, 'Sep-Jun'\n  UNION ALL SELECT 'Somnath Jyotirlinga', 'Gujarat', 'West', 'Spiritual', 4200000, 'Oct-Mar'\n  UNION ALL SELECT 'Mysuru Palace', 'Karnataka', 'South', 'Heritage', 4100000, 'Oct-Mar'\n  UNION ALL SELECT 'City Palace & Lake Pichola, Udaipur', 'Rajasthan', 'West', 'Heritage', 3900000, 'Sep-Mar'\n  UNION ALL SELECT 'Kanyakumari Vivekananda Rock', 'Tamil Nadu', 'South', 'Spiritual', 3900000, 'Oct-Mar'\n  UNION ALL SELECT 'Dwarkadhish Temple, Dwarka', 'Gujarat', 'West', 'Spiritual', 3600000, 'Oct-Mar'\n  UNION ALL SELECT 'Shimla Mall Road & Jakhoo', 'Himachal Pradesh', 'North', 'Wildlife & Hills', 3400000, 'Mar-Jun'\n  UNION ALL SELECT 'Kamakhya Temple, Guwahati', 'Assam', 'Northeast & Islands', 'Spiritual', 3400000, 'Oct-Apr'\n  UNION ALL SELECT 'Ooty Nilgiri Mountain Railway (UNESCO)', 'Tamil Nadu', 'South', 'Wildlife & Hills', 3300000, 'Mar-Jun'\n  UNION ALL SELECT 'Konark Sun Temple (UNESCO)', 'Odisha', 'East', 'Heritage', 3200000, 'Oct-Feb'\n  UNION ALL SELECT 'Lonavala, Khandala & Karla Caves', 'Maharashtra', 'West', 'Wildlife & Hills', 3200000, 'Jul-Feb'\n  UNION ALL SELECT 'Velankanni Basilica', 'Tamil Nadu', 'South', 'Spiritual', 3200000, 'Aug-Mar'\n  UNION ALL SELECT 'Manali & Solang Valley', 'Himachal Pradesh', 'North', 'Wildlife & Hills', 3100000, 'Mar-Jun'\n  UNION ALL SELECT 'Fort Kochi & Chinese Fishing Nets', 'Kerala', 'South', 'Heritage', 3100000, 'Oct-Mar'\n  UNION ALL SELECT 'Brihadeeswarar Temple, Thanjavur (UNESCO)', 'Tamil Nadu', 'South', 'Heritage', 3100000, 'Oct-Mar'\n  UNION ALL SELECT 'Trimbakeshwar Jyotirlinga, Nashik', 'Maharashtra', 'West', 'Spiritual', 3100000, 'Jul-Mar'\n  UNION ALL SELECT 'Dal Lake & Mughal Gardens, Srinagar', 'Jammu & Kashmir', 'North', 'Wildlife & Hills', 2950000, 'Apr-Oct'\n  UNION ALL SELECT 'Mallikarjuna Jyotirlinga, Srisailam', 'Andhra Pradesh', 'South', 'Spiritual', 2940000, 'Oct-Mar'\n  UNION ALL SELECT 'Mehrangarh Fort, Jodhpur', 'Rajasthan', 'West', 'Heritage', 2890000, 'Oct-Mar'\n  UNION ALL SELECT 'Munnar Tea Estates', 'Kerala', 'South', 'Wildlife & Hills', 2850000, 'Sep-May'\n  UNION ALL SELECT 'Mahabalipuram Shore Temple (UNESCO)', 'Tamil Nadu', 'South', 'Heritage', 2600000, 'Nov-Feb'\n  UNION ALL SELECT 'Mahabodhi Temple, Bodh Gaya (UNESCO)', 'Bihar', 'East', 'Spiritual', 2450000, 'Oct-Mar'\n  UNION ALL SELECT 'Alleppey Backwaters & Houseboats', 'Kerala', 'South', 'Beaches & Islands', 2400000, 'Nov-Feb'\n  UNION ALL SELECT 'Sonar Quila & Sam Dunes, Jaisalmer', 'Rajasthan', 'West', 'Heritage', 2370000, 'Nov-Feb'\n  UNION ALL SELECT 'Darjeeling Tiger Hill & Toy Train (UNESCO)', 'West Bengal', 'East', 'Wildlife & Hills', 2300000, 'Mar-Jun'\n  UNION ALL SELECT 'Coorg Abbey Falls & Coffee Trails', 'Karnataka', 'South', 'Wildlife & Hills', 2150000, 'Oct-May'\n  UNION ALL SELECT 'White Town & Auroville, Puducherry', 'Puducherry', 'South', 'Beaches & Islands', 2100000, 'Oct-Mar'\n  UNION ALL SELECT 'Fatehpur Sikri (UNESCO)', 'Uttar Pradesh', 'North', 'Heritage', 2100000, 'Oct-Mar'\n  UNION ALL SELECT 'Kedarnath & Badrinath Dham', 'Uttarakhand', 'North', 'Spiritual', 1950000, 'May-Oct'\n  UNION ALL SELECT 'Sarnath Dhamek Stupa', 'Uttar Pradesh', 'North', 'Spiritual', 1890000, 'Oct-Mar'\n  UNION ALL SELECT 'Gwalior Fort & Orchha', 'Madhya Pradesh', 'Central', 'Heritage', 1860000, 'Oct-Feb'\n  UNION ALL SELECT 'Bhimashankar Jyotirlinga', 'Maharashtra', 'West', 'Spiritual', 1850000, 'Jul-Mar'\n  UNION ALL SELECT 'Nageshwar Jyotirlinga, Dwarka', 'Gujarat', 'West', 'Spiritual', 1780000, 'Oct-Mar'\n  UNION ALL SELECT 'Rann of Kutch White Desert', 'Gujarat', 'West', 'Wildlife & Hills', 1740000, 'Nov-Feb'\n  UNION ALL SELECT 'Hampi Group of Monuments (UNESCO)', 'Karnataka', 'South', 'Heritage', 1680000, 'Oct-Feb'\n  UNION ALL SELECT 'Shillong, Dawki & Cherrapunji', 'Meghalaya', 'Northeast & Islands', 'Wildlife & Hills', 1680000, 'Oct-May'\n  UNION ALL SELECT 'Omkareshwar Jyotirlinga', 'Madhya Pradesh', 'Central', 'Spiritual', 1680000, 'Oct-Mar'\n  UNION ALL SELECT 'Grishneshwar Jyotirlinga, Ellora', 'Maharashtra', 'West', 'Spiritual', 1620000, 'Oct-Mar'\n  UNION ALL SELECT 'Elephanta Caves (UNESCO)', 'Maharashtra', 'West', 'Heritage', 1450000, 'Nov-May'\n  UNION ALL SELECT 'Khajuraho & Sanchi Stupa (UNESCO)', 'Madhya Pradesh', 'Central', 'Heritage', 1440000, 'Oct-Feb'\n  UNION ALL SELECT 'Ajanta & Ellora Caves (UNESCO)', 'Maharashtra', 'West', 'Heritage', 1420000, 'Oct-Mar'\n  UNION ALL SELECT 'Gangtok & Tsomgo Lake', 'Sikkim', 'Northeast & Islands', 'Wildlife & Hills', 1420000, 'Mar-Jun'\n  UNION ALL SELECT 'Palitana Shatrunjaya Jain Temples', 'Gujarat', 'West', 'Spiritual', 1340000, 'Nov-Feb'\n  UNION ALL SELECT 'Belur & Halebidu Hoysala Temples (UNESCO)', 'Karnataka', 'South', 'Heritage', 1180000, 'Oct-Mar'\n  UNION ALL SELECT 'Mandu Jahaz Mahal & Rani Roopmati', 'Madhya Pradesh', 'Central', 'Heritage', 1120000, 'Jul-Feb'\n  UNION ALL SELECT 'Gangotri & Yamunotri Dham', 'Uttarakhand', 'North', 'Spiritual', 1120000, 'May-Oct'\n  UNION ALL SELECT 'Pangong Tso & Nubra Valley, Leh', 'Ladakh', 'North', 'Wildlife & Hills', 940000, 'May-Sep'\n  UNION ALL SELECT 'Gol Gumbaz, Vijayapura', 'Karnataka', 'South', 'Heritage', 940000, 'Oct-Feb'\n  UNION ALL SELECT 'Gir National Park (Asiatic Lions)', 'Gujarat', 'West', 'Wildlife & Hills', 890000, 'Dec-Mar'\n  UNION ALL SELECT 'Sundarbans National Park (UNESCO)', 'West Bengal', 'East', 'Wildlife & Hills', 890000, 'Nov-Feb'\n  UNION ALL SELECT 'Rani Ki Vav, Patan (UNESCO)', 'Gujarat', 'West', 'Heritage', 890000, 'Oct-Mar'\n  UNION ALL SELECT 'Pattadakal & Badami Caves (UNESCO)', 'Karnataka', 'South', 'Heritage', 820000, 'Oct-Feb'\n  UNION ALL SELECT 'Chittorgarh & Kumbhalgarh Forts (UNESCO)', 'Rajasthan', 'West', 'Heritage', 790000, 'Oct-Mar'\n  UNION ALL SELECT 'Chitrakote Falls, Bastar', 'Chhattisgarh', 'Central', 'Wildlife & Hills', 760000, 'Jul-Feb'\n  UNION ALL SELECT 'Champaner-Pavagadh Archaeological Park (UNESCO)', 'Gujarat', 'West', 'Heritage', 760000, 'Oct-Feb'\n  UNION ALL SELECT 'Radhanagar Beach, Havelock Island', 'Andaman & Nicobar', 'Northeast & Islands', 'Beaches & Islands', 740000, 'Nov-Apr'\n  UNION ALL SELECT 'Ramappa Temple, Warangal (UNESCO)', 'Telangana', 'South', 'Heritage', 640000, 'Oct-Feb'\n  UNION ALL SELECT 'Kaziranga National Park (UNESCO)', 'Assam', 'Northeast & Islands', 'Wildlife & Hills', 620000, 'Nov-Apr'\n  UNION ALL SELECT 'Bandhavgarh & Kanha Tiger Reserves', 'Madhya Pradesh', 'Central', 'Wildlife & Hills', 540000, 'Nov-Jun'\n  UNION ALL SELECT 'Sivasagar Ahom Monuments', 'Assam', 'Northeast & Islands', 'Heritage', 520000, 'Oct-Apr'\n  UNION ALL SELECT 'Amarnath Cave Shrine', 'Jammu & Kashmir', 'North', 'Spiritual', 510000, 'Jul-Aug'\n  UNION ALL SELECT 'Tawang Monastery', 'Arunachal Pradesh', 'Northeast & Islands', 'Spiritual', 480000, 'Mar-Oct'\n  UNION ALL SELECT 'Hemkund Sahib Gurudwara', 'Uttarakhand', 'North', 'Spiritual', 420000, 'Jun-Sep'\n  UNION ALL SELECT 'Sher Shah Suri Tomb, Sasaram', 'Bihar', 'East', 'Heritage', 410000, 'Oct-Mar'\n  UNION ALL SELECT 'Loktak Floating Lake', 'Manipur', 'Northeast & Islands', 'Wildlife & Hills', 390000, 'Oct-Mar'\n  UNION ALL SELECT 'Dholavira Harappan City (UNESCO)', 'Gujarat', 'West', 'Heritage', 290000, 'Nov-Feb'\n  UNION ALL SELECT 'Agatti & Bangaram Atolls', 'Lakshadweep', 'Northeast & Islands', 'Beaches & Islands', 210000, 'Oct-May'\n)\nSELECT destination, state, region, circuit, annual_visitors, peak_season\nFROM sites\nWHERE ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{circuit}}' = 'ALL' OR circuit = '{{circuit}}')\n  AND ('{{state}}' = 'ALL' OR state = '{{state}}')\nLIMIT {{limit}}",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "w": 12,
+        "h": 9,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "destination",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "circuit",
+            "type": "string"
+          },
+          {
+            "name": "annual_visitors",
+            "type": "int"
+          },
+          {
+            "name": "peak_season",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "destination": "Tirupati Balaji (Tirumala)",
+            "state": "Andhra Pradesh",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 14800000,
+            "peak_season": "All Year"
+          },
+          {
+            "destination": "Triveni Sangam, Prayagraj",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 14500000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Ram Mandir, Ayodhya",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 13200000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Mathura & Vrindavan Banke Bihari",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 12400000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Kashi Vishwanath Corridor, Varanasi",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 11400000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Sabarimala Ayyappa Temple",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 11200000,
+            "peak_season": "Nov-Jan"
+          },
+          {
+            "destination": "Golden Temple (Harmandir Sahib)",
+            "state": "Punjab",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 9800000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Vaishno Devi Shrine, Katra",
+            "state": "Jammu & Kashmir",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 9200000,
+            "peak_season": "Mar-Oct"
+          },
+          {
+            "destination": "Taj Mahal, Agra (UNESCO)",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Heritage",
+            "annual_visitors": 8900000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Shirdi Sai Baba Temple",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 8900000,
+            "peak_season": "All Year"
+          },
+          {
+            "destination": "Baga, Calangute & Old Goa (UNESCO)",
+            "state": "Goa",
+            "region": "West",
+            "circuit": "Beaches & Islands",
+            "annual_visitors": 8400000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Har Ki Pauri, Haridwar",
+            "state": "Uttarakhand",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 7800000,
+            "peak_season": "Mar-Nov"
+          },
+          {
+            "destination": "Puri Jagannath Temple",
+            "state": "Odisha",
+            "region": "East",
+            "circuit": "Spiritual",
+            "annual_visitors": 7600000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Gateway of India & Marine Drive",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 7400000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Mahakaleshwar & Mahakal Lok, Ujjain",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Spiritual",
+            "annual_visitors": 6770000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Guruvayur Sri Krishna Temple",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 6400000,
+            "peak_season": "All Year"
+          },
+          {
+            "destination": "Red Fort & Qutub Minar (UNESCO)",
+            "state": "Delhi",
+            "region": "North",
+            "circuit": "Heritage",
+            "annual_visitors": 6200000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Victoria Memorial & Howrah, Kolkata",
+            "state": "West Bengal",
+            "region": "East",
+            "circuit": "Heritage",
+            "annual_visitors": 5800000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Charminar & Golconda Fort, Hyderabad",
+            "state": "Telangana",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 5600000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Amber Fort & Hawa Mahal, Jaipur (UNESCO)",
+            "state": "Rajasthan",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 5490000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Baidyanath Dham Jyotirlinga, Deoghar",
+            "state": "Jharkhand",
+            "region": "East",
+            "circuit": "Spiritual",
+            "annual_visitors": 5400000,
+            "peak_season": "Jul-Mar"
+          },
+          {
+            "destination": "Meenakshi Amman Temple, Madurai",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 5200000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Statue of Unity, Kevadia",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 5100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Padmanabhaswamy Temple, Trivandrum",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 4900000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Ramanathaswamy Temple, Rameshwaram",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 4800000,
+            "peak_season": "Oct-Apr"
+          },
+          {
+            "destination": "Lalbagh & Cubbon Park, Bengaluru",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 4600000,
+            "peak_season": "All Year"
+          },
+          {
+            "destination": "Rishikesh Laxman Jhula & Ganga Aarti",
+            "state": "Uttarakhand",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 4200000,
+            "peak_season": "Sep-Jun"
+          },
+          {
+            "destination": "Somnath Jyotirlinga",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 4200000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Mysuru Palace",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 4100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "City Palace & Lake Pichola, Udaipur",
+            "state": "Rajasthan",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 3900000,
+            "peak_season": "Sep-Mar"
+          },
+          {
+            "destination": "Kanyakumari Vivekananda Rock",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 3900000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Dwarkadhish Temple, Dwarka",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 3600000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Shimla Mall Road & Jakhoo",
+            "state": "Himachal Pradesh",
+            "region": "North",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 3400000,
+            "peak_season": "Mar-Jun"
+          },
+          {
+            "destination": "Kamakhya Temple, Guwahati",
+            "state": "Assam",
+            "region": "Northeast & Islands",
+            "circuit": "Spiritual",
+            "annual_visitors": 3400000,
+            "peak_season": "Oct-Apr"
+          },
+          {
+            "destination": "Ooty Nilgiri Mountain Railway (UNESCO)",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 3300000,
+            "peak_season": "Mar-Jun"
+          },
+          {
+            "destination": "Konark Sun Temple (UNESCO)",
+            "state": "Odisha",
+            "region": "East",
+            "circuit": "Heritage",
+            "annual_visitors": 3200000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Lonavala, Khandala & Karla Caves",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 3200000,
+            "peak_season": "Jul-Feb"
+          },
+          {
+            "destination": "Velankanni Basilica",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 3200000,
+            "peak_season": "Aug-Mar"
+          },
+          {
+            "destination": "Manali & Solang Valley",
+            "state": "Himachal Pradesh",
+            "region": "North",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 3100000,
+            "peak_season": "Mar-Jun"
+          },
+          {
+            "destination": "Fort Kochi & Chinese Fishing Nets",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 3100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Brihadeeswarar Temple, Thanjavur (UNESCO)",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 3100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Trimbakeshwar Jyotirlinga, Nashik",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 3100000,
+            "peak_season": "Jul-Mar"
+          },
+          {
+            "destination": "Dal Lake & Mughal Gardens, Srinagar",
+            "state": "Jammu & Kashmir",
+            "region": "North",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 2950000,
+            "peak_season": "Apr-Oct"
+          },
+          {
+            "destination": "Mallikarjuna Jyotirlinga, Srisailam",
+            "state": "Andhra Pradesh",
+            "region": "South",
+            "circuit": "Spiritual",
+            "annual_visitors": 2940000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Mehrangarh Fort, Jodhpur",
+            "state": "Rajasthan",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 2890000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Munnar Tea Estates",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 2850000,
+            "peak_season": "Sep-May"
+          },
+          {
+            "destination": "Mahabalipuram Shore Temple (UNESCO)",
+            "state": "Tamil Nadu",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 2600000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Mahabodhi Temple, Bodh Gaya (UNESCO)",
+            "state": "Bihar",
+            "region": "East",
+            "circuit": "Spiritual",
+            "annual_visitors": 2450000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Alleppey Backwaters & Houseboats",
+            "state": "Kerala",
+            "region": "South",
+            "circuit": "Beaches & Islands",
+            "annual_visitors": 2400000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Sonar Quila & Sam Dunes, Jaisalmer",
+            "state": "Rajasthan",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 2370000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Darjeeling Tiger Hill & Toy Train (UNESCO)",
+            "state": "West Bengal",
+            "region": "East",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 2300000,
+            "peak_season": "Mar-Jun"
+          },
+          {
+            "destination": "Coorg Abbey Falls & Coffee Trails",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 2150000,
+            "peak_season": "Oct-May"
+          },
+          {
+            "destination": "White Town & Auroville, Puducherry",
+            "state": "Puducherry",
+            "region": "South",
+            "circuit": "Beaches & Islands",
+            "annual_visitors": 2100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Fatehpur Sikri (UNESCO)",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Heritage",
+            "annual_visitors": 2100000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Kedarnath & Badrinath Dham",
+            "state": "Uttarakhand",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 1950000,
+            "peak_season": "May-Oct"
+          },
+          {
+            "destination": "Sarnath Dhamek Stupa",
+            "state": "Uttar Pradesh",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 1890000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Gwalior Fort & Orchha",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Heritage",
+            "annual_visitors": 1860000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Bhimashankar Jyotirlinga",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 1850000,
+            "peak_season": "Jul-Mar"
+          },
+          {
+            "destination": "Nageshwar Jyotirlinga, Dwarka",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 1780000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Rann of Kutch White Desert",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 1740000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Hampi Group of Monuments (UNESCO)",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 1680000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Shillong, Dawki & Cherrapunji",
+            "state": "Meghalaya",
+            "region": "Northeast & Islands",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 1680000,
+            "peak_season": "Oct-May"
+          },
+          {
+            "destination": "Omkareshwar Jyotirlinga",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Spiritual",
+            "annual_visitors": 1680000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Grishneshwar Jyotirlinga, Ellora",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 1620000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Elephanta Caves (UNESCO)",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 1450000,
+            "peak_season": "Nov-May"
+          },
+          {
+            "destination": "Khajuraho & Sanchi Stupa (UNESCO)",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Heritage",
+            "annual_visitors": 1440000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Ajanta & Ellora Caves (UNESCO)",
+            "state": "Maharashtra",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 1420000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Gangtok & Tsomgo Lake",
+            "state": "Sikkim",
+            "region": "Northeast & Islands",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 1420000,
+            "peak_season": "Mar-Jun"
+          },
+          {
+            "destination": "Palitana Shatrunjaya Jain Temples",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Spiritual",
+            "annual_visitors": 1340000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Belur & Halebidu Hoysala Temples (UNESCO)",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 1180000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Mandu Jahaz Mahal & Rani Roopmati",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Heritage",
+            "annual_visitors": 1120000,
+            "peak_season": "Jul-Feb"
+          },
+          {
+            "destination": "Gangotri & Yamunotri Dham",
+            "state": "Uttarakhand",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 1120000,
+            "peak_season": "May-Oct"
+          },
+          {
+            "destination": "Pangong Tso & Nubra Valley, Leh",
+            "state": "Ladakh",
+            "region": "North",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 940000,
+            "peak_season": "May-Sep"
+          },
+          {
+            "destination": "Gol Gumbaz, Vijayapura",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 940000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Gir National Park (Asiatic Lions)",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 890000,
+            "peak_season": "Dec-Mar"
+          },
+          {
+            "destination": "Sundarbans National Park (UNESCO)",
+            "state": "West Bengal",
+            "region": "East",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 890000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Rani Ki Vav, Patan (UNESCO)",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 890000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Pattadakal & Badami Caves (UNESCO)",
+            "state": "Karnataka",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 820000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Chittorgarh & Kumbhalgarh Forts (UNESCO)",
+            "state": "Rajasthan",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 790000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Chitrakote Falls, Bastar",
+            "state": "Chhattisgarh",
+            "region": "Central",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 760000,
+            "peak_season": "Jul-Feb"
+          },
+          {
+            "destination": "Champaner-Pavagadh Archaeological Park (UNESCO)",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 760000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Radhanagar Beach, Havelock Island",
+            "state": "Andaman & Nicobar",
+            "region": "Northeast & Islands",
+            "circuit": "Beaches & Islands",
+            "annual_visitors": 740000,
+            "peak_season": "Nov-Apr"
+          },
+          {
+            "destination": "Ramappa Temple, Warangal (UNESCO)",
+            "state": "Telangana",
+            "region": "South",
+            "circuit": "Heritage",
+            "annual_visitors": 640000,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "destination": "Kaziranga National Park (UNESCO)",
+            "state": "Assam",
+            "region": "Northeast & Islands",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 620000,
+            "peak_season": "Nov-Apr"
+          },
+          {
+            "destination": "Bandhavgarh & Kanha Tiger Reserves",
+            "state": "Madhya Pradesh",
+            "region": "Central",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 540000,
+            "peak_season": "Nov-Jun"
+          },
+          {
+            "destination": "Sivasagar Ahom Monuments",
+            "state": "Assam",
+            "region": "Northeast & Islands",
+            "circuit": "Heritage",
+            "annual_visitors": 520000,
+            "peak_season": "Oct-Apr"
+          },
+          {
+            "destination": "Amarnath Cave Shrine",
+            "state": "Jammu & Kashmir",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 510000,
+            "peak_season": "Jul-Aug"
+          },
+          {
+            "destination": "Tawang Monastery",
+            "state": "Arunachal Pradesh",
+            "region": "Northeast & Islands",
+            "circuit": "Spiritual",
+            "annual_visitors": 480000,
+            "peak_season": "Mar-Oct"
+          },
+          {
+            "destination": "Hemkund Sahib Gurudwara",
+            "state": "Uttarakhand",
+            "region": "North",
+            "circuit": "Spiritual",
+            "annual_visitors": 420000,
+            "peak_season": "Jun-Sep"
+          },
+          {
+            "destination": "Sher Shah Suri Tomb, Sasaram",
+            "state": "Bihar",
+            "region": "East",
+            "circuit": "Heritage",
+            "annual_visitors": 410000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Loktak Floating Lake",
+            "state": "Manipur",
+            "region": "Northeast & Islands",
+            "circuit": "Wildlife & Hills",
+            "annual_visitors": 390000,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "destination": "Dholavira Harappan City (UNESCO)",
+            "state": "Gujarat",
+            "region": "West",
+            "circuit": "Heritage",
+            "annual_visitors": 290000,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "destination": "Agatti & Bangaram Atolls",
+            "state": "Lakshadweep",
+            "region": "Northeast & Islands",
+            "circuit": "Beaches & Islands",
+            "annual_visitors": 210000,
+            "peak_season": "Oct-May"
+          }
+        ],
+        "rowCount": 93,
+        "executionTimeMs": 0,
+        "updatedAt": null
+      }
+    }
+  ]
+}

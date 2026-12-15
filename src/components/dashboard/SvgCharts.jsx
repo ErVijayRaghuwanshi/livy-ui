@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import EChartBox, { ECHART_PALETTE } from "./EChartBox";
 import GeoMapManagerModal from "./GeoMapManagerModal";
+import TileGeoMap from "./TileGeoMap";
 import {
   listInstalledMaps,
   ensureMapRegistered,
@@ -483,14 +484,14 @@ export function GradeGaugeChart({ data, mapping = {} }) {
             type: "gauge",
             startAngle: 180,
             endAngle: 0,
-            center: ["50%", "74%"],
-            radius: "105%",
+            center: ["50%", "76%"],
+            radius: "108%",
             min,
             max,
             splitNumber: 4,
             axisLine: {
               lineStyle: {
-                width: 8,
+                width: 7,
                 color: [
                   [0.4, "#ef4444"],
                   [0.65, "#f59e0b"],
@@ -502,22 +503,22 @@ export function GradeGaugeChart({ data, mapping = {} }) {
             pointer: {
               icon: "path://M12.8,0.7l12,40.1H0.7L12.8,0.7z",
               length: "14%",
-              width: 10,
+              width: 8,
               offsetCenter: [0, "-56%"],
               itemStyle: { color: "auto" },
             },
             axisTick: {
-              length: 6,
-              lineStyle: { color: "auto", width: 1.5 },
+              length: 5,
+              lineStyle: { color: "auto", width: 1.2 },
             },
             splitLine: {
-              length: 12,
-              lineStyle: { color: "auto", width: 2.5 },
+              length: 10,
+              lineStyle: { color: "auto", width: 2 },
             },
             axisLabel: {
               color: tokens.textMuted,
-              fontSize: 10,
-              distance: -28,
+              fontSize: 9,
+              distance: -24,
               rotate: "tangential",
               formatter: (val) => {
                 const r = (val - min) / (max - min || 1);
@@ -528,14 +529,14 @@ export function GradeGaugeChart({ data, mapping = {} }) {
               },
             },
             title: {
-              offsetCenter: [0, "-8%"],
-              fontSize: 11,
+              offsetCenter: [0, "-6%"],
+              fontSize: 10,
               color: tokens.textMuted,
             },
             detail: {
-              fontSize: 20,
+              fontSize: 16,
               fontWeight: 600,
-              offsetCenter: [0, "-30%"],
+              offsetCenter: [0, "-28%"],
               valueAnimation: true,
               formatter: (v) => `${Number(v.toFixed(2))}${suffix}`,
               color: "inherit",
@@ -548,10 +549,10 @@ export function GradeGaugeChart({ data, mapping = {} }) {
     [rawVal, min, max, suffix]
   );
 
-  return <EChartBox getOption={getOption} className="w-full h-full min-h-[140px]" />;
+  return <EChartBox getOption={getOption} className="w-full h-full min-h-[88px]" />;
 }
 
-export function RingGaugeChart({ data, mapping = {}, onSelectFilter }) {
+export function RingGaugeChart({ data, mapping = {}, isMaximizedView = false, onSelectFilter }) {
   const rows = data?.rows || [];
   const fields = data?.fields || [];
   const xKey = mapping.xField || fields[0]?.name || "";
@@ -566,21 +567,13 @@ export function RingGaugeChart({ data, mapping = {}, onSelectFilter }) {
   const getOption = useCallback(
     (tokens) => {
       const count = items.length || 1;
-      const step = Math.round(52 / count);
-      const gaugeData = items.map((r, idx) => {
-        const yOffset = -((count - 1) * 14) + idx * 28;
-        return {
-          value: Number((Number(r[valKey]) || 0).toFixed(1)),
-          name: String(r[xKey] ?? ""),
-          title: {
-            offsetCenter: ["0%", `${yOffset - 8}%`],
-          },
-          detail: {
-            valueAnimation: true,
-            offsetCenter: ["0%", `${yOffset + 5}%`],
-          },
-        };
-      });
+      const trackWidth = isMaximizedView ? Math.max(48, count * 18) : Math.max(18, count * 7);
+      const gaugeData = items.map((r) => ({
+        value: Number((Number(r[valKey]) || 0).toFixed(1)),
+        name: String(r[xKey] ?? ""),
+        title: { show: false },
+        detail: { show: false },
+      }));
 
       return {
         color: CHART_PALETTE,
@@ -596,18 +589,19 @@ export function RingGaugeChart({ data, mapping = {}, onSelectFilter }) {
             type: "gauge",
             startAngle: 90,
             endAngle: -270,
-            radius: "90%",
+            radius: isMaximizedView ? "86%" : "90%",
+            center: ["50%", "50%"],
             pointer: { show: false },
             progress: {
               show: true,
               overlap: false,
               roundCap: true,
               clip: false,
-              itemStyle: { borderWidth: 1, borderColor: tokens.bgPrimary },
+              itemStyle: { borderWidth: isMaximizedView ? 3 : 1, borderColor: tokens.bgPrimary },
             },
             axisLine: {
               lineStyle: {
-                width: Math.max(12, step + 8),
+                width: trackWidth,
                 color: [[1, tokens.border]],
               },
             },
@@ -615,47 +609,80 @@ export function RingGaugeChart({ data, mapping = {}, onSelectFilter }) {
             axisTick: { show: false },
             axisLabel: { show: false },
             data: gaugeData,
-            title: {
-              fontSize: 10,
-              color: tokens.textMuted,
-            },
-            detail: {
-              width: 44,
-              height: 12,
-              fontSize: 10,
-              color: "inherit",
-              borderColor: "inherit",
-              borderRadius: 10,
-              borderWidth: 1,
-              formatter: "{value}%",
-            },
+            title: { show: false },
+            detail: { show: false },
           },
         ],
       };
     },
-    [items, xKey, valKey]
+    [items, xKey, valKey, isMaximizedView]
   );
 
   if (items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+      <div className="flex items-center justify-center h-24 text-xs text-(--color-text-muted)">
         No rows returned
       </div>
     );
   }
 
   return (
-    <EChartBox
-      getOption={getOption}
-      onPointClick={
-        onSelectFilter && xKey
-          ? (params) => {
-              if (params?.name) onSelectFilter(xKey, params.name);
-            }
-          : undefined
-      }
-      className="w-full h-full min-h-[150px]"
-    />
+    <div className={`flex items-center justify-between h-full min-h-[88px] overflow-hidden ${isMaximizedView ? "gap-8 px-6" : "gap-2"}`}>
+      <div className={`flex flex-col justify-center shrink-0 min-w-0 ${isMaximizedView ? "gap-3 w-56" : "gap-1 max-w-[48%]"}`}>
+        {items.map((r, idx) => {
+          const name = String(r[xKey] ?? "");
+          const val = Number((Number(r[valKey]) || 0).toFixed(1));
+          const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+          return (
+            <button
+              key={`${name}-${idx}`}
+              type="button"
+              onClick={() => onSelectFilter && xKey && name && onSelectFilter(xKey, name)}
+              className={`flex items-center justify-between gap-2 text-left rounded-md transition-colors ${
+                isMaximizedView
+                  ? "px-3 py-2 bg-(--color-bg-primary)/70 border border-(--color-border)"
+                  : "px-1 py-0.5 hover:bg-(--color-bg-tertiary)"
+              } ${onSelectFilter ? "cursor-pointer" : "cursor-default"}`}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className={`rounded-full shrink-0 ${isMaximizedView ? "w-2.5 h-2.5" : "w-2 h-2"}`}
+                  style={{ backgroundColor: color }}
+                />
+                <span
+                  className={`truncate text-(--color-text-secondary) ${
+                    isMaximizedView ? "text-sm font-medium" : "text-[11px]"
+                  }`}
+                >
+                  {name}
+                </span>
+              </span>
+              <span
+                className={`font-mono font-semibold tabular-nums shrink-0 ${
+                  isMaximizedView ? "text-sm" : "text-[11px]"
+                }`}
+                style={{ color }}
+              >
+                {val}%
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex-1 h-full min-w-0 min-h-[84px]">
+        <EChartBox
+          getOption={getOption}
+          onPointClick={
+            onSelectFilter && xKey
+              ? (params) => {
+                  if (params?.name) onSelectFilter(xKey, params.name);
+                }
+              : undefined
+          }
+          className="w-full h-full min-h-[84px]"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -1619,6 +1646,28 @@ export function BubbleScatterChart({ data, mapping = {}, zoomPaused = false, onS
 }
 
 export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
+  const wrapRef = useRef(null);
+  const [boxSize, setBoxSize] = useState({ w: 600, h: 240 });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setBoxSize((prev) =>
+          Math.abs(prev.w - r.width) < 4 && Math.abs(prev.h - r.height) < 4
+            ? prev
+            : { w: Math.round(r.width), h: Math.round(r.height) }
+        );
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const rows = data?.rows || [];
   const fields = data?.fields || [];
   const dateKey = mapping.xField || fields[0]?.name || "";
@@ -1711,15 +1760,22 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
 
       if (useMonthPanels) {
         const n = months.length;
-        const padX = n === 1 ? 4 : 1.5;
+        const labelPad = 32;
+        const gapBetween = n > 1 ? 26 : 0;
+        const availW = Math.max(110, (boxSize.w - 24 - labelPad * n - gapBetween * (n - 1)) / n);
+        const availH = Math.max(84, boxSize.h - 74);
+        const cellPx = Math.max(12, Math.floor(Math.min(availW / 7, availH / 6)));
+        const gridW = cellPx * 7;
+        const totalBlockW = n * (labelPad + gridW) + (n - 1) * gapBetween;
+        const startLeft = Math.max(8, Math.floor((boxSize.w - totalBlockW) / 2));
+        const topPx = Math.max(30, Math.floor((boxSize.h - 38 - cellPx * 6) / 2));
+
         const calendars = months.map((ym, idx) => ({
           orient: "vertical",
-          top: 32,
-          bottom: 34,
-          left: `${idx * (100 / n) + padX}%`,
-          width: `${100 / n - padX * 2}%`,
+          top: topPx,
+          left: startLeft + labelPad + idx * (labelPad + gridW + gapBetween),
           range: ym,
-          cellSize: ["auto", "auto"],
+          cellSize: [cellPx, cellPx],
           splitLine: { show: false },
           itemStyle: {
             color: tokens.bgPrimary,
@@ -1730,16 +1786,16 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
             firstDay: 1,
             nameMap: "en",
             color: tokens.textMuted,
-            fontSize: 9,
-            margin: 5,
+            fontSize: cellPx >= 26 ? 10 : 9,
+            margin: 6,
           },
           monthLabel: {
             show: true,
             nameMap: "en",
             color: tokens.textPrimary,
-            fontSize: 11,
+            fontSize: cellPx >= 26 ? 11 : 10,
             fontWeight: 600,
-            margin: 8,
+            margin: 10,
           },
           yearLabel: { show: false },
         }));
@@ -1802,22 +1858,22 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
       }
       const years = allYears.slice(-3);
       const yCount = years.length;
-      const gapPct = yCount > 1 ? 4 : 0;
-      const availPct = 70;
-      const perYearH = (availPct - gapPct * (yCount - 1)) / yCount;
+      const availYrW = Math.max(200, boxSize.w - 68);
+      const availYrH = Math.max(48, (boxSize.h - 68 - (yCount - 1) * 18) / yCount);
+      const yrCellPx = Math.max(6, Math.floor(Math.min(availYrW / 53, availYrH / 7)));
+      const yrBlockH = yrCellPx * 7;
+      const totalYrH = yCount * yrBlockH + (yCount - 1) * 18;
+      const yrTopStart = Math.max(26, Math.floor((boxSize.h - 34 - totalYrH) / 2));
+      const yrLeft = Math.max(48, Math.floor((boxSize.w - yrCellPx * 53) / 2) + 16);
 
       const yearCalendars = years.map((yr, idx) => {
         const yrStr = String(yr);
-        const topPct = 14 + idx * (perYearH + gapPct);
-        const bottomPct = Math.max(16, 100 - (topPct + perYearH));
         return {
           orient: "horizontal",
-          top: `${topPct.toFixed(1)}%`,
-          bottom: `${bottomPct.toFixed(1)}%`,
-          left: 48,
-          right: 12,
+          top: yrTopStart + idx * (yrBlockH + 18),
+          left: yrLeft,
           range: yrStr,
-          cellSize: ["auto", "auto"],
+          cellSize: [yrCellPx, yrCellPx],
           splitLine: {
             show: true,
             lineStyle: { color: tokens.textMuted || "#94a3b8", width: 1.5 },
@@ -1873,7 +1929,7 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
         series: yearSeries,
       };
     },
-    [items, valKey]
+    [items, valKey, boxSize]
   );
 
   if (items.length === 0) {
@@ -1885,18 +1941,20 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
   }
 
   return (
-    <EChartBox
-      getOption={getOption}
-      onPointClick={
-        onSelectFilter && dateKey
-          ? (params) => {
-              const dt = params?.value?.[0];
-              if (dt) onSelectFilter(dateKey, dt);
-            }
-          : undefined
-      }
-      className="w-full h-full min-h-[140px]"
-    />
+    <div ref={wrapRef} className="w-full h-full min-h-[140px]">
+      <EChartBox
+        getOption={getOption}
+        onPointClick={
+          onSelectFilter && dateKey
+            ? (params) => {
+                const dt = params?.value?.[0];
+                if (dt) onSelectFilter(dateKey, dt);
+              }
+            : undefined
+        }
+        className="w-full h-full min-h-[140px]"
+      />
+    </div>
   );
 }
 
@@ -1904,6 +1962,13 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
   const [mapTick, setMapTick] = useState(0);
   const [managerOpen, setManagerOpen] = useState(false);
   const [installingWorld, setInstallingWorld] = useState(false);
+  const [mapStyle, setMapStyle] = useState(mapping.mapStyle || "vector");
+  const [showOverlays, setShowOverlays] = useState(mapping.showOverlays !== false);
+  const sharedViewRef = useRef(null); // { lat, lon, leafletZoom, echartsZoom }
+
+  useEffect(() => {
+    if (mapping.mapStyle) setMapStyle(mapping.mapStyle);
+  }, [mapping.mapStyle]);
 
   useEffect(() => {
     const onMapsChanged = () => setMapTick((t) => t + 1);
@@ -1965,8 +2030,19 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
       const minLat = Math.min(...lats);
       const maxLat = Math.max(...lats);
       const span = Math.max(maxLon - minLon, maxLat - minLat, 1);
-      const center = [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
-      const autoZoom = span > 120 ? 1.2 : span > 40 ? 2.5 : span > 15 ? 4.5 : span > 5 ? 7 : 10;
+      const saved = sharedViewRef.current;
+      const center = saved ? [saved.lon, saved.lat] : [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
+      const autoZoom = saved
+        ? saved.echartsZoom
+        : span > 120
+        ? 1.2
+        : span > 40
+        ? 2.5
+        : span > 15
+        ? 4.5
+        : span > 5
+        ? 7
+        : 10;
       const maxVal = Math.max(1, ...points.map((p) => p.val));
 
       return {
@@ -2013,6 +2089,81 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
     [points, valKey, activeMapId]
   );
 
+  if (points.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
+        No valid lat/lon coordinates returned
+      </div>
+    );
+  }
+
+  const styleSelector = (
+    <div className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/90 backdrop-blur-xs p-0.5 text-[10px] shadow-md">
+      {mapStyle === "satellite" && (
+        <button
+          type="button"
+          onClick={() => setShowOverlays((v) => !v)}
+          title="Toggle City Labels, Borders & Highways"
+          className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+            showOverlays
+              ? "border-sky-500/40 bg-sky-500/15 text-sky-300 font-medium"
+              : "border-transparent text-(--color-text-muted) hover:text-(--color-text-primary)"
+          }`}
+        >
+          Borders & Roads
+        </button>
+      )}
+      {[
+        { id: "vector", label: "Vector" },
+        { id: "satellite", label: "Satellite" },
+        { id: "streets", label: "Dark" },
+      ].map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => setMapStyle(opt.id)}
+          className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+            mapStyle === opt.id
+              ? "bg-(--color-accent) text-white font-medium"
+              : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mapStyle === "satellite" || mapStyle === "streets") {
+    const saved = sharedViewRef.current;
+    const initialTileView = saved
+      ? { lat: saved.lat, lon: saved.lon, zoom: saved.leafletZoom }
+      : null;
+    return (
+      <div className="relative w-full h-full min-h-[160px]">
+        {styleSelector}
+        <TileGeoMap
+          points={points}
+          styleMode={mapStyle}
+          showOverlays={showOverlays}
+          initialView={initialTileView}
+          onViewChange={({ lat, lon, zoom }) => {
+            sharedViewRef.current = {
+              lat,
+              lon,
+              leafletZoom: zoom,
+              echartsZoom: Number(Math.pow(2, (zoom - 1.5) / 2.2).toFixed(2)),
+            };
+          }}
+          valKey={valKey}
+          labelKey={labelKey}
+          zoomPaused={zoomPaused}
+          onSelectFilter={onSelectFilter}
+        />
+      </div>
+    );
+  }
+
   if (!activeMapId) {
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[160px] gap-2.5 text-center px-4">
@@ -2020,6 +2171,13 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
           No GeoJSON map installed yet ({points.length} coordinate points ready).
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMapStyle("satellite")}
+            className="px-2.5 py-1.5 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+          >
+            Use Satellite View
+          </button>
           <button
             type="button"
             disabled={installingWorld}
@@ -2031,7 +2189,7 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
                 setInstallingWorld(false);
               }
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer disabled:opacity-50"
+            className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-tertiary) border border-(--color-border) text-(--color-text-primary) text-xs hover:bg-(--color-bg-elevated) cursor-pointer disabled:opacity-50"
           >
             {installingWorld ? "Installing World Map…" : "Install World Map"}
           </button>
@@ -2048,27 +2206,30 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
     );
   }
 
-  if (points.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-32 text-xs text-(--color-text-muted)">
-        No valid lat/lon coordinates returned
-      </div>
-    );
-  }
-
   return (
-    <EChartBox
-      getOption={getOption}
-      zoomPaused={zoomPaused}
-      onPointClick={
-        onSelectFilter && labelKey
-          ? (params) => {
-              if (params?.name) onSelectFilter(labelKey, params.name);
-            }
-          : undefined
-      }
-      className="w-full h-full min-h-[160px]"
-    />
+    <div className="relative w-full h-full min-h-[160px]">
+      {styleSelector}
+      <EChartBox
+        getOption={getOption}
+        zoomPaused={zoomPaused}
+        onGeoRoam={({ lat, lon, zoom }) => {
+          sharedViewRef.current = {
+            lat,
+            lon,
+            echartsZoom: zoom,
+            leafletZoom: Math.max(2, Math.min(18, Math.round(Math.log2(Math.max(1, zoom)) * 2.2 + 1.5))),
+          };
+        }}
+        onPointClick={
+          onSelectFilter && labelKey
+            ? (params) => {
+                if (params?.name) onSelectFilter(labelKey, params.name);
+              }
+            : undefined
+        }
+        className="w-full h-full min-h-[160px]"
+      />
+    </div>
   );
 }
 
