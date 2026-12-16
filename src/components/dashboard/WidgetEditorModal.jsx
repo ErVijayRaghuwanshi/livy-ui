@@ -242,9 +242,10 @@ export default function WidgetEditorModal({
                 onChange={(e) => setEngine(e.target.value)}
                 className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
               >
-                <option value="auto">Auto (Active / Dialect)</option>
-                <option value="spark">Apache Spark (Livy)</option>
-                <option value="doris">Apache Doris</option>
+                <option value="auto">Auto (Dashboard / Dialect)</option>
+                <option value="spark">⚡ Apache Spark (Livy)</option>
+                <option value="doris">🐬 Apache Doris</option>
+                <option value="duckdb">🦆 DuckDB (In-Browser)</option>
               </select>
             </label>
             <label className="flex flex-col gap-1 text-(--color-text-secondary)">

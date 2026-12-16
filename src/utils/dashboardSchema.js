@@ -243,6 +243,15 @@ export function parseDashboardContent(raw) {
       description: typeof parsed.description === "string" ? parsed.description : "",
       refreshIntervalSec: Number(parsed.refreshIntervalSec) || 0,
       layoutMode: parsed.layoutMode === "auto" ? "auto" : "grid",
+      compute:
+        parsed.compute && typeof parsed.compute === "object"
+          ? {
+              engine: parsed.compute.engine || "auto",
+              overrideWidgets: Boolean(parsed.compute.overrideWidgets),
+              hostId: parsed.compute.hostId || null,
+              database: parsed.compute.database || "",
+            }
+          : { engine: "auto", overrideWidgets: false, hostId: null, database: "" },
       timeRange:
         parsed.timeRange && typeof parsed.timeRange === "object"
           ? {

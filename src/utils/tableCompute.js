@@ -65,22 +65,36 @@ export function extractTableReferences(sql) {
 }
 
 /**
- * Find the best matching host object for a given engine ("spark" | "doris") and optional hostId.
+ * Find the best matching host object for a given engine ("spark" | "doris" | "duckdb") and optional hostId.
  */
 export function resolveHostForEngine(engine, hosts = [], preferredHostId = null) {
-  const isDorisTarget = engine === DATA_SOURCE_TYPES.DORIS;
-  const matchesEngine = (h) => {
-    if (!h) return false;
-    const hIsDoris = h.type === DATA_SOURCE_TYPES.DORIS || h.engine === "doris";
-    return isDorisTarget ? hIsDoris : !hIsDoris;
+  const targetEngine =
+    engine === DATA_SOURCE_TYPES.DUCKDB
+      ? DATA_SOURCE_TYPES.DUCKDB
+      : engine === DATA_SOURCE_TYPES.DORIS
+      ? DATA_SOURCE_TYPES.DORIS
+      : DATA_SOURCE_TYPES.SPARK;
+
+  const getHostEngine = (h) => {
+    if (!h) return DATA_SOURCE_TYPES.SPARK;
+    if (h.type === DATA_SOURCE_TYPES.DUCKDB || h.engine === "duckdb") return DATA_SOURCE_TYPES.DUCKDB;
+    if (h.type === DATA_SOURCE_TYPES.DORIS || h.engine === "doris") return DATA_SOURCE_TYPES.DORIS;
+    return DATA_SOURCE_TYPES.SPARK;
   };
+
+  const matchesEngine = (h) => Boolean(h) && getHostEngine(h) === targetEngine;
 
   if (preferredHostId) {
     const exact = hosts.find((h) => h.id === preferredHostId && matchesEngine(h));
     if (exact) return exact;
   }
 
-  const lastHostKey = isDorisTarget ? "livy-last-doris-host" : "livy-last-spark-host";
+  const lastHostKey =
+    targetEngine === DATA_SOURCE_TYPES.DUCKDB
+      ? "livy-last-duckdb-host"
+      : targetEngine === DATA_SOURCE_TYPES.DORIS
+      ? "livy-last-doris-host"
+      : "livy-last-spark-host";
   const lastHostId = getItem(lastHostKey, null);
   if (lastHostId) {
     const lastHost = hosts.find((h) => h.id === lastHostId && matchesEngine(h));

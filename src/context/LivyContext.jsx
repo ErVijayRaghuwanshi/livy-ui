@@ -1,30 +1,42 @@
 import { createContext, useContext, useReducer, useCallback, useEffect, useState } from "react";
 import { getItem, setItem, removeItem } from "../utils/localStorage";
-import { STORAGE_KEYS, DEFAULT_HOST, DEFAULT_DORIS_HOST, SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
+import { STORAGE_KEYS, DEFAULT_HOST, DEFAULT_DORIS_HOST, DEFAULT_DUCKDB_HOST, SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
 import { normalizeTableKey } from "../utils/tableCompute";
 import { getTabComputeKey, learnComputeIntent } from "../utils/computeResolver";
 import { useSettings } from "./SettingsContext";
 import * as livyApi from "../services/livyApi";
 import { testDorisConnection } from "../services/dorisApi";
+import { testDuckDBConnection } from "../services/duckdbApi";
 
 const LivyContext = createContext(null);
 
-const rawSavedHosts = getItem(STORAGE_KEYS.HOSTS, [DEFAULT_HOST, DEFAULT_DORIS_HOST]);
-let normalizedInitialHosts = (Array.isArray(rawSavedHosts) ? rawSavedHosts : [DEFAULT_HOST, DEFAULT_DORIS_HOST]).map((h) => ({
+function resolveHostEngine(host) {
+  if (!host) return DATA_SOURCE_TYPES.SPARK;
+  if (host.type === DATA_SOURCE_TYPES.DUCKDB || host.engine === "duckdb") return DATA_SOURCE_TYPES.DUCKDB;
+  if (host.type === DATA_SOURCE_TYPES.DORIS || host.engine === "doris") return DATA_SOURCE_TYPES.DORIS;
+  return DATA_SOURCE_TYPES.SPARK;
+}
+
+const rawSavedHosts = getItem(STORAGE_KEYS.HOSTS, [DEFAULT_HOST, DEFAULT_DORIS_HOST, DEFAULT_DUCKDB_HOST]);
+let normalizedInitialHosts = (Array.isArray(rawSavedHosts) ? rawSavedHosts : [DEFAULT_HOST, DEFAULT_DORIS_HOST, DEFAULT_DUCKDB_HOST]).map((h) => ({
   ...h,
-  type: h.type || DATA_SOURCE_TYPES.SPARK,
+  type: resolveHostEngine(h),
 }));
 
 if (!normalizedInitialHosts.some((h) => h.type === DATA_SOURCE_TYPES.DORIS)) {
   normalizedInitialHosts.push(DEFAULT_DORIS_HOST);
 }
+if (!normalizedInitialHosts.some((h) => h.type === DATA_SOURCE_TYPES.DUCKDB)) {
+  normalizedInitialHosts.push(DEFAULT_DUCKDB_HOST);
+}
 
 const savedActiveHostId = getItem(STORAGE_KEYS.ACTIVE_HOST, DEFAULT_HOST.id);
 const initialActiveHost = normalizedInitialHosts.find((h) => h.id === savedActiveHostId) || DEFAULT_HOST;
-const isInitialDoris = initialActiveHost.type === DATA_SOURCE_TYPES.DORIS || initialActiveHost.engine === "doris";
+const initialEngine = resolveHostEngine(initialActiveHost);
+const isInitialSessionless = initialEngine !== DATA_SOURCE_TYPES.SPARK;
 
 const savedHostSessions = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
-const initialSessionId = isInitialDoris
+const initialSessionId = isInitialSessionless
   ? null
   : (savedHostSessions[savedActiveHostId] ?? getItem(STORAGE_KEYS.SESSION_ID, null));
 
@@ -32,7 +44,7 @@ const initialState = {
   hosts: normalizedInitialHosts,
   activeHostId: savedActiveHostId,
   sessionId: initialSessionId,
-  sessionState: isInitialDoris
+  sessionState: isInitialSessionless
     ? SESSION_STATES.IDLE
     : (initialSessionId !== null ? SESSION_STATES.IDLE : SESSION_STATES.NOT_STARTED),
   sessionConf: getItem(STORAGE_KEYS.SESSION_CONF, {}),
@@ -53,10 +65,10 @@ function reducer(state, action) {
     case "SET_ACTIVE_HOST": {
       const hostId = typeof action.payload === "object" ? action.payload.hostId : action.payload;
       const host = state.hosts.find((h) => h.id === hostId);
-      const isDorisHost = host && (host.type === DATA_SOURCE_TYPES.DORIS || host.engine === "doris");
+      const isSessionless = resolveHostEngine(host) !== DATA_SOURCE_TYPES.SPARK;
 
       let recalledSessionId = null;
-      if (!isDorisHost) {
+      if (!isSessionless) {
         if (action.payload && typeof action.payload === "object" && action.payload.sessionId !== undefined) {
           recalledSessionId = action.payload.sessionId;
         } else {
@@ -69,7 +81,7 @@ function reducer(state, action) {
         ...state,
         activeHostId: hostId,
         sessionId: recalledSessionId,
-        sessionState: isDorisHost
+        sessionState: isSessionless
           ? SESSION_STATES.IDLE
           : (recalledSessionId !== null ? SESSION_STATES.IDLE : SESSION_STATES.NOT_STARTED),
         isServerReachable: null,
@@ -222,8 +234,11 @@ export function LivyProvider({ children }) {
   }, []);
 
   const activeHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
-  const isDoris = activeHost.type === DATA_SOURCE_TYPES.DORIS || activeHost.engine === "doris";
-  const isSpark = !isDoris;
+  const activeEngine = resolveHostEngine(activeHost);
+  const isDoris = activeEngine === DATA_SOURCE_TYPES.DORIS;
+  const isDuckDB = activeEngine === DATA_SOURCE_TYPES.DUCKDB;
+  const isSpark = activeEngine === DATA_SOURCE_TYPES.SPARK;
+  const isSessionless = !isSpark;
 
   // Persist hosts
   useEffect(() => {
@@ -237,7 +252,7 @@ export function LivyProvider({ children }) {
 
   // Persist session id per host and globally for Spark
   useEffect(() => {
-    if (isDoris) return; // Doris compute does not alter or erase Spark session memory
+    if (isSessionless) return; // Doris/DuckDB compute does not alter or erase Spark session memory
 
     if (state.sessionId !== null && state.sessionId !== undefined) {
       const savedMap = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
@@ -246,13 +261,13 @@ export function LivyProvider({ children }) {
       setItem(STORAGE_KEYS.SESSION_ID, state.sessionId);
       setItem("livy-last-spark-session", state.sessionId);
     }
-  }, [state.sessionId, state.activeHostId, isDoris]);
+  }, [state.sessionId, state.activeHostId, isSessionless]);
 
   // Add host
   const addHost = useCallback((host) => {
     const normalized = {
       ...host,
-      type: host.type || (host.engine === "doris" ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK),
+      type: resolveHostEngine(host),
     };
     const updated = [...state.hosts, normalized];
     setItem(STORAGE_KEYS.HOSTS, updated);
@@ -285,20 +300,23 @@ export function LivyProvider({ children }) {
     dispatch({ type: "SET_HOSTS", payload: updated });
   }, [state.hosts]);
 
-  // Select host and automatically attach compute for Doris or recall session for Spark
+  // Select host and automatically attach compute for Doris/DuckDB or recall session for Spark
   const selectHost = useCallback((hostId) => {
     const targetHost = state.hosts.find((h) => h.id === hostId);
-    const isDorisHost = targetHost && (targetHost.type === DATA_SOURCE_TYPES.DORIS || targetHost.engine === "doris");
+    const targetEngine = resolveHostEngine(targetHost);
+    const isSessionlessHost = targetEngine !== DATA_SOURCE_TYPES.SPARK;
 
     setItem(STORAGE_KEYS.ACTIVE_HOST, hostId);
-    if (isDorisHost) {
+    if (targetEngine === DATA_SOURCE_TYPES.DORIS) {
       setItem("livy-last-doris-host", hostId);
+    } else if (targetEngine === DATA_SOURCE_TYPES.DUCKDB) {
+      setItem("livy-last-duckdb-host", hostId);
     } else {
       setItem("livy-last-spark-host", hostId);
     }
 
     const savedHostSessions = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
-    const recalledSessionId = isDorisHost
+    const recalledSessionId = isSessionlessHost
       ? null
       : (savedHostSessions[hostId] ?? getItem(STORAGE_KEYS.SESSION_ID, null) ?? getItem("livy-last-spark-session", null));
 
@@ -307,7 +325,7 @@ export function LivyProvider({ children }) {
       payload: { hostId, sessionId: recalledSessionId },
     });
 
-    if (isDorisHost) {
+    if (isSessionlessHost) {
       dispatch({ type: "SET_SESSION_STATE", payload: SESSION_STATES.IDLE });
     }
   }, [state.hosts]);
@@ -317,7 +335,15 @@ export function LivyProvider({ children }) {
     if (targetEngine === "doris") {
       const savedDorisId = getItem("livy-last-doris-host", null);
       const targetHost = (savedDorisId && state.hosts.find(h => h.id === savedDorisId))
-        || state.hosts.find(h => h.type === DATA_SOURCE_TYPES.DORIS || h.engine === "doris");
+        || state.hosts.find(h => resolveHostEngine(h) === DATA_SOURCE_TYPES.DORIS);
+      if (targetHost) {
+        selectHost(targetHost.id);
+        return targetHost;
+      }
+    } else if (targetEngine === "duckdb") {
+      const savedDuckDbId = getItem("livy-last-duckdb-host", null);
+      const targetHost = (savedDuckDbId && state.hosts.find(h => h.id === savedDuckDbId))
+        || state.hosts.find(h => resolveHostEngine(h) === DATA_SOURCE_TYPES.DUCKDB);
       if (targetHost) {
         selectHost(targetHost.id);
         return targetHost;
@@ -325,7 +351,7 @@ export function LivyProvider({ children }) {
     } else {
       const savedSparkId = getItem("livy-last-spark-host", null);
       const targetHost = (savedSparkId && state.hosts.find(h => h.id === savedSparkId))
-        || state.hosts.find(h => h.type === DATA_SOURCE_TYPES.SPARK || h.engine === "spark");
+        || state.hosts.find(h => resolveHostEngine(h) === DATA_SOURCE_TYPES.SPARK);
       if (targetHost) {
         selectHost(targetHost.id);
         return targetHost;
@@ -337,14 +363,24 @@ export function LivyProvider({ children }) {
   // Server Reachability Checker
   const checkServerReachability = useCallback(async () => {
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
-    const isDorisHost = currentHost.type === DATA_SOURCE_TYPES.DORIS || currentHost.engine === "doris";
-    const isLocalhost = currentHost.url.includes("localhost") || currentHost.url.includes("127.0.0.1");
+    const hostEngine = resolveHostEngine(currentHost);
+    if (hostEngine === DATA_SOURCE_TYPES.DUCKDB) {
+      const res = await testDuckDBConnection(currentHost);
+      dispatch({ type: "SET_SERVER_REACHABLE", payload: res.success });
+      dispatch({
+        type: "SET_SESSION_STATE",
+        payload: res.success ? SESSION_STATES.IDLE : SESSION_STATES.ERROR,
+      });
+      return res.success;
+    }
+    const rawUrl = currentHost.url || "";
+    const isLocalhost = rawUrl.includes("localhost") || rawUrl.includes("127.0.0.1");
     if (typeof window !== "undefined" && !window.navigator.onLine && !isLocalhost) {
       dispatch({ type: "SET_SERVER_REACHABLE", payload: false });
       return false;
     }
     try {
-      if (isDorisHost) {
+      if (hostEngine === DATA_SOURCE_TYPES.DORIS) {
         const res = await testDorisConnection(currentHost);
         dispatch({ type: "SET_SERVER_REACHABLE", payload: res.success });
         if (res.success) {
@@ -370,7 +406,7 @@ export function LivyProvider({ children }) {
   // Refresh session
   const refreshSession = useCallback(async (targetSessionId = null) => {
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
-    if (currentHost.type === DATA_SOURCE_TYPES.DORIS || currentHost.engine === "doris") {
+    if (resolveHostEngine(currentHost) !== DATA_SOURCE_TYPES.SPARK) {
       dispatch({ type: "SET_SESSION_STATE", payload: SESSION_STATES.IDLE });
       dispatch({ type: "SET_SERVER_REACHABLE", payload: true });
       return;
@@ -416,8 +452,7 @@ export function LivyProvider({ children }) {
   // Fetch all sessions for current host
   const fetchSessions = useCallback(async () => {
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
-    const isDorisHost = currentHost.type === DATA_SOURCE_TYPES.DORIS || currentHost.engine === "doris";
-    if (isDorisHost) {
+    if (resolveHostEngine(currentHost) !== DATA_SOURCE_TYPES.SPARK) {
       dispatch({ type: "SET_SESSIONS", payload: [] });
       dispatch({ type: "SET_SESSIONS_LOADING", payload: false });
       return;
@@ -607,8 +642,8 @@ export function LivyProvider({ children }) {
     checkServerReachability();
     fetchSessions();
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
-    const isDorisHost = currentHost.type === DATA_SOURCE_TYPES.DORIS || currentHost.engine === "doris";
-    if (!isDorisHost) {
+    const isSessionlessHost = resolveHostEngine(currentHost) !== DATA_SOURCE_TYPES.SPARK;
+    if (!isSessionlessHost) {
       const savedHostSessions = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
       const sid =
         savedHostSessions[state.activeHostId] ??
@@ -619,7 +654,7 @@ export function LivyProvider({ children }) {
         refreshSession(sid);
       }
     }
-  }, [state.activeHostId, isDoris]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state.activeHostId, isSessionless]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-refresh session state on mount if sessionId exists
   useEffect(() => {
@@ -630,7 +665,7 @@ export function LivyProvider({ children }) {
 
   // Poll session state while starting or busy to quickly recover to idle as soon as statements finish
   useEffect(() => {
-    if (isDoris || state.sessionId === null) return;
+    if (isSessionless || state.sessionId === null) return;
     if (state.sessionState !== SESSION_STATES.STARTING && state.sessionState !== SESSION_STATES.BUSY) return;
 
     const interval = setInterval(async () => {
@@ -647,7 +682,7 @@ export function LivyProvider({ children }) {
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [state.sessionState, state.sessionId, isDoris, fetchSessions]);
+  }, [state.sessionState, state.sessionId, isSessionless, fetchSessions]);
 
   // Unstick or force refresh session status directly from Livy
   const unstickSession = useCallback(async (targetSessionId = null) => {
@@ -693,9 +728,11 @@ export function LivyProvider({ children }) {
   const value = {
     ...state,
     activeHost,
+    activeEngine,
     isDoris,
+    isDuckDB,
     isSpark,
-    dataSourceType: activeHost.type || DATA_SOURCE_TYPES.SPARK,
+    dataSourceType: activeEngine,
     addHost,
     removeHost,
     updateHost,

@@ -1,0 +1,181 @@
+order_id,order_date,order_hour,day_of_week,region,country,city,latitude,longitude,category,sub_category,product,sales_rep,customer_segment,channel,funnel_stage,status,csat_score,sla_pct,discount_pct,quantity,unit_price,revenue,profit
+ORD-1001,2026-12-15,8,Tue,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Aarav,Enterprise,Direct,Closed,Cancelled,3.6,88,0,4,250.00,1000.00,0.00
+ORD-1002,2026-12-15,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Maya,SMB,Partner,Closed,Completed,4.3,91,5,11,180.00,1881.00,733.59
+ORD-1003,2026-12-15,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Liam,Mid-Market,Organic,Closed,Completed,5,94,10,2,99.00,178.20,76.63
+ORD-1004,2026-12-14,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Sofia,Enterprise,Paid,Closed,Completed,4.2,97,20,9,900.00,6480.00,3045.60
+ORD-1005,2026-12-14,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Kenji,Enterprise,Direct,Closed,Completed,4.9,88,0,16,45.00,720.00,367.20
+ORD-1006,2026-12-13,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Elena,SMB,Organic,Visit,Completed,4.1,91,5,7,650.00,4322.50,1512.88
+ORD-1007,2026-12-13,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Maya,Mid-Market,Paid,Trial,Completed,4.8,94,15,14,400.00,4760.00,1856.40
+ORD-1008,2026-12-12,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Liam,Enterprise,Direct,Qualified,Completed,4,97,20,5,99.00,396.00,170.28
+ORD-1009,2026-12-12,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Sofia,Enterprise,Partner,Proposal,Completed,4.7,88,0,12,900.00,10800.00,5076.00
+ORD-1010,2026-12-11,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Kenji,SMB,Organic,Closed,Completed,3.9,91,10,3,45.00,121.50,61.97
+ORD-1011,2026-12-11,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Elena,Mid-Market,Direct,Closed,Completed,4.6,94,15,10,650.00,5525.00,1933.75
+ORD-1012,2026-12-10,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Aarav,Enterprise,Partner,Closed,Completed,3.8,97,20,1,400.00,320.00,124.80
+ORD-1013,2026-12-10,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Liam,Enterprise,Organic,Closed,Completed,4.5,88,5,8,520.00,3952.00,1699.36
+ORD-1014,2026-12-09,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Sofia,SMB,Paid,Closed,Completed,3.7,91,10,15,250.00,3375.00,1586.25
+ORD-1015,2026-12-09,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Kenji,Mid-Market,Direct,Closed,Completed,4.4,94,15,6,45.00,229.50,117.05
+ORD-1016,2026-12-08,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Elena,Enterprise,Organic,Visit,Completed,3.6,97,0,13,650.00,8450.00,2957.50
+ORD-1017,2026-12-08,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Aarav,Enterprise,Paid,Trial,Completed,4.3,88,5,4,400.00,1520.00,592.80
+ORD-1018,2026-12-07,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Maya,SMB,Direct,Qualified,Completed,5,91,10,11,520.00,5148.00,2213.64
+ORD-1019,2026-12-07,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Sofia,Mid-Market,Partner,Proposal,Pending,4.2,94,20,2,250.00,400.00,188.00
+ORD-1020,2026-12-06,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Kenji,Enterprise,Organic,Closed,Completed,4.9,97,0,9,180.00,1620.00,826.20
+ORD-1021,2026-12-06,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Elena,Enterprise,Direct,Closed,Completed,4.1,88,5,16,99.00,1504.80,526.68
+ORD-1022,2026-12-05,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Aarav,SMB,Partner,Closed,Completed,4.8,91,15,7,400.00,2380.00,928.20
+ORD-1023,2026-12-05,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Maya,Mid-Market,Organic,Closed,Completed,4,94,20,14,520.00,5824.00,2504.32
+ORD-1024,2026-12-04,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Liam,Enterprise,Paid,Closed,Completed,4.7,97,0,5,250.00,1250.00,587.50
+ORD-1025,2026-12-04,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Kenji,Enterprise,Direct,Closed,Completed,3.9,88,10,12,180.00,1944.00,991.44
+ORD-1026,2026-12-03,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Elena,SMB,Organic,Visit,Completed,4.6,91,15,3,99.00,252.45,88.36
+ORD-1027,2026-12-03,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Aarav,Mid-Market,Paid,Trial,Completed,3.8,94,20,10,900.00,7200.00,2808.00
+ORD-1028,2026-12-02,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Maya,Enterprise,Direct,Qualified,Pending,4.5,97,5,1,45.00,42.75,18.38
+ORD-1029,2026-12-02,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Liam,Enterprise,Partner,Proposal,Completed,3.7,88,10,8,250.00,1800.00,846.00
+ORD-1030,2026-12-01,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Sofia,SMB,Organic,Closed,Completed,4.4,91,15,15,180.00,2295.00,1170.45
+ORD-1031,2026-12-01,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Elena,Mid-Market,Direct,Closed,Completed,3.6,94,0,6,99.00,594.00,207.90
+ORD-1032,2026-11-30,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Aarav,Enterprise,Partner,Closed,Completed,4.3,97,5,13,900.00,11115.00,4334.85
+ORD-1033,2026-11-30,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Maya,Enterprise,Organic,Closed,Completed,5,88,10,4,45.00,162.00,69.66
+ORD-1034,2026-11-29,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Liam,SMB,Paid,Closed,Completed,4.2,91,20,11,650.00,5720.00,2688.40
+ORD-1035,2026-11-29,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Sofia,Mid-Market,Direct,Closed,Cancelled,4.9,94,0,2,400.00,800.00,0.00
+ORD-1036,2026-11-28,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Kenji,Enterprise,Organic,Visit,Completed,4.1,97,5,9,99.00,846.45,296.26
+ORD-1037,2026-11-28,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Aarav,Enterprise,Paid,Trial,Pending,4.8,88,15,16,900.00,12240.00,4773.60
+ORD-1038,2026-11-27,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Maya,SMB,Direct,Qualified,Completed,4,91,20,7,45.00,252.00,108.36
+ORD-1039,2026-11-27,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Liam,Mid-Market,Partner,Proposal,Completed,4.7,94,0,14,650.00,9100.00,4277.00
+ORD-1040,2026-11-26,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Sofia,Enterprise,Organic,Closed,Completed,3.9,97,10,5,400.00,1800.00,918.00
+ORD-1041,2026-11-26,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Kenji,Enterprise,Direct,Closed,Completed,4.6,88,15,12,520.00,5304.00,1856.40
+ORD-1042,2026-11-25,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Elena,SMB,Partner,Closed,Completed,3.8,91,20,3,250.00,600.00,234.00
+ORD-1043,2026-11-25,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Maya,Mid-Market,Organic,Closed,Completed,4.5,94,5,10,45.00,427.50,183.82
+ORD-1044,2026-11-24,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Liam,Enterprise,Paid,Closed,Completed,3.7,97,10,1,650.00,585.00,274.95
+ORD-1045,2026-11-24,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Sofia,Enterprise,Direct,Closed,Completed,4.4,88,15,8,400.00,2720.00,1387.20
+ORD-1046,2026-11-23,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Kenji,SMB,Organic,Visit,Pending,3.6,91,0,15,520.00,7800.00,2730.00
+ORD-1047,2026-11-23,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Elena,Mid-Market,Paid,Trial,Completed,4.3,94,5,6,250.00,1425.00,555.75
+ORD-1048,2026-11-22,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Aarav,Enterprise,Direct,Qualified,Completed,5,97,10,13,180.00,2106.00,905.58
+ORD-1049,2026-11-22,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Liam,Enterprise,Partner,Proposal,Completed,4.2,88,20,4,99.00,316.80,148.90
+ORD-1050,2026-11-21,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Sofia,SMB,Organic,Closed,Completed,4.9,91,0,11,400.00,4400.00,2244.00
+ORD-1051,2026-11-21,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Kenji,Mid-Market,Direct,Closed,Completed,4.1,94,5,2,520.00,988.00,345.80
+ORD-1052,2026-11-20,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Elena,Enterprise,Partner,Closed,Cancelled,4.8,97,15,9,250.00,1912.50,0.00
+ORD-1053,2026-11-20,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Aarav,Enterprise,Organic,Closed,Completed,4,88,20,16,180.00,2304.00,990.72
+ORD-1054,2026-11-19,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Maya,SMB,Paid,Closed,Completed,4.7,91,0,7,99.00,693.00,325.71
+ORD-1055,2026-11-19,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Sofia,Mid-Market,Direct,Closed,Completed,3.9,94,10,14,900.00,11340.00,5783.40
+ORD-1056,2026-11-18,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Kenji,Enterprise,Organic,Visit,Completed,4.6,97,15,5,45.00,191.25,66.94
+ORD-1057,2026-11-18,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Elena,Enterprise,Paid,Trial,Completed,3.8,88,20,12,250.00,2400.00,936.00
+ORD-1058,2026-11-17,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Aarav,SMB,Direct,Qualified,Completed,4.5,91,5,3,180.00,513.00,220.59
+ORD-1059,2026-11-17,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Maya,Mid-Market,Partner,Proposal,Completed,3.7,94,10,10,99.00,891.00,418.77
+ORD-1060,2026-11-16,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Liam,Enterprise,Organic,Closed,Completed,4.4,97,15,1,900.00,765.00,390.15
+ORD-1061,2026-11-16,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Kenji,Enterprise,Direct,Closed,Completed,3.6,88,0,8,45.00,360.00,126.00
+ORD-1062,2026-11-15,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Elena,SMB,Partner,Closed,Completed,4.3,91,5,15,650.00,9262.50,3612.37
+ORD-1063,2026-11-15,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Aarav,Mid-Market,Organic,Closed,Completed,5,94,10,6,400.00,2160.00,928.80
+ORD-1064,2026-11-14,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Maya,Enterprise,Paid,Closed,Completed,4.2,97,20,13,99.00,1029.60,483.91
+ORD-1065,2026-11-14,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Liam,Enterprise,Direct,Closed,Completed,4.9,88,0,4,900.00,3600.00,1836.00
+ORD-1066,2026-11-13,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Sofia,SMB,Organic,Visit,Completed,4.1,91,5,11,45.00,470.25,164.59
+ORD-1067,2026-11-13,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Elena,Mid-Market,Paid,Trial,Completed,4.8,94,15,2,650.00,1105.00,430.95
+ORD-1068,2026-11-12,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Aarav,Enterprise,Direct,Qualified,Completed,4,97,20,9,400.00,2880.00,1238.40
+ORD-1069,2026-11-12,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Maya,Enterprise,Partner,Proposal,Completed,4.7,88,0,16,520.00,8320.00,3910.40
+ORD-1070,2026-11-11,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Liam,SMB,Organic,Closed,Completed,3.9,91,10,7,250.00,1575.00,803.25
+ORD-1071,2026-11-11,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Sofia,Mid-Market,Direct,Closed,Completed,4.6,94,15,14,45.00,535.50,187.42
+ORD-1072,2026-11-10,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Kenji,Enterprise,Partner,Closed,Completed,3.8,97,20,5,650.00,2600.00,1014.00
+ORD-1073,2026-11-10,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Aarav,Enterprise,Organic,Closed,Completed,4.5,88,5,12,400.00,4560.00,1960.80
+ORD-1074,2026-11-09,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Maya,SMB,Paid,Closed,Completed,3.7,91,10,3,520.00,1404.00,659.88
+ORD-1075,2026-11-09,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Liam,Mid-Market,Direct,Closed,Completed,4.4,94,15,10,250.00,2125.00,1083.75
+ORD-1076,2026-11-08,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Sofia,Enterprise,Organic,Visit,Completed,3.6,97,0,1,180.00,180.00,63.00
+ORD-1077,2026-11-08,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Kenji,Enterprise,Paid,Trial,Completed,4.3,88,5,8,99.00,752.40,293.44
+ORD-1078,2026-11-07,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Elena,SMB,Direct,Qualified,Completed,5,91,10,15,400.00,5400.00,2322.00
+ORD-1079,2026-11-07,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Maya,Mid-Market,Partner,Proposal,Completed,4.2,94,20,6,520.00,2496.00,1173.12
+ORD-1080,2026-11-06,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Liam,Enterprise,Organic,Closed,Completed,4.9,97,0,13,250.00,3250.00,1657.50
+ORD-1081,2026-11-06,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Sofia,Enterprise,Direct,Closed,Completed,4.1,88,5,4,180.00,684.00,239.40
+ORD-1082,2026-11-05,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Kenji,SMB,Partner,Closed,Completed,4.8,91,15,11,99.00,925.65,361.00
+ORD-1083,2026-11-05,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Elena,Mid-Market,Organic,Closed,Completed,4,94,20,2,900.00,1440.00,619.20
+ORD-1084,2026-11-04,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Aarav,Enterprise,Paid,Closed,Completed,4.7,97,0,9,45.00,405.00,190.35
+ORD-1085,2026-11-04,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Liam,Enterprise,Direct,Closed,Completed,3.9,88,10,16,250.00,3600.00,1836.00
+ORD-1086,2026-11-03,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Sofia,SMB,Organic,Visit,Completed,4.6,91,15,7,180.00,1071.00,374.85
+ORD-1087,2026-11-03,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Kenji,Mid-Market,Paid,Trial,Completed,3.8,94,20,14,99.00,1108.80,432.43
+ORD-1088,2026-11-02,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Elena,Enterprise,Direct,Qualified,Completed,4.5,97,5,5,900.00,4275.00,1838.25
+ORD-1089,2026-11-02,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Aarav,Enterprise,Partner,Proposal,Completed,3.7,88,10,12,45.00,486.00,228.42
+ORD-1090,2026-11-01,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Maya,SMB,Organic,Closed,Completed,4.4,91,15,3,650.00,1657.50,845.33
+ORD-1091,2026-11-01,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Sofia,Mid-Market,Direct,Closed,Completed,3.6,94,0,10,400.00,4000.00,1400.00
+ORD-1092,2026-10-31,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Kenji,Enterprise,Partner,Closed,Completed,4.3,97,5,1,99.00,94.05,36.68
+ORD-1093,2026-10-31,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Elena,Enterprise,Organic,Closed,Completed,5,88,10,8,900.00,6480.00,2786.40
+ORD-1094,2026-10-30,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Aarav,SMB,Paid,Closed,Completed,4.2,91,20,15,45.00,540.00,253.80
+ORD-1095,2026-10-30,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Maya,Mid-Market,Direct,Closed,Completed,4.9,94,0,6,650.00,3900.00,1989.00
+ORD-1096,2026-10-29,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Liam,Enterprise,Organic,Visit,Completed,4.1,97,5,13,400.00,4940.00,1729.00
+ORD-1097,2026-10-29,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Kenji,Enterprise,Paid,Trial,Completed,4.8,88,15,4,520.00,1768.00,689.52
+ORD-1098,2026-10-28,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Elena,SMB,Direct,Qualified,Completed,4,91,20,11,250.00,2200.00,946.00
+ORD-1099,2026-10-28,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Aarav,Mid-Market,Partner,Proposal,Completed,4.7,94,0,2,45.00,90.00,42.30
+ORD-1100,2026-10-27,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Maya,Enterprise,Organic,Closed,Completed,3.9,97,10,9,650.00,5265.00,2685.15
+ORD-1101,2026-10-27,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Liam,Enterprise,Direct,Closed,Completed,4.6,88,15,16,400.00,5440.00,1904.00
+ORD-1102,2026-10-26,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Sofia,SMB,Partner,Closed,Completed,3.8,91,20,7,520.00,2912.00,1135.68
+ORD-1103,2026-10-26,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Elena,Mid-Market,Organic,Closed,Cancelled,4.5,94,5,14,250.00,3325.00,0.00
+ORD-1104,2026-10-25,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Aarav,Enterprise,Paid,Closed,Completed,3.7,97,10,5,180.00,810.00,380.70
+ORD-1105,2026-10-25,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Maya,Enterprise,Direct,Closed,Completed,4.4,88,15,12,99.00,1009.80,515.00
+ORD-1106,2026-10-24,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Liam,SMB,Organic,Visit,Completed,3.6,91,0,3,400.00,1200.00,420.00
+ORD-1107,2026-10-24,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Sofia,Mid-Market,Paid,Trial,Completed,4.3,94,5,10,520.00,4940.00,1926.60
+ORD-1108,2026-10-23,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Kenji,Enterprise,Direct,Qualified,Completed,5,97,10,1,250.00,225.00,96.75
+ORD-1109,2026-10-23,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Aarav,Enterprise,Partner,Proposal,Pending,4.2,88,20,8,180.00,1152.00,541.44
+ORD-1110,2026-10-22,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Maya,SMB,Organic,Closed,Completed,4.9,91,0,15,99.00,1485.00,757.35
+ORD-1111,2026-10-22,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Liam,Mid-Market,Direct,Closed,Completed,4.1,94,5,6,900.00,5130.00,1795.50
+ORD-1112,2026-10-21,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Sofia,Enterprise,Partner,Closed,Completed,4.8,97,15,13,45.00,497.25,193.93
+ORD-1113,2026-10-21,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Kenji,Enterprise,Organic,Closed,Completed,4,88,20,4,250.00,800.00,344.00
+ORD-1114,2026-10-20,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Elena,SMB,Paid,Closed,Completed,4.7,91,0,11,180.00,1980.00,930.60
+ORD-1115,2026-10-20,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Maya,Mid-Market,Direct,Closed,Completed,3.9,94,10,2,99.00,178.20,90.88
+ORD-1116,2026-10-19,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Liam,Enterprise,Organic,Visit,Completed,4.6,97,15,9,900.00,6885.00,2409.75
+ORD-1117,2026-10-19,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Sofia,Enterprise,Paid,Trial,Completed,3.8,88,20,16,45.00,576.00,224.64
+ORD-1118,2026-10-18,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Kenji,SMB,Direct,Qualified,Pending,4.5,91,5,7,650.00,4322.50,1858.67
+ORD-1119,2026-10-18,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Elena,Mid-Market,Partner,Proposal,Completed,3.7,94,10,14,400.00,5040.00,2368.80
+ORD-1120,2026-10-17,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Aarav,Enterprise,Organic,Closed,Cancelled,4.4,97,15,5,99.00,420.75,0.00
+ORD-1121,2026-10-17,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Liam,Enterprise,Direct,Closed,Completed,3.6,88,0,12,900.00,10800.00,3780.00
+ORD-1122,2026-10-16,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Sofia,SMB,Partner,Closed,Completed,4.3,91,5,3,45.00,128.25,50.02
+ORD-1123,2026-10-16,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Kenji,Mid-Market,Organic,Closed,Completed,5,94,10,10,650.00,5850.00,2515.50
+ORD-1124,2026-10-15,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Elena,Enterprise,Paid,Closed,Completed,4.2,97,20,1,400.00,320.00,150.40
+ORD-1125,2026-10-15,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Aarav,Enterprise,Direct,Closed,Completed,4.9,88,0,8,520.00,4160.00,2121.60
+ORD-1126,2026-10-14,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Maya,SMB,Organic,Visit,Completed,4.1,91,5,15,250.00,3562.50,1246.88
+ORD-1127,2026-10-14,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Sofia,Mid-Market,Paid,Trial,Pending,4.8,94,15,6,45.00,229.50,89.50
+ORD-1128,2026-10-13,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Kenji,Enterprise,Direct,Qualified,Completed,4,97,20,13,650.00,6760.00,2906.80
+ORD-1129,2026-10-13,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Elena,Enterprise,Partner,Proposal,Completed,4.7,88,0,4,400.00,1600.00,752.00
+ORD-1130,2026-10-12,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Aarav,SMB,Organic,Closed,Completed,3.9,91,10,11,520.00,5148.00,2625.48
+ORD-1131,2026-10-12,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Maya,Mid-Market,Direct,Closed,Completed,4.6,94,15,2,250.00,425.00,148.75
+ORD-1132,2026-10-11,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Liam,Enterprise,Partner,Closed,Completed,3.8,97,20,9,180.00,1296.00,505.44
+ORD-1133,2026-10-11,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Kenji,Enterprise,Organic,Closed,Completed,4.5,88,5,16,99.00,1504.80,647.06
+ORD-1134,2026-10-10,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Elena,SMB,Paid,Closed,Completed,3.7,91,10,7,400.00,2520.00,1184.40
+ORD-1135,2026-10-10,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Aarav,Mid-Market,Direct,Closed,Completed,4.4,94,15,14,520.00,6188.00,3155.88
+ORD-1136,2026-10-09,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Maya,Enterprise,Organic,Visit,Pending,3.6,97,0,5,250.00,1250.00,437.50
+ORD-1137,2026-10-09,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Liam,Enterprise,Paid,Trial,Completed,4.3,88,5,12,180.00,2052.00,800.28
+ORD-1138,2026-10-08,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Sofia,SMB,Direct,Qualified,Completed,5,91,10,3,99.00,267.30,114.94
+ORD-1139,2026-10-08,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Elena,Mid-Market,Partner,Proposal,Completed,4.2,94,20,10,900.00,7200.00,3384.00
+ORD-1140,2026-10-07,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Aarav,Enterprise,Organic,Closed,Completed,4.9,97,0,1,45.00,45.00,22.95
+ORD-1141,2026-10-07,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Maya,Enterprise,Direct,Closed,Completed,4.1,88,5,8,250.00,1900.00,665.00
+ORD-1142,2026-10-06,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Liam,SMB,Partner,Closed,Completed,4.8,91,15,15,180.00,2295.00,895.05
+ORD-1143,2026-10-06,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Sofia,Mid-Market,Organic,Closed,Completed,4,94,20,6,99.00,475.20,204.34
+ORD-1144,2026-10-05,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Kenji,Enterprise,Paid,Closed,Completed,4.7,97,0,13,900.00,11700.00,5499.00
+ORD-1145,2026-10-05,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Aarav,Enterprise,Direct,Closed,Completed,3.9,88,10,4,45.00,162.00,82.62
+ORD-1146,2026-10-04,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Maya,SMB,Organic,Visit,Completed,4.6,91,15,11,650.00,6077.50,2127.13
+ORD-1147,2026-10-04,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Liam,Mid-Market,Paid,Trial,Completed,3.8,94,20,2,400.00,640.00,249.60
+ORD-1148,2026-10-03,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Sofia,Enterprise,Direct,Qualified,Completed,4.5,97,5,9,99.00,846.45,363.97
+ORD-1149,2026-10-03,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Kenji,Enterprise,Partner,Proposal,Completed,3.7,88,10,16,900.00,12960.00,6091.20
+ORD-1150,2026-10-02,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Elena,SMB,Organic,Closed,Completed,4.4,91,15,7,45.00,267.75,136.55
+ORD-1151,2026-10-02,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Maya,Mid-Market,Direct,Closed,Completed,3.6,94,0,14,650.00,9100.00,3185.00
+ORD-1152,2026-10-01,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Liam,Enterprise,Partner,Closed,Completed,4.3,97,5,5,400.00,1900.00,741.00
+ORD-1153,2026-10-01,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Storage,Lakehouse,Data Lakehouse,Sofia,Enterprise,Organic,Closed,Completed,5,88,10,12,520.00,5616.00,2414.88
+ORD-1154,2026-09-30,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Cloud,Compute,Compute Instance,Kenji,SMB,Paid,Closed,Cancelled,4.2,91,20,3,250.00,600.00,0.00
+ORD-1155,2026-09-30,8,Wed,North America,United States,New York,40.7128,-74.006,Storage,Object,Object Store 1TB,Elena,Mid-Market,Direct,Closed,Completed,4.9,94,0,10,45.00,450.00,229.50
+ORD-1156,2026-09-29,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,AI,Vectors,Embedding Engine,Aarav,Enterprise,Organic,Visit,Completed,4.1,97,5,1,650.00,617.50,216.13
+ORD-1157,2026-09-29,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,Analytics,SQL,SQL Studio Pro,Liam,Enterprise,Paid,Trial,Completed,4.8,88,15,8,400.00,2720.00,1060.80
+ORD-1158,2026-09-28,9,Mon,Europe,Germany,Berlin,52.52,13.405,Storage,Lakehouse,Data Lakehouse,Sofia,SMB,Direct,Qualified,Completed,4,91,20,15,520.00,6240.00,2683.20
+ORD-1159,2026-09-28,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Cloud,Compute,Compute Instance,Kenji,Mid-Market,Partner,Proposal,Completed,4.7,94,0,6,250.00,1500.00,705.00
+ORD-1160,2026-09-27,19,Sun,Europe,France,Paris,48.8566,2.3522,Analytics,BI,BI Dashboard Pack,Elena,Enterprise,Organic,Closed,Completed,3.9,97,10,13,180.00,2106.00,1074.06
+ORD-1161,2026-09-27,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,AI,Agents,Copilot Seat,Aarav,Enterprise,Direct,Closed,Completed,4.6,88,15,4,99.00,336.60,117.81
+ORD-1162,2026-09-26,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,Analytics,SQL,SQL Studio Pro,Maya,SMB,Partner,Closed,Completed,3.8,91,20,11,400.00,3520.00,1372.80
+ORD-1163,2026-09-26,20,Sat,APAC,India,Mumbai,19.076,72.8777,Storage,Lakehouse,Data Lakehouse,Sofia,Mid-Market,Organic,Closed,Completed,4.5,94,5,2,520.00,988.00,424.84
+ORD-1164,2026-09-25,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Cloud,Compute,Compute Instance,Kenji,Enterprise,Paid,Closed,Completed,3.7,97,10,9,250.00,2025.00,951.75
+ORD-1165,2026-09-25,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,Analytics,BI,BI Dashboard Pack,Elena,Enterprise,Direct,Closed,Completed,4.4,88,15,16,180.00,2448.00,1248.48
+ORD-1166,2026-09-24,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,AI,Agents,Copilot Seat,Aarav,SMB,Organic,Visit,Completed,3.6,91,0,7,99.00,693.00,242.55
+ORD-1167,2026-09-24,12,Thu,LATAM,Brazil,Sao Paulo,-23.5505,-46.6333,Cloud,GPU,GPU Cluster Node,Maya,Mid-Market,Paid,Trial,Completed,4.3,94,5,14,900.00,11970.00,4668.30
+ORD-1168,2026-09-23,17,Wed,LATAM,Mexico,Mexico City,19.4326,-99.1332,Storage,Object,Object Store 1TB,Liam,Enterprise,Direct,Qualified,Completed,5,97,10,5,45.00,202.50,87.08
+ORD-1169,2026-09-23,8,Wed,North America,United States,New York,40.7128,-74.006,Cloud,Compute,Compute Instance,Kenji,Enterprise,Partner,Proposal,Completed,4.2,88,20,12,250.00,2400.00,1128.00
+ORD-1170,2026-09-22,13,Tue,North America,United States,San Francisco,37.7749,-122.4194,Analytics,BI,BI Dashboard Pack,Elena,SMB,Organic,Closed,Completed,4.9,91,0,3,180.00,540.00,275.40
+ORD-1171,2026-09-22,18,Tue,North America,Canada,Toronto,43.6532,-79.3832,AI,Agents,Copilot Seat,Aarav,Mid-Market,Direct,Closed,Cancelled,4.1,94,5,10,99.00,940.50,0.00
+ORD-1172,2026-09-21,9,Mon,Europe,Germany,Berlin,52.52,13.405,Cloud,GPU,GPU Cluster Node,Maya,Enterprise,Partner,Closed,Completed,4.8,97,15,1,900.00,765.00,298.35
+ORD-1173,2026-09-21,14,Mon,Europe,United Kingdom,London,51.5074,-0.1278,Storage,Object,Object Store 1TB,Liam,Enterprise,Organic,Closed,Completed,4,88,20,8,45.00,288.00,123.84
+ORD-1174,2026-09-20,19,Sun,Europe,France,Paris,48.8566,2.3522,AI,Vectors,Embedding Engine,Sofia,SMB,Paid,Closed,Completed,4.7,91,0,15,650.00,9750.00,4582.50
+ORD-1175,2026-09-20,10,Sun,Europe,Netherlands,Amsterdam,52.3676,4.9041,Analytics,SQL,SQL Studio Pro,Elena,Mid-Market,Direct,Closed,Completed,3.9,94,10,6,400.00,2160.00,1101.60
+ORD-1176,2026-09-19,15,Sat,APAC,India,Bengaluru,12.9716,77.5946,AI,Agents,Copilot Seat,Aarav,Enterprise,Organic,Visit,Completed,4.6,97,15,13,99.00,1093.95,382.88
+ORD-1177,2026-09-19,20,Sat,APAC,India,Mumbai,19.076,72.8777,Cloud,GPU,GPU Cluster Node,Maya,Enterprise,Paid,Trial,Completed,3.8,88,20,4,900.00,2880.00,1123.20
+ORD-1178,2026-09-18,11,Fri,APAC,Singapore,Singapore,1.3521,103.8198,Storage,Object,Object Store 1TB,Liam,SMB,Direct,Qualified,Completed,4.5,91,5,11,45.00,470.25,202.21
+ORD-1179,2026-09-18,16,Fri,APAC,Japan,Tokyo,35.6762,139.6503,AI,Vectors,Embedding Engine,Sofia,Mid-Market,Partner,Proposal,Completed,3.7,94,10,2,650.00,1170.00,549.90
+ORD-1180,2026-09-17,21,Thu,APAC,Australia,Sydney,-33.8688,151.2093,Analytics,SQL,SQL Studio Pro,Kenji,Enterprise,Organic,Closed,Completed,4.4,97,15,9,400.00,3060.00,1560.60

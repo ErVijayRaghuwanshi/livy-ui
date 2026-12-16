@@ -31,10 +31,12 @@ const stateColors = {
   [SESSION_STATES.SUCCESS]: "bg-green-500",
 };
 
-function getLanguageLabel(fileName = "", isDoris = false) {
+function getLanguageLabel(fileName = "", engine = "spark") {
   const lang = getLanguageForFile(fileName);
   if (lang === "sql") {
-    return isDoris ? "Doris SQL" : "Spark SQL";
+    if (engine === "duckdb") return "DuckDB SQL";
+    if (engine === "doris") return "Doris SQL";
+    return "Spark SQL";
   }
   if (lang === "markdown") return "Markdown";
   if (lang === "json") return "JSON";
@@ -56,7 +58,7 @@ export default function StatusBar({
   onGotoLine,
   isHiddenOnMobile = false,
 }) {
-  const { activeHost, hosts, sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, refreshSession, unstickSession, tabComputeMap, tableComputeMap, intentMemory, setTabCompute } = useLivy();
+  const { activeHost, activeEngine, sessionId, sessionState, isOnline, isServerReachable, isDoris, isDuckDB, refreshSession, unstickSession } = useLivy();
   const { activeResult, activeFile, autoSave, toggleAutoSave } = useSqlFiles();
   const { settings } = useSettings();
 
@@ -79,10 +81,16 @@ export default function StatusBar({
       {/* Left */}
       <div className="flex items-center gap-3 min-w-0 shrink overflow-hidden">
         {/* Session state / Engine readiness */}
-        {isDoris ? (
+        {isDuckDB ? (
+          <div className="flex items-center gap-1.5 shrink-0" title={`DuckDB In-Browser WASM (${activeHost.storageMode === "opfs" ? "Persistent OPFS" : "In-Memory"})`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
+            <span className="text-yellow-400 font-medium">
+              🦆 {activeHost.storageMode === "opfs" ? "OPFS" : "Memory"}
+            </span>
+          </div>
+        ) : isDoris ? (
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-600" />
-            {/* <span className={`w-1.5 h-1.5 rounded-full ${stateColors[sessionState] || "bg-gray-500"}`} /> */}
             <span className="text-cyan-600 font-medium">
               🐬 {dorisDb}
             </span>
@@ -112,28 +120,52 @@ export default function StatusBar({
 
         {/* Host */}
         <span className="hidden md:flex text-(--color-text-muted)/70 items-center gap-1">
-          <span>{isDoris ? "🐬" : "⚡"}</span>
+          <span>{isDuckDB ? "🦆" : isDoris ? "🐬" : "⚡"}</span>
           <span>{activeHost.name}</span>
         </span>
 
         {/* Connection status */}
-        <div className="flex items-center gap-1.5 shrink-0" title={
-          !isOnline
-            ? "Browser Offline: running on cached PWA app shell"
-            : isServerReachable === false
+        <div
+          className="flex items-center gap-1.5 shrink-0"
+          title={
+            isDuckDB
+              ? isServerReachable === false
+                ? "DuckDB WASM initialization failed"
+                : "DuckDB In-Browser WASM ready (works offline)"
+              : !isOnline
+              ? "Browser Offline: running on cached PWA app shell"
+              : isServerReachable === false
               ? `${isDoris ? "Apache Doris FE" : "Livy Server"} down/unreachable`
               : `${isDoris ? "Apache Doris FE" : "Livy Server"} connected`
-        }>
-          <span className={`w-1.5 h-1.5 rounded-full ${!isOnline
-              ? "bg-gray-500"
-              : isServerReachable === false
+          }
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isDuckDB
+                ? isServerReachable === false
+                  ? "bg-rose-500"
+                  : "bg-green-500"
+                : !isOnline
+                ? "bg-gray-500"
+                : isServerReachable === false
                 ? "bg-rose-500 animate-pulse"
                 : isServerReachable === null
-                  ? "bg-amber-500 animate-pulse"
-                  : "bg-green-500"
-            }`} />
+                ? "bg-amber-500 animate-pulse"
+                : "bg-green-500"
+            }`}
+          />
           <span className="hidden sm:inline text-[10px] text-(--color-text-muted)/70">
-            {!isOnline ? "Offline" : isServerReachable === false ? (isDoris ? "Doris Unreachable" : "Server Down") : "Connected"}
+            {isDuckDB
+              ? isServerReachable === false
+                ? "WASM Error"
+                : "Ready"
+              : !isOnline
+              ? "Offline"
+              : isServerReachable === false
+              ? isDoris
+                ? "Doris Unreachable"
+                : "Server Down"
+              : "Connected"}
           </span>
         </div>
 
@@ -177,63 +209,10 @@ export default function StatusBar({
 
       {/* Right */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
-        {/* Tab Compute Indicator (clickable to pin/unpin compute for active SQL tab) */}
-        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && !activeFile.name?.toLowerCase().endsWith(".md") && !activeFile.name?.toLowerCase().endsWith(".markdown") && (() => {
-          const eff = resolveTabEffectiveCompute({
-            file: activeFile,
-            tabComputeMap,
-            tableComputeMap,
-            intentMemory,
-            hosts,
-            activeHost,
-            defaultDorisDb: dorisDb,
-          });
-          const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
-          const label =
-            eff.source === "manual"
-              ? `${isEffDoris ? "Doris" : "Spark"} · Tab`
-              : eff.source === "table"
-              ? `${isEffDoris ? "Doris" : "Spark"} · Table`
-              : eff.source === "learned" || eff.source === "dialect"
-              ? `${isEffDoris ? "Doris" : "Spark"} · Smart`
-              : `${isEffDoris ? "Doris" : "Spark"} · Auto`;
-
-          const handleCycle = () => {
-            const key = getTabComputeKey(activeFile);
-            const currentPin = tabComputeMap?.[key]?.engine || null;
-            const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
-            const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
-            const nextEngine = !currentPin ? primary : currentPin === primary ? secondary : null;
-            if (!nextEngine) {
-              setTabCompute(activeFile, null);
-            } else {
-              const targetHost = resolveHostForEngine(nextEngine, hosts);
-              setTabCompute(activeFile, nextEngine, targetHost?.id || null, "manual");
-            }
-          };
-
-          return (
-            <button
-              type="button"
-              onClick={handleCycle}
-              title={`${eff.reason} · Click to cycle tab compute (Auto / Spark / Doris)`}
-              className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
-                eff.source === "manual"
-                  ? isEffDoris
-                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
-                    : "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
-                  : "bg-(--color-bg-tertiary)/50 text-(--color-text-secondary) border-(--color-border) hover:text-(--color-text-primary)"
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })()}
-
-        {/* Language indicator (only for non-SQL files since SQL tabs show compute pill above) */}
-        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (activeFile.name?.toLowerCase().endsWith(".md") || activeFile.name?.toLowerCase().endsWith(".markdown")) && (
+        {/* Language indicator */}
+        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (
           <span className="hidden sm:inline px-1.5 py-0.5 font-medium text-[11px] text-(--color-text-muted) select-none">
-            {getLanguageLabel(activeFile.name, isDoris)}
+            {getLanguageLabel(activeFile.name, activeEngine)}
           </span>
         )}
 

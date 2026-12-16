@@ -1,7 +1,7 @@
 {
   "name": "livy-ui",
   "private": true,
-  "version": "5.0.0",
+  "version": "6.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
+    "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
     "@monaco-editor/react": "^4.7.0",
     "axios": "^1.7.0",
     "dt-sql-parser": "^4.5.1",
@@ -27,7 +28,8 @@
     "sql-formatter": "^15.4.0",
     "topojson-client": "^3.1.0",
     "uuid": "^11.0.0",
-    "world-atlas": "^2.0.2"
+    "world-atlas": "^2.0.2",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

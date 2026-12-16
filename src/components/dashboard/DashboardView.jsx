@@ -112,11 +112,13 @@ export default function DashboardView({
   const fetchedVersionRef = useRef({});
   const isDrainingRef = useRef(false);
   const activeTimeRangeRef = useRef(null);
+  const activeComputeRef = useRef(model?.compute || null);
+  activeComputeRef.current = model?.compute || null;
   const widgetsRef = useRef(model.widgets || []);
   widgetsRef.current = model.widgets || [];
 
   const runWidget = useCallback(
-    async (widget, overrideTimeRange = null) => {
+    async (widget, overrideTimeRange = null, overrideCompute = null) => {
       if (!widget || widget.type === "markdown") return;
       setRuntimeByWidget((prev) => ({
         ...prev,
@@ -127,6 +129,7 @@ export default function DashboardView({
           widget,
           parameters: paramValues,
           timeRange: overrideTimeRange || timeRange,
+          dashboardCompute: overrideCompute || activeComputeRef.current || model?.compute || null,
           hosts,
           activeHost,
           sessionId,
@@ -148,7 +151,7 @@ export default function DashboardView({
         }));
       }
     },
-    [paramValues, timeRange, hosts, activeHost, sessionId, sessionState]
+    [paramValues, timeRange, model?.compute, hosts, activeHost, sessionId, sessionState]
   );
 
   const runWidgetRef = useRef(runWidget);
@@ -176,7 +179,7 @@ export default function DashboardView({
         setRefreshProgress({ done: doneCount, total: visibleSqlWidgets.length });
 
         fetchedVersionRef.current[nextWidget.id] = targetVersion;
-        await runWidgetRef.current(nextWidget, activeTimeRangeRef.current);
+        await runWidgetRef.current(nextWidget, activeTimeRangeRef.current, activeComputeRef.current);
       }
     } finally {
       isDrainingRef.current = false;
@@ -185,10 +188,13 @@ export default function DashboardView({
   }, []);
 
   const runAllWidgets = useCallback(
-    async (overrideTimeRange = null) => {
+    async (overrideTimeRange = null, overrideCompute = null) => {
       setParamsDirty(false);
       queryVersionRef.current += 1;
       activeTimeRangeRef.current = overrideTimeRange || null;
+      if (overrideCompute !== null) {
+        activeComputeRef.current = overrideCompute;
+      }
       await drainVisibleQueue();
     },
     [drainVisibleQueue]
@@ -218,21 +224,27 @@ export default function DashboardView({
 
   useEffect(() => {
     if (!file?.id) return;
-    const isDoris =
-      activeHost?.type === "doris" || activeHost?.engine === "doris";
-    const isReady = isDoris
-      ? isServerReachable !== false
-      : sessionState === "idle" && sessionId !== null;
+    const dashEngine = model?.compute?.engine;
+    const effectiveEngine =
+      dashEngine && dashEngine !== "auto"
+        ? dashEngine
+        : activeHost?.type || activeHost?.engine || "spark";
+    const isReady =
+      effectiveEngine === "duckdb"
+        ? true
+        : effectiveEngine === "doris"
+        ? isServerReachable !== false
+        : sessionState === "idle" && sessionId !== null;
     if (!isReady) return;
 
-    const runKey = `${file.id}:${activeHost?.id || "default"}`;
+    const runKey = `${file.id}:${effectiveEngine}:${activeHost?.id || "default"}`;
     if (autoRanKeyRef.current === runKey) return;
     autoRanKeyRef.current = runKey;
 
     if (globalSettings.autoRunOnOpen !== false) {
       runAllWidgets();
     }
-  }, [file?.id, activeHost?.id, activeHost?.type, activeHost?.engine, isServerReachable, sessionState, sessionId, runAllWidgets, globalSettings.autoRunOnOpen]);
+  }, [file?.id, model?.compute?.engine, activeHost?.id, activeHost?.type, activeHost?.engine, isServerReachable, sessionState, sessionId, runAllWidgets, globalSettings.autoRunOnOpen]);
 
   useEffect(() => {
     if (!refreshSec || refreshSec <= 0) return;
@@ -578,9 +590,31 @@ export default function DashboardView({
             </button>
           </div>
 
-          {/* Grafana-style Time Range Picker + Split Refresh */}
+          {/* Compute Selector + Grafana-style Time Range Picker + Split Refresh */}
           {subTab === "bi" && !showJsonSource && (
             <>
+              <select
+                value={model?.compute?.engine || "auto"}
+                onChange={(e) => {
+                  const nextEngine = e.target.value;
+                  const nextCompute = {
+                    ...(model?.compute || {}),
+                    engine: nextEngine,
+                    overrideWidgets: nextEngine !== "auto",
+                    hostId: null,
+                  };
+                  activeComputeRef.current = nextCompute;
+                  commitModel({ ...model, compute: nextCompute });
+                  runAllWidgets(null, nextCompute);
+                }}
+                className="px-2 py-1 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-xs outline-none cursor-pointer hover:border-(--color-accent)/60"
+                title="Dashboard Default Compute Engine (used for Auto widgets)"
+              >
+                <option value="auto">Auto (Global)</option>
+                <option value="spark">⚡ Spark</option>
+                <option value="doris">🐬 Doris</option>
+                <option value="duckdb">🦆 DuckDB</option>
+              </select>
               <TimeRangePicker
                 value={timeRange}
                 onChange={(nextRange) => {

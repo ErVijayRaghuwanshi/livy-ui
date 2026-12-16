@@ -1,6 +1,7 @@
 export const DATA_SOURCE_TYPES = {
   SPARK: "spark",
   DORIS: "doris",
+  DUCKDB: "duckdb",
 };
 
 export const DEFAULT_HOST = {
@@ -27,6 +28,15 @@ export const DEFAULT_DORIS_HOST = {
   database: "demo_db",
   username: "root",
   password: "",
+};
+
+export const DEFAULT_DUCKDB_HOST = {
+  id: "default-duckdb",
+  type: DATA_SOURCE_TYPES.DUCKDB,
+  name: "DuckDB (In-Browser)",
+  storageMode: "memory", // "memory" | "opfs"
+  dbName: "livy_local.duckdb",
+  database: "main",
 };
 
 export const SESSION_KIND = "sql";

@@ -1,0 +1,647 @@
+import * as duckdb from "@duckdb/duckdb-wasm";
+import duckdbWasmEh from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
+import duckdbWorkerEh from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
+import duckdbWasmMvp from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
+import duckdbWorkerMvp from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
+
+let dbInstance = null;
+let workerInstance = null;
+let initPromise = null;
+let activeStorageKey = null;
+const mountedFiles = new Map(); // virtualPath -> { virtualPath, name, format, size, tableName, registeredTables, registeredAt }
+
+const FILES_IDB_NAME = "livy-duckdb-files-db";
+const FILES_IDB_STORE = "files";
+const FILES_IDB_VERSION = 1;
+
+function openFilesIDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !("indexedDB" in window)) {
+      return reject(new Error("IndexedDB is not supported"));
+    }
+    const req = indexedDB.open(FILES_IDB_NAME, FILES_IDB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(FILES_IDB_STORE)) {
+        db.createObjectStore(FILES_IDB_STORE, { keyPath: "virtualPath" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function savePersistedFileToIDB(record) {
+  try {
+    const db = await openFilesIDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(FILES_IDB_STORE, "readwrite");
+      tx.objectStore(FILES_IDB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore IDB errors
+  }
+}
+
+async function getAllPersistedFilesFromIDB() {
+  try {
+    const db = await openFilesIDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(FILES_IDB_STORE, "readonly");
+      const req = tx.objectStore(FILES_IDB_STORE).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function deletePersistedFileFromIDB(virtualPath) {
+  try {
+    const db = await openFilesIDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(FILES_IDB_STORE, "readwrite");
+      tx.objectStore(FILES_IDB_STORE).delete(virtualPath);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore IDB errors
+  }
+}
+
+const LOCAL_BUNDLES = {
+  mvp: {
+    mainModule: duckdbWasmMvp,
+    mainWorker: duckdbWorkerMvp,
+  },
+  eh: {
+    mainModule: duckdbWasmEh,
+    mainWorker: duckdbWorkerEh,
+  },
+};
+
+export function sanitizeDuckDBIdentifier(name = "table_data") {
+  const cleaned = String(name || "table_data")
+    .replace(/\.[^/.]+$/, "")
+    .replace(/[^a-zA-Z0-9_]/g, "_")
+    .replace(/^_+/, "")
+    .toLowerCase();
+  if (!cleaned) return "table_data";
+  return /^[0-9]/.test(cleaned) ? `t_${cleaned}` : cleaned;
+}
+
+function normalizeArrowValue(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === "bigint") {
+    const num = Number(val);
+    return Number.isSafeInteger(num) ? num : val.toString();
+  }
+  if (val instanceof Date) {
+    return val.toISOString();
+  }
+  if (ArrayBuffer.isView(val)) {
+    return Array.from(val);
+  }
+  if (typeof val === "object") {
+    if (typeof val.toJSON === "function") {
+      return val.toJSON();
+    }
+    try {
+      return JSON.parse(JSON.stringify(val, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+    } catch {
+      return String(val);
+    }
+  }
+  return val;
+}
+
+function mapArrowTypeToSqlType(arrowType) {
+  const t = String(arrowType || "string").toLowerCase();
+  if (t.includes("int")) return "bigint";
+  if (t.includes("float") || t.includes("double") || t.includes("decimal")) return "double";
+  if (t.includes("bool")) return "boolean";
+  if (t.includes("date")) return "date";
+  if (t.includes("timestamp")) return "timestamp";
+  return "string";
+}
+
+const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function arrowTableToLivyResult(arrowTable, isAbortedFn = null) {
+  const schemaFields = arrowTable?.schema?.fields || [];
+  const fields = schemaFields.map((f) => ({
+    name: f.name,
+    type: mapArrowTypeToSqlType(f.type),
+  }));
+
+  const numCols = fields.length;
+  const numRows = arrowTable?.numRows || 0;
+  const colNames = fields.map((f) => f.name);
+  const colVecs = new Array(numCols);
+  const colFastPrimitive = new Array(numCols);
+
+  for (let c = 0; c < numCols; c++) {
+    const vec = arrowTable.getChildAt(c);
+    colVecs[c] = vec;
+    const t = fields[c].type;
+    colFastPrimitive[c] = t === "string" || t === "double" || t === "boolean";
+  }
+
+  const rows = new Array(numRows);
+  const CHUNK_SIZE = 5000;
+  for (let r = 0; r < numRows; r++) {
+    if (r > 0 && r % CHUNK_SIZE === 0) {
+      await yieldToMain();
+      if (isAbortedFn?.()) {
+        throw new Error("Query cancelled by user");
+      }
+    }
+    const rowObj = {};
+    for (let c = 0; c < numCols; c++) {
+      const vec = colVecs[c];
+      if (!vec) {
+        rowObj[colNames[c]] = null;
+        continue;
+      }
+      const rawVal = vec.get(r);
+      if (rawVal === null || rawVal === undefined) {
+        rowObj[colNames[c]] = null;
+      } else if (colFastPrimitive[c] && typeof rawVal !== "object" && typeof rawVal !== "bigint") {
+        rowObj[colNames[c]] = rawVal;
+      } else {
+        rowObj[colNames[c]] = normalizeArrowValue(rawVal);
+      }
+    }
+    rows[r] = rowObj;
+  }
+
+  return {
+    "application/json": {
+      schema: { fields },
+      data: rows,
+    },
+  };
+}
+
+/**
+ * Lazily initializes and returns the singleton AsyncDuckDB instance.
+ */
+export async function initDuckDB(config = {}) {
+  const storageMode = config.storageMode === "opfs" ? "opfs" : "memory";
+  const dbName = String(config.dbName || "livy_local.duckdb").trim() || "livy_local.duckdb";
+  const desiredKey = `${storageMode}:${dbName}`;
+
+  if (dbInstance && activeStorageKey === desiredKey) {
+    return dbInstance;
+  }
+
+  if (initPromise && activeStorageKey === desiredKey) {
+    return initPromise;
+  }
+
+  activeStorageKey = desiredKey;
+  initPromise = (async () => {
+    try {
+      if (dbInstance) {
+        try {
+          await dbInstance.terminate();
+        } catch {
+          // ignore cleanup error
+        }
+        dbInstance = null;
+      }
+      if (workerInstance) {
+        workerInstance.terminate();
+        workerInstance = null;
+      }
+
+      const bundle = await duckdb.selectBundle(LOCAL_BUNDLES);
+      const worker = new Worker(bundle.mainWorker, { type: "module" });
+      workerInstance = worker;
+      const logger = new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING);
+      const db = new duckdb.AsyncDuckDB(logger, worker);
+      await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+
+      if (storageMode === "opfs" && typeof navigator !== "undefined" && navigator.storage?.getDirectory) {
+        try {
+          await db.open({
+            path: `opfs://${dbName}`,
+            accessMode: duckdb.DuckDBAccessMode.READ_WRITE,
+          });
+        } catch (opfsErr) {
+          console.warn("[DuckDB] OPFS open failed, falling back to :memory::", opfsErr);
+          await db.open({ path: ":memory:" });
+        }
+      } else {
+        await db.open({ path: ":memory:" });
+      }
+
+      dbInstance = db;
+
+      // Restore any persisted uploaded data files from IndexedDB
+      const persisted = await getAllPersistedFilesFromIDB();
+      for (const rec of persisted) {
+        try {
+          await mountIntoDbInstance(db, {
+            name: rec.name,
+            buffer: rec.buffer,
+            registerTable: true,
+            tableName: rec.tableName,
+          });
+        } catch (restoreErr) {
+          console.warn(`[DuckDB] Failed to restore "${rec.name}" from IndexedDB:`, restoreErr);
+        }
+      }
+
+      return db;
+    } catch (err) {
+      initPromise = null;
+      activeStorageKey = null;
+      throw err;
+    }
+  })();
+
+  return initPromise;
+}
+
+/**
+ * Executes SQL against the in-browser DuckDB-Wasm instance.
+ */
+export async function executeDuckDBQuery({
+  sql,
+  storageMode = "memory",
+  dbName = "livy_local.duckdb",
+  database = "",
+  signal,
+} = {}) {
+  if (!sql || !String(sql).trim()) {
+    throw new Error("SQL statement is empty.");
+  }
+
+  const db = await initDuckDB({ storageMode, dbName });
+  const conn = await db.connect();
+  const startTime = performance.now();
+
+  let aborted = false;
+  const onAbort = () => {
+    aborted = true;
+    try {
+      conn.cancelSent();
+    } catch {
+      // ignore cancel errors
+    }
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      await conn.close();
+      throw new Error("Query cancelled by user");
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+
+  try {
+    const cleanDb = String(database || "").trim();
+    if (cleanDb && cleanDb !== "main" && cleanDb !== "memory") {
+      try {
+        await conn.query(`USE "${cleanDb.replace(/"/g, '""')}"`);
+      } catch {
+        // Ignore if schema/catalog does not exist yet
+      }
+    }
+
+    // Yield a frame so the UI loading spinner paints immediately
+    await yieldToMain();
+
+    const arrowTable = await conn.query(sql);
+    if (aborted) {
+      throw new Error("Query cancelled by user");
+    }
+
+    const normalizedData = await arrowTableToLivyResult(arrowTable, () => aborted);
+    const elapsed = performance.now() - startTime;
+    const rowCount = normalizedData["application/json"].data.length;
+
+    return {
+      ok: true,
+      data: normalizedData,
+      elapsed,
+      rowCount,
+    };
+  } catch (err) {
+    if (aborted || err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("interrupt")) {
+      throw new Error("Query cancelled by user");
+    }
+    throw new Error(err?.message || "DuckDB query execution error");
+  } finally {
+    if (signal) {
+      signal.removeEventListener("abort", onAbort);
+    }
+    try {
+      await conn.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+}
+
+/**
+ * Tests DuckDB-Wasm availability and initializes the worker.
+ */
+export async function testDuckDBConnection(config = {}) {
+  try {
+    const res = await executeDuckDBQuery({
+      ...config,
+      sql: "SELECT 1 AS is_alive",
+    });
+    return { success: res.ok };
+  } catch (err) {
+    return { success: false, error: err?.message || "DuckDB initialization failed" };
+  }
+}
+
+/**
+ * Lists schemas/databases available in DuckDB.
+ */
+export async function getDuckDBDatabases(config = {}) {
+  const res = await executeDuckDBQuery({
+    ...config,
+    sql: "SELECT DISTINCT schema_name FROM information_schema.schemata WHERE catalog_name NOT IN ('system', 'temp') AND schema_name NOT IN ('pg_catalog', 'information_schema') ORDER BY schema_name",
+  });
+  const rows = res.data?.["application/json"]?.data || [];
+  const names = Array.from(new Set(rows.map((r) => r.schema_name).filter(Boolean)));
+  return names.length > 0 ? names : ["main"];
+}
+
+/**
+ * Lists tables and views in a given DuckDB schema.
+ */
+export async function getDuckDBTables(schema = "main", config = {}) {
+  const safeSchema = String(schema || "main").replace(/'/g, "''");
+  const res = await executeDuckDBQuery({
+    ...config,
+    sql: `SELECT DISTINCT table_name FROM information_schema.tables WHERE table_catalog NOT IN ('system', 'temp') AND table_schema = '${safeSchema}' ORDER BY table_name`,
+  });
+  const rows = res.data?.["application/json"]?.data || [];
+  return Array.from(new Set(rows.map((r) => r.table_name).filter(Boolean)));
+}
+
+/**
+ * Lists columns and data types for a DuckDB table.
+ */
+export async function getDuckDBColumns(schema = "main", table, config = {}) {
+  const safeSchema = String(schema || "main").replace(/'/g, "''");
+  const safeTable = String(table || "").replace(/'/g, "''");
+  const res = await executeDuckDBQuery({
+    ...config,
+    sql: `SELECT column_name, data_type FROM information_schema.columns WHERE table_catalog NOT IN ('system', 'temp') AND table_schema = '${safeSchema}' AND table_name = '${safeTable}' ORDER BY ordinal_position`,
+  });
+  const rows = res.data?.["application/json"]?.data || [];
+  return rows.map((r) => ({
+    name: r.column_name,
+    type: String(r.data_type || "").toLowerCase(),
+  }));
+}
+
+/**
+ * Detects data file format from filename.
+ */
+export function getDataFileFormat(fileName = "") {
+  const lower = String(fileName || "").toLowerCase();
+  if (lower.endsWith(".parquet")) return "parquet";
+  if (lower.endsWith(".csv")) return "csv";
+  if (lower.endsWith(".tsv")) return "tsv";
+  if (lower.endsWith(".json") || lower.endsWith(".ndjson") || lower.endsWith(".jsonl")) return "json";
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "excel";
+  if (lower.endsWith(".duckdb") || lower.endsWith(".db")) return "duckdb";
+  return "unknown";
+}
+
+/**
+ * Returns a starter DuckDB SQL query for a given data file.
+ */
+export function buildStarterQueryForDataFile(fileName = "", tableName = null) {
+  const fmt = getDataFileFormat(fileName);
+  const safePath = String(fileName || "").replace(/'/g, "''");
+  if (tableName) {
+    return `SELECT * FROM "${String(tableName).replace(/"/g, '""')}" LIMIT 100;\n`;
+  }
+  switch (fmt) {
+    case "parquet":
+      return `SELECT * FROM read_parquet('${safePath}') LIMIT 100;\n`;
+    case "csv":
+    case "tsv":
+      return `SELECT * FROM read_csv_auto('${safePath}') LIMIT 100;\n`;
+    case "json":
+      return `SELECT * FROM read_json_auto('${safePath}') LIMIT 100;\n`;
+    case "duckdb":
+      return `SHOW ALL TABLES;\n`;
+    default:
+      return `SELECT * FROM '${safePath}' LIMIT 100;\n`;
+  }
+}
+
+async function mountIntoDbInstance(
+  db,
+  { name, file = null, fileHandle = null, buffer = null, registerTable = false, tableName = null } = {}
+) {
+  const fileName = name || file?.name || fileHandle?.name || "dataset.csv";
+  const format = getDataFileFormat(fileName);
+  const virtualPath = fileName;
+  const targetTable = sanitizeDuckDBIdentifier(tableName || fileName);
+  const registeredTables = [];
+
+  let resolvedFile = file;
+  if (!resolvedFile && fileHandle && typeof fileHandle.getFile === "function") {
+    resolvedFile = await fileHandle.getFile();
+  }
+
+  let persistedBuffer = buffer;
+  if (!persistedBuffer && resolvedFile) {
+    persistedBuffer = await resolvedFile.arrayBuffer();
+  }
+
+  if (format === "excel") {
+    const XLSX = await import("xlsx");
+    if (!persistedBuffer) throw new Error("Unable to read Excel file contents.");
+    const workbook = XLSX.read(persistedBuffer, { type: "array" });
+    const conn = await db.connect();
+    try {
+      for (let i = 0; i < workbook.SheetNames.length; i++) {
+        const sheetName = workbook.SheetNames[i];
+        const sheet = workbook.Sheets[sheetName];
+        const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: null });
+        const sheetTable =
+          workbook.SheetNames.length === 1
+            ? targetTable
+            : `${targetTable}_${sanitizeDuckDBIdentifier(sheetName)}`;
+        if (jsonRows.length > 0) {
+          const jsonFile = `${sheetTable}.json`;
+          await db.registerFileText(jsonFile, JSON.stringify(jsonRows));
+          await conn.query(
+            `CREATE OR REPLACE TABLE "${sheetTable}" AS SELECT * FROM read_json_auto('${jsonFile.replace(/'/g, "''")}')`
+          );
+          registeredTables.push(sheetTable);
+        }
+      }
+    } finally {
+      await conn.close();
+    }
+  } else if (format === "duckdb") {
+    if (!persistedBuffer) throw new Error("Unable to read DuckDB database file.");
+    await db.registerFileBuffer(virtualPath, new Uint8Array(persistedBuffer));
+    const alias = sanitizeDuckDBIdentifier(fileName);
+    const conn = await db.connect();
+    try {
+      await conn.query(`ATTACH '${virtualPath.replace(/'/g, "''")}' AS "${alias}" (READ_ONLY)`);
+      registeredTables.push(alias);
+    } finally {
+      await conn.close();
+    }
+  } else {
+    if (resolvedFile && typeof db.registerFileHandle === "function") {
+      await db.registerFileHandle(
+        virtualPath,
+        resolvedFile,
+        duckdb.DuckDBDataProtocol.BROWSER_FILEREADER,
+        true
+      );
+    } else if (persistedBuffer) {
+      await db.registerFileBuffer(virtualPath, new Uint8Array(persistedBuffer));
+    } else {
+      throw new Error("No file or buffer provided to mount in DuckDB.");
+    }
+
+    if (registerTable) {
+      const conn = await db.connect();
+      try {
+        const safePath = virtualPath.replace(/'/g, "''");
+        let readerExpr = `read_csv_auto('${safePath}')`;
+        if (format === "parquet") readerExpr = `read_parquet('${safePath}')`;
+        else if (format === "json") readerExpr = `read_json_auto('${safePath}')`;
+
+        await conn.query(`CREATE OR REPLACE TABLE "${targetTable}" AS SELECT * FROM ${readerExpr}`);
+        registeredTables.push(targetTable);
+      } finally {
+        await conn.close();
+      }
+    }
+  }
+
+  const meta = {
+    virtualPath,
+    name: fileName,
+    format,
+    size: resolvedFile?.size ?? persistedBuffer?.byteLength ?? 0,
+    tableName: registeredTables[0] || (registerTable ? targetTable : null),
+    registeredTables,
+    registeredAt: new Date().toISOString(),
+  };
+  mountedFiles.set(virtualPath, meta);
+  return { meta, persistedBuffer };
+}
+
+/**
+ * Mounts a local data file (File, FileSystemFileHandle, or ArrayBuffer) into DuckDB's virtual filesystem
+ * and optionally materializes it as a DuckDB table (required for Excel files).
+ */
+export async function mountDataFileInDuckDB({
+  name,
+  file = null,
+  fileHandle = null,
+  buffer = null,
+  registerTable = true,
+  persist = false,
+  tableName = null,
+  storageMode = "memory",
+  dbName = "livy_local.duckdb",
+} = {}) {
+  const db = await initDuckDB({ storageMode, dbName });
+  const { meta, persistedBuffer } = await mountIntoDbInstance(db, {
+    name,
+    file,
+    fileHandle,
+    buffer,
+    registerTable,
+    tableName,
+  });
+
+  if (persist && persistedBuffer) {
+    await savePersistedFileToIDB({
+      ...meta,
+      buffer: persistedBuffer,
+    });
+  }
+
+  return meta;
+}
+
+/**
+ * Materializes query result rows (e.g. from Spark or Doris) into a local DuckDB table.
+ */
+export async function materializeRowsInDuckDB({
+  tableName = "imported_result",
+  rows = [],
+  storageMode = "memory",
+  dbName = "livy_local.duckdb",
+} = {}) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error("No rows available to load into DuckDB.");
+  }
+  const db = await initDuckDB({ storageMode, dbName });
+  const safeTable = sanitizeDuckDBIdentifier(tableName);
+  const tempJsonName = `__import_${safeTable}_${Date.now()}.json`;
+
+  await db.registerFileText(tempJsonName, JSON.stringify(rows));
+  const conn = await db.connect();
+  try {
+    await conn.query(
+      `CREATE OR REPLACE TABLE "${safeTable}" AS SELECT * FROM read_json_auto('${tempJsonName.replace(/'/g, "''")}')`
+    );
+  } finally {
+    await conn.close();
+  }
+
+  return {
+    tableName: safeTable,
+    rowCount: rows.length,
+  };
+}
+
+export function listMountedDuckDBFiles() {
+  return Array.from(mountedFiles.values());
+}
+
+export async function hydrateDuckDBFilesMetadata() {
+  const persisted = await getAllPersistedFilesFromIDB();
+  for (const rec of persisted) {
+    if (!mountedFiles.has(rec.virtualPath)) {
+      mountedFiles.set(rec.virtualPath, {
+        virtualPath: rec.virtualPath,
+        name: rec.name,
+        format: rec.format,
+        size: rec.size,
+        tableName: rec.tableName,
+        registeredTables: rec.registeredTables || (rec.tableName ? [rec.tableName] : []),
+        registeredAt: rec.registeredAt,
+      });
+    }
+  }
+  return listMountedDuckDBFiles();
+}
+
+export async function unmountDuckDBFile(virtualPath) {
+  mountedFiles.delete(virtualPath);
+  await deletePersistedFileFromIDB(virtualPath);
+  if (dbInstance && typeof dbInstance.dropFile === "function") {
+    try {
+      await dbInstance.dropFile(virtualPath);
+    } catch {
+      // ignore if file was not in virtual FS
+    }
+  }
+}

@@ -30,6 +30,7 @@ import { useSchema } from "../context/SchemaContext";
 import { useToast } from "./Toast";
 import { DATA_SOURCE_TYPES } from "../utils/constants";
 import { testDorisConnection } from "../services/dorisApi";
+import { testDuckDBConnection } from "../services/duckdbApi";
 import { resolveHostForEngine } from "../utils/tableCompute";
 import { getTabComputeKey, resolveTabEffectiveCompute } from "../utils/computeResolver";
 
@@ -54,12 +55,10 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
     refreshSession,
     unstickSession,
     isDoris,
+    isDuckDB,
     isSpark,
     isServerReachable,
     tableComputeMap,
-    setTableCompute,
-    removeTableCompute,
-    clearTableComputeMap,
     tabComputeMap,
     setTabCompute,
     intentMemory,
@@ -76,10 +75,7 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
     endpoints: true,
     tools: true,
     tabCompute: false,
-    tableCompute: false,
   });
-  const [newAttachTable, setNewAttachTable] = useState("");
-  const [newAttachEngine, setNewAttachEngine] = useState(isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK);
 
   const toggleSection = (key) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -95,6 +91,8 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
   const [newUsername, setNewUsername] = useState("root");
   const [newPassword, setNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [newDuckStorageMode, setNewDuckStorageMode] = useState("memory");
+  const [newDuckDbName, setNewDuckDbName] = useState("livy_local.duckdb");
 
   // Spark Create Session Form State
   const [showCreateSession, setShowCreateSession] = useState(false);
@@ -115,8 +113,12 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
     () => hosts.filter((h) => h.type === DATA_SOURCE_TYPES.DORIS || h.engine === "doris"),
     [hosts]
   );
+  const duckdbHosts = useMemo(
+    () => hosts.filter((h) => h.type === DATA_SOURCE_TYPES.DUCKDB || h.engine === "duckdb"),
+    [hosts]
+  );
 
-  const currentEngineHosts = isDoris ? dorisHosts : sparkHosts;
+  const currentEngineHosts = isDuckDB ? duckdbHosts : isDoris ? dorisHosts : sparkHosts;
 
   useEffect(() => {
     if (activeHost) {
@@ -127,7 +129,7 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
         testHostPing(h);
       }
     });
-  }, [activeHostId, currentEngineHosts.length, isDoris]);
+  }, [activeHostId, currentEngineHosts.length, isDoris, isDuckDB]);
 
   const testHostPing = async (host) => {
     if (!host) return;
@@ -135,6 +137,19 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
       ...prev,
       [host.id]: { state: "loading" },
     }));
+
+    const isDuckDBHost = host.type === DATA_SOURCE_TYPES.DUCKDB || host.engine === "duckdb";
+    if (isDuckDBHost) {
+      const start = performance.now();
+      const res = await testDuckDBConnection(host);
+      setHostPings((prev) => ({
+        ...prev,
+        [host.id]: res.success
+          ? { state: "online", latency: Math.max(1, Math.round(performance.now() - start)) }
+          : { state: "offline" },
+      }));
+      return;
+    }
 
     const isDorisHost = host.type === DATA_SOURCE_TYPES.DORIS || host.engine === "doris";
 
@@ -209,15 +224,31 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
   };
 
   const handleEngineSwitch = (targetEngine) => {
-    if ((targetEngine === "spark" && isSpark) || (targetEngine === "doris" && isDoris)) {
+    if (
+      (targetEngine === "spark" && isSpark) ||
+      (targetEngine === "doris" && isDoris) ||
+      (targetEngine === "duckdb" && isDuckDB)
+    ) {
       return;
     }
 
     const switchedHost = switchEngine(targetEngine);
     if (!switchedHost) {
-      setNewEngine(targetEngine === "spark" ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS);
-      setNewUrl(targetEngine === "spark" ? "http://localhost:8998" : "http://localhost:8030");
-      setNewName(targetEngine === "spark" ? "Spark Livy Cluster" : "Apache Doris FE");
+      setNewEngine(
+        targetEngine === "duckdb"
+          ? DATA_SOURCE_TYPES.DUCKDB
+          : targetEngine === "doris"
+          ? DATA_SOURCE_TYPES.DORIS
+          : DATA_SOURCE_TYPES.SPARK
+      );
+      setNewUrl(targetEngine === "doris" ? "http://localhost:8030" : targetEngine === "spark" ? "http://localhost:8998" : "");
+      setNewName(
+        targetEngine === "duckdb"
+          ? "DuckDB (In-Browser)"
+          : targetEngine === "doris"
+          ? "Apache Doris FE"
+          : "Spark Livy Cluster"
+      );
       setShowAddForm(true);
       setExpandedSections((prev) => ({ ...prev, endpoints: true }));
     }
@@ -232,15 +263,28 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
 
   const handleAddHostSubmit = async (e) => {
     e.preventDefault();
+    const isDuckNew = newEngine === DATA_SOURCE_TYPES.DUCKDB;
     const trimmedUrl = newUrl.trim();
-    if (!trimmedUrl) return;
+    if (!isDuckNew && !trimmedUrl) return;
 
     const hostPayload = {
       id: `host-${Date.now()}`,
-      name: newName.trim() || (newEngine === DATA_SOURCE_TYPES.DORIS ? "Apache Doris FE" : "Spark Livy Cluster"),
-      url: trimmedUrl,
+      name:
+        newName.trim() ||
+        (isDuckNew
+          ? "DuckDB (In-Browser)"
+          : newEngine === DATA_SOURCE_TYPES.DORIS
+          ? "Apache Doris FE"
+          : "Spark Livy Cluster"),
       type: newEngine,
       engine: newEngine,
+      ...(isDuckNew
+        ? {
+            storageMode: newDuckStorageMode,
+            dbName: newDuckDbName.trim() || "livy_local.duckdb",
+            database: "main",
+          }
+        : { url: trimmedUrl }),
     };
 
     if (newEngine === DATA_SOURCE_TYPES.DORIS) {
@@ -304,6 +348,15 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
     { label: "Active Queries", sql: "SHOW PROCESSLIST;\n", icon: Terminal },
   ];
 
+  // Concise, useful DuckDB in-browser introspection commands
+  const DUCKDB_SHORTCUTS = [
+    { label: "Show All Tables", sql: "SHOW ALL TABLES;\n", icon: Boxes },
+    { label: "Memory Usage", sql: "SELECT * FROM duckdb_memory();\n", icon: Activity },
+    { label: "Loaded Extensions", sql: "SELECT extension_name, loaded, installed FROM duckdb_extensions() WHERE installed OR loaded;\n", icon: Layers },
+    { label: "Database Size", sql: "PRAGMA database_size;\n", icon: Database },
+    { label: "DuckDB Version", sql: "SELECT version() AS duckdb_version;\n", icon: Terminal },
+  ];
+
   return (
     <div className="flex flex-col h-full bg-(--color-bg-secondary) select-none overflow-hidden">
       {/* 1. Header */}
@@ -346,14 +399,14 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
       {/* 2. Scrollable Body */}
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-(--color-border)/30 text-xs">
         {/* ========================================================
-            ENGINE SWITCHER (SPARK VS DORIS)
+            ENGINE SWITCHER (SPARK VS DORIS VS DUCKDB)
             ======================================================== */}
         <div className="p-2.5">
-          <div className="grid grid-cols-2 p-0.5 bg-(--color-bg-primary) rounded-lg border border-(--color-border) gap-0.5">
+          <div className="grid grid-cols-3 p-0.5 bg-(--color-bg-primary) rounded-lg border border-(--color-border) gap-0.5">
             <button
               type="button"
               onClick={() => handleEngineSwitch("spark")}
-              className={`flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                 isSpark
                   ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-2xs"
                   : "text-(--color-text-muted) hover:text-(--color-text-primary)"
@@ -367,7 +420,7 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
             <button
               type="button"
               onClick={() => handleEngineSwitch("doris")}
-              className={`flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                 isDoris
                   ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-2xs"
                   : "text-(--color-text-muted) hover:text-(--color-text-primary)"
@@ -376,6 +429,21 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
               <span>🐬</span>
               <span>Doris</span>
               {isDoris && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleEngineSwitch("duckdb")}
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                isDuckDB
+                  ? "bg-yellow-500/15 text-yellow-300 border border-yellow-500/30 shadow-2xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="DuckDB In-Browser WASM Compute"
+            >
+              <span>🦆</span>
+              <span>DuckDB</span>
+              {isDuckDB && <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 shrink-0" />}
             </button>
           </div>
         </div>
@@ -395,20 +463,32 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                 <ChevronRight size={12} className="text-(--color-text-muted)" />
               )}
               <span className="text-[10px] font-bold text-(--color-text-secondary) uppercase tracking-wider">
-                {isDoris ? "Doris Endpoints" : "Spark Endpoints"} ({currentEngineHosts.length})
+                {isDuckDB ? "DuckDB Profiles" : isDoris ? "Doris Endpoints" : "Spark Endpoints"} ({currentEngineHosts.length})
               </span>
             </div>
 
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setNewEngine(isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK);
-                setNewUrl(isDoris ? "http://localhost:8030" : "http://localhost:8998");
-                setNewName(isDoris ? "Apache Doris FE" : "Spark Livy Cluster");
+                setNewEngine(
+                  isDuckDB
+                    ? DATA_SOURCE_TYPES.DUCKDB
+                    : isDoris
+                    ? DATA_SOURCE_TYPES.DORIS
+                    : DATA_SOURCE_TYPES.SPARK
+                );
+                setNewUrl(isDoris ? "http://localhost:8030" : isSpark ? "http://localhost:8998" : "");
+                setNewName(
+                  isDuckDB
+                    ? "DuckDB (In-Browser)"
+                    : isDoris
+                    ? "Apache Doris FE"
+                    : "Spark Livy Cluster"
+                );
                 setShowAddForm((v) => !v);
               }}
               className="p-0.5 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
-              title={`Add ${isDoris ? "Doris" : "Spark"} Endpoint`}
+              title={`Add ${isDuckDB ? "DuckDB Profile" : isDoris ? "Doris Endpoint" : "Spark Endpoint"}`}
             >
               <Plus size={12} />
             </button>
@@ -426,7 +506,9 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                     <div
                       key={host.id}
                       className={`p-2.5 rounded-xl border transition-all ${
-                        isDoris
+                        isDuckDB
+                          ? "bg-yellow-950/20 border-yellow-500/30"
+                          : isDoris
                           ? "bg-cyan-950/20 border-cyan-500/30"
                           : "bg-amber-950/20 border-amber-500/30"
                       }`}
@@ -434,11 +516,13 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                       {/* Top row: Name and Ping */}
                       <div className="flex items-center justify-between gap-1.5 mb-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-sm shrink-0 select-none">{isDoris ? "🐬" : "⚡"}</span>
+                          <span className="text-sm shrink-0 select-none">
+                            {isDuckDB ? "🦆" : isDoris ? "🐬" : "⚡"}
+                          </span>
                           <span className="font-semibold text-xs text-(--color-text-primary) truncate">
                             {host.name}
                           </span>
-                          {!isDoris && sessionId !== null && (
+                          {isSpark && sessionId !== null && (
                             <span className="text-[9px] font-semibold text-amber-400 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.2 rounded shrink-0">
                               #{sessionId}
                             </span>
@@ -541,17 +625,54 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                         </div>
                       )}
 
-                      {/* Bottom row: Endpoint URL & Copy */}
-                      <div className="flex items-center justify-between text-[10px] font-mono text-(--color-text-muted) bg-(--color-bg-primary)/70 px-2 py-1 rounded-md border border-(--color-border)/40">
-                        <span className="truncate select-all">{host.url}</span>
-                        <button
-                          onClick={() => handleCopyUrl(host.url)}
-                          className="ml-1 p-0.5 text-(--color-text-muted) hover:text-white transition-colors cursor-pointer shrink-0"
-                          title="Copy Endpoint URL"
-                        >
-                          {copiedUrl ? <Check size={10} className="text-emerald-400" /> : <Copy size={10} />}
-                        </button>
-                      </div>
+                      {/* Dedicated Storage Mode Row (for DuckDB) */}
+                      {isDuckDB ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 px-2 py-1 bg-(--color-bg-primary)/40 rounded-md border border-(--color-border)/30 text-[10px]">
+                            <span className="text-(--color-text-muted) font-medium shrink-0">Storage:</span>
+                            <select
+                              value={host.storageMode || "memory"}
+                              onChange={(e) => {
+                                const nextMode = e.target.value;
+                                updateHost(host.id, { storageMode: nextMode });
+                                addToast(
+                                  "info",
+                                  `DuckDB storage set to ${nextMode === "opfs" ? "Persistent (OPFS)" : "In-Memory (:memory:)"}`,
+                                  null,
+                                  "DuckDB"
+                                );
+                              }}
+                              className="text-[10px] font-mono bg-transparent text-yellow-300 outline-none cursor-pointer truncate text-right font-medium"
+                              title="Switch DuckDB persistence mode"
+                            >
+                              <option value="memory" className="bg-(--color-bg-secondary) text-(--color-text-primary)">
+                                In-Memory (:memory:)
+                              </option>
+                              <option value="opfs" className="bg-(--color-bg-secondary) text-(--color-text-primary)">
+                                Persistent (OPFS)
+                              </option>
+                            </select>
+                          </div>
+                          {host.storageMode === "opfs" && (
+                            <div className="flex items-center justify-between px-1.5 text-[9px] font-mono text-(--color-text-muted)">
+                              <span>DB File:</span>
+                              <span className="text-yellow-300/90 truncate">{host.dbName || "livy_local.duckdb"}</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        /* Bottom row: Endpoint URL & Copy */
+                        <div className="flex items-center justify-between text-[10px] font-mono text-(--color-text-muted) bg-(--color-bg-primary)/70 px-2 py-1 rounded-md border border-(--color-border)/40">
+                          <span className="truncate select-all">{host.url}</span>
+                          <button
+                            onClick={() => handleCopyUrl(host.url)}
+                            className="ml-1 p-0.5 text-(--color-text-muted) hover:text-white transition-colors cursor-pointer shrink-0"
+                            title="Copy Endpoint URL"
+                          >
+                            {copiedUrl ? <Check size={10} className="text-emerald-400" /> : <Copy size={10} />}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 }
@@ -564,7 +685,9 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                     className="group flex items-center justify-between px-2 py-1.5 rounded-lg border border-transparent hover:bg-(--color-bg-primary)/40 hover:border-(--color-border) transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <span className="text-xs shrink-0 select-none">{isDoris ? "🐬" : "⚡"}</span>
+                      <span className="text-xs shrink-0 select-none">
+                        {isDuckDB ? "🦆" : isDoris ? "🐬" : "⚡"}
+                      </span>
                       <span className="text-[11px] text-(--color-text-secondary) group-hover:text-(--color-text-primary) truncate">
                         {host.name}
                       </span>
@@ -578,7 +701,7 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                         <span className="text-[9px] text-amber-400/80 font-mono">...</span>
                       )}
 
-                      {host.id !== "default" && host.id !== "default-doris" && (
+                      {host.id !== "default" && host.id !== "default-doris" && host.id !== "default-duckdb" && (
                         <button
                           onClick={() => removeHost(host.id)}
                           className="opacity-0 group-hover:opacity-100 touch-reveal p-0.5 text-(--color-text-muted) hover:text-rose-400 transition-all cursor-pointer"
@@ -613,21 +736,43 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
 
                   <input
                     type="text"
-                    placeholder="Endpoint name..."
+                    placeholder={newEngine === DATA_SOURCE_TYPES.DUCKDB ? "Profile name (e.g. DuckDB OPFS)..." : "Endpoint name..."}
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     className="w-full px-2 py-0.5 text-[11px] rounded bg-(--color-bg-secondary) border border-(--color-border) text-white outline-none"
                   />
-                  <input
-                    type="text"
-                    placeholder={isDoris ? "URL (e.g. http://localhost:8030)" : "URL (e.g. http://localhost:8998)"}
-                    value={newUrl}
-                    onChange={(e) => setNewUrl(e.target.value)}
-                    className="w-full px-2 py-0.5 text-[11px] font-mono rounded bg-(--color-bg-secondary) border border-(--color-border) text-white outline-none"
-                    required
-                  />
+                  {newEngine === DATA_SOURCE_TYPES.DUCKDB ? (
+                    <div className="space-y-1.5">
+                      <select
+                        value={newDuckStorageMode}
+                        onChange={(e) => setNewDuckStorageMode(e.target.value)}
+                        className="w-full px-2 py-1 text-[11px] rounded bg-(--color-bg-secondary) border border-(--color-border) text-white outline-none"
+                      >
+                        <option value="memory">In-Memory (:memory:)</option>
+                        <option value="opfs">Persistent (OPFS)</option>
+                      </select>
+                      {newDuckStorageMode === "opfs" && (
+                        <input
+                          type="text"
+                          placeholder="livy_local.duckdb"
+                          value={newDuckDbName}
+                          onChange={(e) => setNewDuckDbName(e.target.value)}
+                          className="w-full px-2 py-0.5 text-[11px] font-mono rounded bg-(--color-bg-secondary) border border-(--color-border) text-white outline-none"
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      placeholder={newEngine === DATA_SOURCE_TYPES.DORIS ? "URL (e.g. http://localhost:8030)" : "URL (e.g. http://localhost:8998)"}
+                      value={newUrl}
+                      onChange={(e) => setNewUrl(e.target.value)}
+                      className="w-full px-2 py-0.5 text-[11px] font-mono rounded bg-(--color-bg-secondary) border border-(--color-border) text-white outline-none"
+                      required
+                    />
+                  )}
 
-                  {isDoris && (
+                  {newEngine === DATA_SOURCE_TYPES.DORIS && (
                     <div className="space-y-1.5 pt-0.5">
                       <div className="grid grid-cols-2 gap-1 text-[10px]">
                         <div>
@@ -702,7 +847,11 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
                 <ChevronRight size={12} className="text-(--color-text-muted)" />
               )}
               <span className="text-[10px] font-bold text-(--color-text-secondary) uppercase tracking-wider">
-                {isDoris ? "Doris Quick Tools" : `Spark Sessions (${sessions.length})`}
+                {isDuckDB
+                  ? "DuckDB Quick Tools"
+                  : isDoris
+                  ? "Doris Quick Tools"
+                  : `Spark Sessions (${sessions.length})`}
               </span>
             </div>
 
@@ -722,8 +871,42 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
 
           {expandedSections.tools && (
             <div className="p-2 space-y-1">
-              {/* DORIS SHORTCUTS LIST */}
-              {isDoris ? (
+              {/* DUCKDB SHORTCUTS LIST */}
+              {isDuckDB ? (
+                <div className="space-y-1">
+                  {DUCKDB_SHORTCUTS.map((item) => {
+                    const IconComp = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className="group flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-(--color-bg-primary) border border-transparent hover:border-(--color-border)/60 transition-colors"
+                      >
+                        <div
+                          onClick={() => quickInsertSql(item.sql)}
+                          className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer"
+                          title="Click to insert query"
+                        >
+                          <IconComp size={12} className="text-yellow-400 shrink-0" />
+                          <span className="text-[11px] text-(--color-text-secondary) group-hover:text-white truncate">
+                            {item.label}
+                          </span>
+                        </div>
+
+                        {onRunSql && (
+                          <button
+                            onClick={() => quickRunSql(item.sql)}
+                            className="opacity-0 group-hover:opacity-100 touch-reveal flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-yellow-500/20 text-yellow-300 hover:bg-yellow-500 hover:text-black transition-all cursor-pointer"
+                            title="Run query immediately"
+                          >
+                            <Play size={8} className="fill-current" />
+                            <span>Run</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : isDoris ? (
                 <div className="space-y-1">
                   {DORIS_SHORTCUTS.map((item) => {
                     const IconComp = item.icon;
@@ -872,227 +1055,6 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
               )}
             </div>
           )}
-
-          {/* Open Tabs Compute Attachments */}
-          {(() => {
-            const openSqlTabs = openFiles
-              .map((id) => files.find((f) => f.id === id))
-              .filter(
-                (f) =>
-                  f &&
-                  !f.isSpecial &&
-                  f.id !== "settings" &&
-                  !f.name?.toLowerCase().endsWith(".md") &&
-                  !f.name?.toLowerCase().endsWith(".markdown")
-              );
-
-            return (
-              <div className="pt-2 border-t border-(--color-border)/50">
-                <div className="flex items-center justify-between mb-1.5">
-                  <button
-                    onClick={() => toggleSection("tabCompute")}
-                    className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
-                  >
-                    {expandedSections.tabCompute ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-                    Open Tabs Compute ({openSqlTabs.length})
-                  </button>
-                  {expandedSections.tabCompute && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearIntentMemory();
-                        addToast("info", "Smart compute intent memory cleared", null, "Smart Compute");
-                      }}
-                      className="text-[10px] text-(--color-text-muted) hover:text-(--color-accent) cursor-pointer"
-                      title="Reset learned compute intent history"
-                    >
-                      Reset Smart
-                    </button>
-                  )}
-                </div>
-
-                {expandedSections.tabCompute && (
-                  <div className="space-y-1 max-h-48 overflow-y-auto">
-                    {openSqlTabs.length === 0 ? (
-                      <div className="text-[11px] text-(--color-text-muted) italic text-center py-2">
-                        No open SQL tabs
-                      </div>
-                    ) : (
-                      openSqlTabs.map((file) => {
-                        const tabKey = getTabComputeKey(file);
-                        const pin = tabComputeMap?.[tabKey]?.engine || "auto";
-                        const eff = resolveTabEffectiveCompute({
-                          file,
-                          tabComputeMap,
-                          tableComputeMap,
-                          intentMemory,
-                          hosts,
-                          activeHost,
-                        });
-                        const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
-                        const isSmart = pin === "auto" && (eff.source === "learned" || eff.source === "dialect" || eff.source === "table");
-
-                        return (
-                          <div
-                            key={file.id}
-                            onClick={() => setActiveTab(file.id)}
-                            className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded border text-[11px] cursor-pointer transition-colors ${
-                              file.id === activeTabId
-                                ? "border-(--color-accent)/50 bg-(--color-accent)/10"
-                                : "border-(--color-border)/50 bg-(--color-bg-primary)/30 hover:bg-(--color-bg-tertiary)/40"
-                            }`}
-                          >
-                            <span className="truncate font-medium text-(--color-text-primary)" title={file.name}>
-                              {file.name}
-                            </span>
-
-                            <select
-                              value={pin}
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === "auto") {
-                                  setTabCompute(file, null);
-                                } else {
-                                  const targetHost = resolveHostForEngine(val, hosts);
-                                  setTabCompute(file, val, targetHost?.id || null, "manual");
-                                }
-                              }}
-                              className="px-1.5 py-0.5 text-[10px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) focus:outline-none cursor-pointer shrink-0"
-                              title={pin === "auto" ? `Auto (${eff.reason})` : `Pinned to ${pin}`}
-                            >
-                              <option value="auto">{isSmart ? `Auto (${isEffDoris ? "Doris" : "Spark"})` : "Auto"}</option>
-                              <option value={DATA_SOURCE_TYPES.SPARK}>Spark</option>
-                              <option value={DATA_SOURCE_TYPES.DORIS}>Doris</option>
-                            </select>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* Table-wise Compute Attachments */}
-          {(() => {
-            const attachedEntries = Object.entries(tableComputeMap || {}).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
-            return (
-              <div className="pt-2 border-t border-(--color-border)/50">
-                <div className="flex items-center justify-between mb-1.5">
-                  <button
-                    onClick={() => toggleSection("tableCompute")}
-                    className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
-                  >
-                    {expandedSections.tableCompute ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-                    Table Compute ({attachedEntries.length})
-                  </button>
-                  {attachedEntries.length > 0 && expandedSections.tableCompute && (
-                    <button
-                      type="button"
-                      onClick={clearTableComputeMap}
-                      className="text-[10px] text-(--color-text-muted) hover:text-rose-400 cursor-pointer"
-                      title="Clear all table compute attachments"
-                    >
-                      Clear all
-                    </button>
-                  )}
-                </div>
-
-                {expandedSections.tableCompute && (
-                  <div className="space-y-2">
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const raw = newAttachTable.trim();
-                        if (!raw) return;
-                        const parts = raw.split(".");
-                        const db = parts.length > 1 ? parts[0].replace(/[`"]/g, "").trim() : "";
-                        const tbl = (parts.length > 1 ? parts.slice(1).join(".") : parts[0]).replace(/[`"]/g, "").trim();
-                        if (!tbl) return;
-                        const targetHost = resolveHostForEngine(newAttachEngine, hosts);
-                        setTableCompute(db, tbl, newAttachEngine, targetHost?.id || null);
-                        setNewAttachTable("");
-                      }}
-                      className="flex items-center gap-1"
-                    >
-                      <input
-                        type="text"
-                        value={newAttachTable}
-                        onChange={(e) => setNewAttachTable(e.target.value)}
-                        placeholder="db.table"
-                        className="flex-1 min-w-0 px-2 py-1 text-[11px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
-                      />
-                      <select
-                        value={newAttachEngine}
-                        onChange={(e) => setNewAttachEngine(e.target.value)}
-                        className="px-1.5 py-1 text-[10px] bg-(--color-bg-primary) border border-(--color-border) rounded text-(--color-text-primary) focus:outline-none cursor-pointer"
-                      >
-                        <option value={DATA_SOURCE_TYPES.SPARK}>⚡ Spark</option>
-                        <option value={DATA_SOURCE_TYPES.DORIS}>🐬 Doris</option>
-                      </select>
-                      <button
-                        type="submit"
-                        className="p-1 rounded bg-(--color-accent) text-white hover:opacity-90 cursor-pointer"
-                        title="Attach compute to table"
-                      >
-                        <Plus size={12} />
-                      </button>
-                    </form>
-
-                    {attachedEntries.length === 0 ? (
-                      <div className="text-[11px] text-(--color-text-muted) italic text-center py-2">
-                        No tables pinned. Hover a table in Schema Explorer or add db.table above.
-                      </div>
-                    ) : (
-                      <div className="space-y-1 max-h-44 overflow-y-auto">
-                        {attachedEntries.map(([key, info]) => {
-                          const isEntryDoris = info.engine === DATA_SOURCE_TYPES.DORIS;
-                          return (
-                            <div
-                              key={key}
-                              className="flex items-center justify-between gap-1.5 px-2 py-1 rounded border border-(--color-border)/50 bg-(--color-bg-primary)/30 text-[11px]"
-                            >
-                              <span className="truncate font-mono text-(--color-text-primary)" title={key}>
-                                {key}
-                              </span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const nextEng = isEntryDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
-                                    const targetHost = resolveHostForEngine(nextEng, hosts);
-                                    setTableCompute(info.db || "", info.table || key, nextEng, targetHost?.id || null);
-                                  }}
-                                  className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border cursor-pointer transition-colors ${
-                                    isEntryDoris
-                                      ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
-                                      : "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
-                                  }`}
-                                  title="Click to switch attached engine"
-                                >
-                                  {isEntryDoris ? "Doris" : "Spark"}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => removeTableCompute(key)}
-                                  className="p-0.5 text-(--color-text-muted) hover:text-rose-400 cursor-pointer"
-                                  title="Detach compute"
-                                >
-                                  <Trash2 size={11} />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
         </div>
       </div>
     </div>

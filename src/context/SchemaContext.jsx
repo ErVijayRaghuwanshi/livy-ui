@@ -3,6 +3,7 @@ import { useLivy } from "./LivyContext";
 import { SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
 import * as livyApi from "../services/livyApi";
 import * as dorisApi from "../services/dorisApi";
+import * as duckdbApi from "../services/duckdbApi";
 
 const SchemaContext = createContext(null);
 
@@ -15,9 +16,12 @@ export function SchemaProvider({ children }) {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const isDoris = activeHost?.type === DATA_SOURCE_TYPES.DORIS;
-  const isSpark = !isDoris;
+  const isDuckDB = activeHost?.type === DATA_SOURCE_TYPES.DUCKDB;
+  const isSpark = !isDoris && !isDuckDB;
 
-  const isReady = isDoris
+  const isReady = isDuckDB
+    ? isServerReachable !== false
+    : isDoris
     ? isServerReachable !== false
     : sessionState === SESSION_STATES.IDLE && sessionId !== null;
 
@@ -36,7 +40,10 @@ export function SchemaProvider({ children }) {
     inFlightRef.current.add("_dbs");
     setLoading((p) => ({ ...p, _dbs: true }));
     try {
-      if (isDoris) {
+      if (isDuckDB) {
+        const dbs = await duckdbApi.getDuckDBDatabases(activeHost);
+        setDatabases(dbs);
+      } else if (isDoris) {
         const dbs = await dorisApi.getDorisDatabases(activeHost);
         setDatabases(dbs);
       } else {
@@ -52,7 +59,7 @@ export function SchemaProvider({ children }) {
       inFlightRef.current.delete("_dbs");
       setLoading((p) => ({ ...p, _dbs: false }));
     }
-  }, [sessionId, isReady, isDoris, activeHost]);
+  }, [sessionId, isReady, isDoris, isDuckDB, activeHost]);
 
   const loadTables = useCallback(async (db, force = false) => {
     if (!isReady) return;
@@ -60,7 +67,10 @@ export function SchemaProvider({ children }) {
     inFlightRef.current.add(`db:${db}`);
     setLoading((p) => ({ ...p, [db]: true }));
     try {
-      if (isDoris) {
+      if (isDuckDB) {
+        const tbls = await duckdbApi.getDuckDBTables(db, activeHost);
+        setTables((p) => ({ ...p, [db]: tbls }));
+      } else if (isDoris) {
         const tbls = await dorisApi.getDorisTables(db, activeHost);
         setTables((p) => ({ ...p, [db]: tbls }));
       } else {
@@ -83,7 +93,7 @@ export function SchemaProvider({ children }) {
       inFlightRef.current.delete(`db:${db}`);
       setLoading((p) => ({ ...p, [db]: false }));
     }
-  }, [sessionId, isReady, isDoris, activeHost]);
+  }, [sessionId, isReady, isDoris, isDuckDB, activeHost]);
 
   const loadColumns = useCallback(async (db, table, force = false) => {
     const key = `${db}.${table}`;
@@ -92,7 +102,10 @@ export function SchemaProvider({ children }) {
     inFlightRef.current.add(`col:${key}`);
     setLoading((p) => ({ ...p, [key]: true }));
     try {
-      if (isDoris) {
+      if (isDuckDB) {
+        const cols = await duckdbApi.getDuckDBColumns(db, table, activeHost);
+        setColumns((p) => ({ ...p, [key]: cols }));
+      } else if (isDoris) {
         const cols = await dorisApi.getDorisColumns(db, table, activeHost);
         setColumns((p) => ({ ...p, [key]: cols }));
       } else {
@@ -118,7 +131,7 @@ export function SchemaProvider({ children }) {
       inFlightRef.current.delete(`col:${key}`);
       setLoading((p) => ({ ...p, [key]: false }));
     }
-  }, [sessionId, isReady, isDoris, activeHost]);
+  }, [sessionId, isReady, isDoris, isDuckDB, activeHost]);
 
   const refreshDatabase = useCallback((db) => {
     return loadTables(db, true);

@@ -269,8 +269,9 @@ button,
 .dg-sticky-index-cell {
   position: sticky;
   left: 0;
-  z-index: 10;
-  background-color: var(--color-bg-secondary);
+  z-index: 15;
+  background-color: var(--color-bg-secondary) !important;
+  overflow: hidden;
 }
 
 .dg-sticky-index-header {

@@ -1,8 +1,16 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AlertCircle, Loader2, Table, CheckCircle2, Ban, Clock, FileText, Copy, Check, Download, Search, X, FilterX, Hash, Type, Calendar, ToggleLeft, Binary, List, Braces, ChevronDown, Trash2, Plus, History, Workflow, FileSpreadsheet } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
+import { useLivy } from "../context/LivyContext";
+import { useSchema } from "../context/SchemaContext";
+import { useToast } from "./Toast";
+import { materializeRowsInDuckDB } from "../services/duckdbApi";
+import { DATA_SOURCE_TYPES } from "../utils/constants";
+import { resolveHostForEngine } from "../utils/tableCompute";
+import { resolveTabEffectiveCompute } from "../utils/computeResolver";
 import ExplainPlanView, { isExplainResult, extractPlanText } from "./ExplainPlanView";
 import PinToDashboardButton from "./dashboard/PinToDashboardButton";
+import EChartBox, { ECHART_PALETTE } from "./dashboard/EChartBox";
 import { useViewport } from "../hooks/useViewport";
 
 export function getColumnType(field) {
@@ -1047,15 +1055,37 @@ function estimateInitialColumnWidths(data) {
 }
 
 function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
+  const { addFile, activeFile } = useSqlFiles();
+  const { hosts, setTabCompute, isDuckDB, activeHost, tabComputeMap, tableComputeMap, intentMemory } = useLivy();
+  const { refreshSchema } = useSchema();
+  const { addToast } = useToast();
+  const [sendingToDuckDB, setSendingToDuckDB] = useState(false);
+  const effectiveCompute = useMemo(
+    () =>
+      resolveTabEffectiveCompute({
+        file: activeFile,
+        sql: sql || "",
+        tabComputeMap,
+        tableComputeMap,
+        intentMemory,
+        hosts,
+        activeHost,
+      }),
+    [activeFile, sql, tabComputeMap, tableComputeMap, intentMemory, hosts, activeHost]
+  );
+  const isDuckDBCompute = isDuckDB || effectiveCompute?.engine === DATA_SOURCE_TYPES.DUCKDB;
   const isExplain = useMemo(() => isExplainResult(data, sql), [data, sql]);
   const planText = useMemo(() => (isExplain ? extractPlanText(data) : ""), [isExplain, data]);
   const [viewMode, setViewMode] = useState(() => (isExplain ? "plan" : "table"));
+  const [chartXCol, setChartXCol] = useState("");
+  const [chartYCol, setChartYCol] = useState("__count__");
+  const [chartLimit, setChartLimit] = useState(50);
 
   useEffect(() => {
     if (isExplain) {
       setViewMode("plan");
     } else {
-      setViewMode("table");
+      setViewMode((prev) => (prev === "plan" || prev === "visual" ? "table" : prev));
     }
   }, [isExplain, data]);
 
@@ -1316,7 +1346,17 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-(--color-text-primary) border-b-2 border-(--color-accent) bg-(--color-bg-primary)/40 hover:bg-(--color-bg-primary)/60 transition-colors h-full cursor-pointer"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="text-(--color-accent)"><path fill="currentColor" fillRule="evenodd" d="M1 1.75A.75.75 0 0 1 1.75 1h12.5a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75H1.75a.75.75 0 0 1-.75-.75zm1.5.75v2.5h11V2.5zm0 4v2.5h11V6.5zm0 4v3h11v-3z" clipRule="evenodd"></path></svg>
-              {activeWidth >= 380 && <span>Table</span>}
+              {activeWidth >= 380 && (
+                <span>
+                  {viewMode === "bar"
+                    ? "Bar Chart"
+                    : viewMode === "line"
+                    ? "Line Chart"
+                    : viewMode === "pie"
+                    ? "Pie Chart"
+                    : "Table"}
+                </span>
+              )}
               <ChevronDown size={10} className={`text-(--color-text-muted) transition-transform duration-200 ${viewDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
           </div>
@@ -1350,14 +1390,14 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               )}
 
               <button 
-                onClick={() => setViewDropdownOpen(false)}
+                onClick={() => { setViewMode("table"); setViewDropdownOpen(false); }}
                 className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2">
                   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="text-(--color-accent)"><path fill="currentColor" fillRule="evenodd" d="M1 1.75A.75.75 0 0 1 1.75 1h12.5a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75H1.75a.75.75 0 0 1-.75-.75zm1.5.75v2.5h11V2.5zm0 4v2.5h11V6.5zm0 4v3h11v-3z" clipRule="evenodd"></path></svg>
                   <span>Table View</span>
                 </div>
-                <Check size={12} className="text-(--color-accent)" />
+                {viewMode === "table" && <Check size={12} className="text-(--color-accent)" />}
               </button>
               
               <div className="h-px bg-(--color-border) my-1" />
@@ -1367,25 +1407,36 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               </div>
 
               <button 
-                disabled 
-                className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-muted) hover:bg-(--color-bg-tertiary)/30 transition-colors cursor-not-allowed opacity-60"
+                onClick={() => { setViewMode("bar"); setViewDropdownOpen(false); }}
+                className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-(--color-text-muted)"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-sky-400"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                   <span>Bar Chart</span>
                 </div>
-                <span className="text-[9px] bg-(--color-bg-primary) border border-(--color-border) px-1 rounded-sm text-(--color-text-muted)">Soon</span>
+                {viewMode === "bar" && <Check size={12} className="text-(--color-accent)" />}
               </button>
 
               <button 
-                disabled 
-                className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-muted) hover:bg-(--color-bg-tertiary)/30 transition-colors cursor-not-allowed opacity-60"
+                onClick={() => { setViewMode("line"); setViewDropdownOpen(false); }}
+                className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-(--color-text-muted)"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-400"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                   <span>Line Chart</span>
                 </div>
-                <span className="text-[9px] bg-(--color-bg-primary) border border-(--color-border) px-1 rounded-sm text-(--color-text-muted)">Soon</span>
+                {viewMode === "line" && <Check size={12} className="text-(--color-accent)" />}
+              </button>
+
+              <button 
+                onClick={() => { setViewMode("pie"); setViewDropdownOpen(false); }}
+                className="flex items-center justify-between w-full text-left px-3 py-2 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-400"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                  <span>Pie Chart</span>
+                </div>
+                {viewMode === "pie" && <Check size={12} className="text-(--color-accent)" />}
               </button>
             </div>
           )}
@@ -1520,6 +1571,44 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
                   }}
                   hideText={activeWidth < 520}
                 />
+                {!isDuckDBCompute && rows.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={sendingToDuckDB}
+                    onClick={async () => {
+                      setSendingToDuckDB(true);
+                      try {
+                        const tableName = `result_${Date.now().toString().slice(-4)}`;
+                        const duckHost = resolveHostForEngine(DATA_SOURCE_TYPES.DUCKDB, hosts);
+                        const meta = await materializeRowsInDuckDB({
+                          tableName,
+                          rows,
+                          storageMode: duckHost?.storageMode || "memory",
+                          dbName: duckHost?.dbName || "livy_local.duckdb",
+                        });
+                        const newFile = await addFile({
+                          name: `${meta.tableName}.duckdb.sql`,
+                          content: `-- Loaded ${meta.rowCount} rows into in-browser DuckDB\nSELECT * FROM "${meta.tableName}" LIMIT 100;\n`,
+                          target: "browser",
+                        });
+                        if (newFile) {
+                          setTabCompute(newFile, DATA_SOURCE_TYPES.DUCKDB, duckHost?.id || null, "manual");
+                        }
+                        if (isDuckDB) refreshSchema();
+                        addToast("success", `Loaded ${meta.rowCount} rows into DuckDB table "${meta.tableName}"`, null, "DuckDB");
+                      } catch (err) {
+                        addToast("error", err?.message || "Failed to load rows into DuckDB", null, "DuckDB");
+                      } finally {
+                        setSendingToDuckDB(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 h-7 px-2 rounded text-[11px] font-medium bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                    title="Materialize these rows into an in-browser DuckDB table for local SQL slicing"
+                  >
+                    <span>🦆</span>
+                    {activeWidth >= 520 && <span>{sendingToDuckDB ? "Loading…" : "Query in DuckDB"}</span>}
+                  </button>
+                )}
               </>
             );
           })()}
@@ -1568,6 +1657,144 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
         </div>
       </div>
 
+      {viewMode === "bar" || viewMode === "line" || viewMode === "pie" ? (
+        (() => {
+          const colNames = fields.map((f) => f.name || String(f));
+          const numericCols = colNames.filter((_, idx) => {
+            const t = (columnTypes[idx] || "").toLowerCase();
+            return t.includes("int") || t.includes("double") || t.includes("float") || t.includes("decimal") || t.includes("number") || t.includes("bigint");
+          });
+          const effectiveX = chartXCol && colNames.includes(chartXCol) ? chartXCol : (colNames.find((c) => !numericCols.includes(c)) || colNames[0] || "");
+          const effectiveY = chartYCol === "__count__" || (chartYCol && colNames.includes(chartYCol))
+            ? chartYCol
+            : (numericCols[0] || "__count__");
+
+          const sampleRows = filteredRows.slice(0, chartLimit);
+          const aggMap = new Map();
+          for (const r of sampleRows) {
+            const xVal = r[effectiveX] === null || r[effectiveX] === undefined ? "null" : String(r[effectiveX]);
+            const yVal = effectiveY === "__count__" ? 1 : (Number(r[effectiveY]) || 0);
+            aggMap.set(xVal, (aggMap.get(xVal) || 0) + yVal);
+          }
+          const categories = Array.from(aggMap.keys());
+          const values = Array.from(aggMap.values());
+
+          const getChartOption = (tokens) => {
+            if (viewMode === "pie") {
+              return {
+                color: ECHART_PALETTE,
+                tooltip: { trigger: "item" },
+                legend: { type: "scroll", bottom: 4, textStyle: { color: tokens.textMuted, fontSize: 11 } },
+                series: [
+                  {
+                    type: "pie",
+                    radius: ["35%", "68%"],
+                    center: ["50%", "46%"],
+                    itemStyle: { borderRadius: 4, borderColor: tokens.bgPrimary, borderWidth: 1 },
+                    label: { color: tokens.textPrimary, fontSize: 11 },
+                    data: categories.map((name, idx) => ({ name, value: values[idx] })),
+                  },
+                ],
+              };
+            }
+            return {
+              color: ECHART_PALETTE,
+              tooltip: { trigger: "axis" },
+              grid: { left: 48, right: 20, top: 24, bottom: 38, containLabel: true },
+              xAxis: {
+                type: "category",
+                data: categories,
+                axisLabel: { color: tokens.textMuted, fontSize: 10 },
+                axisLine: { lineStyle: { color: tokens.border } },
+              },
+              yAxis: {
+                type: "value",
+                axisLabel: { color: tokens.textMuted, fontSize: 10 },
+                splitLine: { lineStyle: { color: tokens.border, type: "dashed" } },
+              },
+              series: [
+                {
+                  name: effectiveY === "__count__" ? "Row Count" : effectiveY,
+                  type: viewMode,
+                  smooth: viewMode === "line",
+                  data: values,
+                  itemStyle: { borderRadius: viewMode === "bar" ? [4, 4, 0, 0] : 0 },
+                },
+              ],
+            };
+          };
+
+          return (
+            <div className="flex-1 flex flex-col min-h-0 bg-(--color-bg-primary)/30">
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-(--color-border)/60 bg-(--color-bg-secondary) text-[11px] flex-wrap shrink-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex rounded-md border border-(--color-border) bg-(--color-bg-primary) p-0.5">
+                    {["bar", "line", "pie"].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setViewMode(t)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold capitalize cursor-pointer transition-colors ${
+                          viewMode === t
+                            ? "bg-(--color-accent) text-white"
+                            : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-1 text-(--color-text-muted)">
+                    <span>X:</span>
+                    <select
+                      value={effectiveX}
+                      onChange={(e) => setChartXCol(e.target.value)}
+                      className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) outline-none cursor-pointer"
+                    >
+                      {colNames.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 text-(--color-text-muted)">
+                    <span>Y:</span>
+                    <select
+                      value={effectiveY}
+                      onChange={(e) => setChartYCol(e.target.value)}
+                      className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) outline-none cursor-pointer"
+                    >
+                      <option value="__count__">Row Count</option>
+                      {numericCols.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 text-(--color-text-muted)">
+                    <span>Sample:</span>
+                    <select
+                      value={chartLimit}
+                      onChange={(e) => setChartLimit(Number(e.target.value))}
+                      className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) outline-none cursor-pointer"
+                    >
+                      <option value={25}>25 rows</option>
+                      <option value={50}>50 rows</option>
+                      <option value={100}>100 rows</option>
+                      <option value={500}>500 rows</option>
+                    </select>
+                  </label>
+                </div>
+                <span className="text-[10px] text-(--color-text-muted)">
+                  {categories.length} groups · {sampleRows.length} rows sampled
+                </span>
+              </div>
+              <div className="flex-1 min-h-0 p-2">
+                <EChartBox className="w-full h-full" getOption={getChartOption} />
+              </div>
+            </div>
+          );
+        })()
+      ) : (
+      <>
       {/* Table Header Wrapper (Scrolls horizontally, hidden scrollbars) */}
       <div 
         ref={headerScrollRef} 
@@ -1768,7 +1995,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
                   return (
                     <td
                       key={ci}
-                      className="px-3 py-1.5 text-(--color-text-primary) truncate font-mono border-r border-(--color-border)/35"
+                      className="px-3 py-1.5 text-(--color-text-primary) truncate overflow-hidden font-mono border-r border-(--color-border)/35"
                       title={cellValue}
                     >
                       {cellContent}
@@ -1783,6 +2010,8 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
           </tbody>
         </table>
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -44,17 +44,9 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
     e.stopPropagation();
     const key = getTabComputeKey(file);
     const currentPin = tabComputeMap?.[key]?.engine || null;
-    const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
-    const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
-
-    let nextEngine = null;
-    if (!currentPin) {
-      nextEngine = primary;
-    } else if (currentPin === primary) {
-      nextEngine = secondary;
-    } else {
-      nextEngine = null;
-    }
+    const order = [DATA_SOURCE_TYPES.SPARK, DATA_SOURCE_TYPES.DORIS, DATA_SOURCE_TYPES.DUCKDB];
+    const idx = currentPin ? order.indexOf(currentPin) : -1;
+    const nextEngine = idx === -1 ? order[0] : idx + 1 < order.length ? order[idx + 1] : null;
 
     if (!nextEngine) {
       setTabCompute(file, null);
@@ -356,23 +348,27 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
               const isManual = eff.source === "manual";
               const isSmart = eff.source === "learned" || eff.source === "dialect" || eff.source === "table";
               const isEffDoris = eff.engine === DATA_SOURCE_TYPES.DORIS;
+              const isEffDuckDB = eff.engine === DATA_SOURCE_TYPES.DUCKDB;
+              const effLabel = isEffDuckDB ? "DuckDB" : isEffDoris ? "Doris" : "Spark";
 
               if (isManual || isSmart) {
                 return (
                   <button
                     type="button"
                     onClick={(e) => cycleTabCompute(e, file)}
-                    title={`${isManual ? "Pinned" : "Smart"}: ${isEffDoris ? "Doris" : "Spark"} (${eff.reason}) · Click to switch`}
+                    title={`${isManual ? "Pinned" : "Smart"}: ${effLabel} (${eff.reason}) · Click to switch`}
                     className={`inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold shrink-0 cursor-pointer transition-colors ${
                       isManual ? "border" : "border border-dashed opacity-80 hover:opacity-100"
                     } ${
-                      isEffDoris
+                      isEffDuckDB
+                        ? "bg-yellow-500/12 text-yellow-400 border-yellow-500/30 hover:bg-yellow-500/20"
+                        : isEffDoris
                         ? "bg-emerald-500/12 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
                         : "bg-amber-500/12 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
                     }`}
                   >
                     {isSmart && <Sparkles size={9} className="shrink-0" />}
-                    <span>{isEffDoris ? "Doris" : "Spark"}</span>
+                    <span>{effLabel}</span>
                   </button>
                 );
               }
@@ -381,7 +377,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
                 <button
                   type="button"
                   onClick={(e) => cycleTabCompute(e, file)}
-                  title="Auto compute (uses global/smart) · Click to pin Spark or Doris to this tab"
+                  title="Auto compute (uses global/smart) · Click to pin Spark, Doris, or DuckDB to this tab"
                   className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-(--color-text-muted) hover:text-(--color-accent) hover:bg-(--color-bg-tertiary) transition-opacity shrink-0 cursor-pointer"
                 >
                   <Cpu size={10} />

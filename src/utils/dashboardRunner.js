@@ -4,6 +4,7 @@ import { resolveHostForEngine } from "./tableCompute.js";
 import { resolveTimeRangeBounds } from "./dashboardSchema.js";
 import * as livyApi from "../services/livyApi.js";
 import * as dorisApi from "../services/dorisApi.js";
+import * as duckdbApi from "../services/duckdbApi.js";
 
 function formatTimeFilterExpr(col, formatArg, bounds) {
   if (!col || bounds.isAll) return "1=1";
@@ -155,6 +156,7 @@ export async function runDashboardWidgetQuery({
   widget,
   parameters = {},
   timeRange = null,
+  dashboardCompute = null,
   hosts = [],
   activeHost,
   sessionId,
@@ -168,8 +170,15 @@ export async function runDashboardWidgetQuery({
 
   const sql = interpolateDashboardSql(rawSql, parameters, timeRange);
   const requestedEngine = widget?.compute?.engine;
-  let targetEngine =
-    requestedEngine && requestedEngine !== "auto" ? requestedEngine : null;
+  const dashEngine = dashboardCompute?.engine;
+  const dashOverride = Boolean(dashboardCompute?.overrideWidgets && dashEngine && dashEngine !== "auto");
+  let targetEngine = dashOverride
+    ? dashEngine
+    : requestedEngine && requestedEngine !== "auto"
+    ? requestedEngine
+    : dashEngine && dashEngine !== "auto"
+    ? dashEngine
+    : null;
 
   if (!targetEngine) {
     const detected = detectSqlDialectIntent(sql, "");
@@ -177,16 +186,43 @@ export async function runDashboardWidgetQuery({
       targetEngine = detected.engine;
     } else {
       targetEngine =
-        activeHost?.type === DATA_SOURCE_TYPES.DORIS || activeHost?.engine === "doris"
+        activeHost?.type === DATA_SOURCE_TYPES.DUCKDB || activeHost?.engine === "duckdb"
+          ? DATA_SOURCE_TYPES.DUCKDB
+          : activeHost?.type === DATA_SOURCE_TYPES.DORIS || activeHost?.engine === "doris"
           ? DATA_SOURCE_TYPES.DORIS
           : DATA_SOURCE_TYPES.SPARK;
     }
   }
 
+  const preferredHostId =
+    requestedEngine && requestedEngine !== "auto"
+      ? widget?.compute?.hostId
+      : dashboardCompute?.hostId || widget?.compute?.hostId;
   const targetHost =
-    resolveHostForEngine(targetEngine, hosts, widget?.compute?.hostId) || activeHost;
+    resolveHostForEngine(targetEngine, hosts, preferredHostId) || activeHost;
 
   const start = performance.now();
+
+  if (targetEngine === DATA_SOURCE_TYPES.DUCKDB) {
+    const res = await duckdbApi.executeDuckDBQuery({
+      storageMode: targetHost?.storageMode || "memory",
+      dbName: targetHost?.dbName || "livy_local.duckdb",
+      database: widget?.compute?.database || targetHost?.database || "",
+      sql,
+      signal,
+    });
+    const payload = res?.data?.["application/json"] || {};
+    const fields = Array.isArray(payload.schema?.fields) ? payload.schema.fields : [];
+    const rawRows = Array.isArray(payload.data) ? payload.data : [];
+    return {
+      fields,
+      rows: rawRows.slice(0, 500),
+      rowCount: rawRows.length,
+      executionTimeMs: Math.round(res?.elapsed || performance.now() - start),
+      engine: DATA_SOURCE_TYPES.DUCKDB,
+      updatedAt: new Date().toISOString(),
+    };
+  }
 
   if (targetEngine === DATA_SOURCE_TYPES.DORIS) {
     if (!targetHost) {

@@ -23,6 +23,7 @@ import { useLivy } from "../context/LivyContext";
 import { v4 as uuidv4 } from "uuid";
 import { COMMON_CONF_KEYS, SPARK_PRESETS, DATA_SOURCE_TYPES } from "../utils/constants";
 import { testDorisConnection } from "../services/dorisApi";
+import { testDuckDBConnection } from "../services/duckdbApi";
 
 const JAR_PRESETS = [
   {
@@ -93,6 +94,8 @@ export default function ConnectionModal({ isOpen, onClose }) {
   const [newDatabase, setNewDatabase] = useState("");
   const [newUsername, setNewUsername] = useState("root");
   const [newPassword, setNewPassword] = useState("");
+  const [newDuckStorageMode, setNewDuckStorageMode] = useState("memory");
+  const [newDuckDbName, setNewDuckDbName] = useState("livy_local.duckdb");
 
   const [editingId, setEditingId] = useState(null);
   const [editType, setEditType] = useState(DATA_SOURCE_TYPES.SPARK);
@@ -219,19 +222,28 @@ export default function ConnectionModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   const handleAdd = () => {
-    if (!newName.trim() || !newUrl.trim()) return;
+    const isDuckType = newType === DATA_SOURCE_TYPES.DUCKDB;
+    if (!newName.trim() || (!isDuckType && !newUrl.trim())) return;
     const isDorisType = newType === DATA_SOURCE_TYPES.DORIS;
     const newHost = {
       id: uuidv4(),
       type: newType,
       name: newName.trim(),
-      url: newUrl.trim(),
-      ...(isDorisType ? {
-        cluster: newCluster.trim() || "default_cluster",
-        database: newDatabase.trim(),
-        username: newUsername.trim() || "root",
-        password: newPassword,
-      } : {}),
+      ...(isDuckType
+        ? {
+            storageMode: newDuckStorageMode,
+            dbName: newDuckDbName.trim() || "livy_local.duckdb",
+            database: "main",
+          }
+        : { url: newUrl.trim() }),
+      ...(isDorisType
+        ? {
+            cluster: newCluster.trim() || "default_cluster",
+            database: newDatabase.trim(),
+            username: newUsername.trim() || "root",
+            password: newPassword,
+          }
+        : {}),
     };
     addHost(newHost);
     setNewName("");
@@ -276,6 +288,27 @@ export default function ConnectionModal({ isOpen, onClose }) {
     setTestStatus((prev) => ({ ...prev, [hostId]: "loading" }));
     setTestErrorMessage((prev) => ({ ...prev, [hostId]: "" }));
     const startTime = performance.now();
+
+    if (host.type === DATA_SOURCE_TYPES.DUCKDB) {
+      try {
+        const res = await testDuckDBConnection(host);
+        const latency = Math.round(performance.now() - startTime);
+        if (res.success) {
+          setTestStatus((prev) => ({ ...prev, [hostId]: "success" }));
+          setLatencies((prev) => ({ ...prev, [hostId]: latency }));
+        } else {
+          setTestStatus((prev) => ({ ...prev, [hostId]: "error" }));
+          setTestErrorMessage((prev) => ({
+            ...prev,
+            [hostId]: res.error || "DuckDB initialization failed",
+          }));
+        }
+      } catch (err) {
+        setTestStatus((prev) => ({ ...prev, [hostId]: "error" }));
+        setTestErrorMessage((prev) => ({ ...prev, [hostId]: err.message }));
+      }
+      return;
+    }
 
     if (host.type === DATA_SOURCE_TYPES.DORIS) {
       try {
@@ -663,6 +696,17 @@ export default function ConnectionModal({ isOpen, onClose }) {
                       >
                         🐬 Doris (FE HTTP)
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewType(DATA_SOURCE_TYPES.DUCKDB)}
+                        className={`px-2 py-0.5 text-[10px] font-bold rounded-md transition-all ${
+                          newType === DATA_SOURCE_TYPES.DUCKDB
+                            ? "bg-yellow-500/20 text-yellow-400 shadow-xs"
+                            : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                        }`}
+                      >
+                        🦆 DuckDB (WASM)
+                      </button>
                     </div>
                   </div>
 
@@ -670,20 +714,47 @@ export default function ConnectionModal({ isOpen, onClose }) {
                     <input
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
-                      placeholder={newType === DATA_SOURCE_TYPES.DORIS ? "Label (e.g., Local Doris Cluster)" : "Label (e.g., Localhost Cluster)"}
+                      placeholder={
+                        newType === DATA_SOURCE_TYPES.DUCKDB
+                          ? "Label (e.g., DuckDB OPFS)"
+                          : newType === DATA_SOURCE_TYPES.DORIS
+                          ? "Label (e.g., Local Doris Cluster)"
+                          : "Label (e.g., Localhost Cluster)"
+                      }
                       onKeyDown={(e) => e.key === "Enter" && handleAdd()}
                       className="flex-1 bg-(--color-bg-primary)/70 border border-(--color-border) rounded-lg px-3 py-2 text-xs text-(--color-text-primary) outline-none focus:border-(--color-accent) placeholder:text-(--color-text-muted)/80 font-medium"
                     />
-                    <input
-                      value={newUrl}
-                      onChange={(e) => setNewUrl(e.target.value)}
-                      placeholder={newType === DATA_SOURCE_TYPES.DORIS ? "http://localhost:8030" : "http://localhost:8998"}
-                      onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                      className="flex-[2] bg-(--color-bg-primary)/70 border border-(--color-border) rounded-lg px-3 py-2 text-xs text-(--color-text-primary) font-mono outline-none focus:border-(--color-accent) placeholder:text-(--color-text-muted)/80"
-                    />
+                    {newType !== DATA_SOURCE_TYPES.DUCKDB ? (
+                      <input
+                        value={newUrl}
+                        onChange={(e) => setNewUrl(e.target.value)}
+                        placeholder={newType === DATA_SOURCE_TYPES.DORIS ? "http://localhost:8030" : "http://localhost:8998"}
+                        onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+                        className="flex-[2] bg-(--color-bg-primary)/70 border border-(--color-border) rounded-lg px-3 py-2 text-xs text-(--color-text-primary) font-mono outline-none focus:border-(--color-accent) placeholder:text-(--color-text-muted)/80"
+                      />
+                    ) : (
+                      <div className="flex-[2] flex gap-2">
+                        <select
+                          value={newDuckStorageMode}
+                          onChange={(e) => setNewDuckStorageMode(e.target.value)}
+                          className="bg-(--color-bg-primary)/70 border border-(--color-border) rounded-lg px-2.5 py-2 text-xs text-(--color-text-primary) outline-none focus:border-(--color-accent)"
+                        >
+                          <option value="memory">In-Memory (:memory:)</option>
+                          <option value="opfs">Persistent (OPFS)</option>
+                        </select>
+                        {newDuckStorageMode === "opfs" && (
+                          <input
+                            value={newDuckDbName}
+                            onChange={(e) => setNewDuckDbName(e.target.value)}
+                            placeholder="livy_local.duckdb"
+                            className="flex-1 bg-(--color-bg-primary)/70 border border-(--color-border) rounded-lg px-2.5 py-2 text-xs text-(--color-text-primary) font-mono outline-none focus:border-(--color-accent)"
+                          />
+                        )}
+                      </div>
+                    )}
                     <button
                       onClick={handleAdd}
-                      disabled={!newName.trim() || !newUrl.trim()}
+                      disabled={!newName.trim() || (newType !== DATA_SOURCE_TYPES.DUCKDB && !newUrl.trim())}
                       className="flex items-center gap-1.5 px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-colors dg-spring-btn shrink-0"
                     >
                       <Plus size={14} />

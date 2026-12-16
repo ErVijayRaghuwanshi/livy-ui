@@ -25,16 +25,44 @@ import {
   Database,
   ArrowRight,
   LayoutDashboard,
+  FileSpreadsheet,
+  Table2,
+  Layers,
 } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
+import { useLivy } from "../context/LivyContext";
+import { useSchema } from "../context/SchemaContext";
 import { useToast } from "./Toast";
 import WorkspaceModal from "./WorkspaceModal";
 import { createDefaultDashboard, isDashboardFile, serializeDashboardContent } from "../utils/dashboardSchema";
+import { isDataFileName, getFileCategory } from "../services/fileSystemService";
+import {
+  mountDataFileInDuckDB,
+  buildStarterQueryForDataFile,
+  listMountedDuckDBFiles,
+  hydrateDuckDBFilesMetadata,
+  unmountDuckDBFile,
+  getDataFileFormat,
+} from "../services/duckdbApi";
+import { DATA_SOURCE_TYPES } from "../utils/constants";
+import { resolveHostForEngine } from "../utils/tableCompute";
 
 function FileItemIcon({ fileName = "", isActive = false, isOpen = false, size = 13 }) {
   const lower = fileName.toLowerCase();
   if (isDashboardFile(lower)) {
     return <LayoutDashboard size={size} className={`shrink-0 ${isActive ? "text-indigo-400" : isOpen ? "text-indigo-400/85" : "text-indigo-400/65"}`} />;
+  }
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+    return <FileSpreadsheet size={size} className={`shrink-0 ${isActive ? "text-emerald-400" : "text-emerald-400/75"}`} />;
+  }
+  if (lower.endsWith(".csv") || lower.endsWith(".tsv")) {
+    return <Table2 size={size} className={`shrink-0 ${isActive ? "text-teal-400" : "text-teal-400/75"}`} />;
+  }
+  if (lower.endsWith(".parquet")) {
+    return <Layers size={size} className={`shrink-0 ${isActive ? "text-yellow-400" : "text-yellow-400/75"}`} />;
+  }
+  if (lower.endsWith(".duckdb") || lower.endsWith(".db")) {
+    return <Database size={size} className={`shrink-0 ${isActive ? "text-amber-400" : "text-amber-400/75"}`} />;
   }
   if (lower.endsWith(".md")) {
     return <FileText size={size} className={`shrink-0 ${isActive ? "text-sky-400" : isOpen ? "text-sky-400/80" : "text-sky-400/60"}`} />;
@@ -91,8 +119,19 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
   } = useSqlFiles();
 
   const { addToast } = useToast();
+  const { hosts, setTabCompute, isDuckDB } = useLivy();
+  const { refreshSchema } = useSchema();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [fileCategoryFilter, setFileCategoryFilter] = useState("all"); // "all" | "code" | "data"
+  const [dataFiles, setDataFiles] = useState(() => listMountedDuckDBFiles());
+  const dataFileInputRef = useRef(null);
+
+  useEffect(() => {
+    hydrateDuckDBFilesMetadata().then((list) => {
+      if (list.length > 0) setDataFiles(list);
+    });
+  }, []);
   const [selectedFileId, setSelectedFileId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState("");
@@ -106,7 +145,21 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
   const [expandedSections, setExpandedSections] = useState({
     workspace: true,
     browser: true,
+    dataFiles: true,
   });
+
+  const [expandedGroups, setExpandedGroups] = useState({
+    sql: true,
+    dashboard: true,
+    docs: true,
+  });
+
+  const toggleGroup = (groupId) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
 
   const toggleSection = (section) => {
     setExpandedSections((prev) => ({
@@ -295,17 +348,236 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
     return expandedFolders[folderPath] !== false; // Default expanded
   };
 
+  const handleOpenDataFile = async (fileObj, { registerTable = false } = {}) => {
+    try {
+      const duckHost = resolveHostForEngine(DATA_SOURCE_TYPES.DUCKDB, hosts);
+      const storageConfig = {
+        storageMode: duckHost?.storageMode || "memory",
+        dbName: duckHost?.dbName || "livy_local.duckdb",
+      };
+
+      let meta = null;
+      if (fileObj.rawFile || fileObj.fileHandle || fileObj.buffer) {
+        meta = await mountDataFileInDuckDB({
+          name: fileObj.name,
+          file: fileObj.rawFile || null,
+          fileHandle: fileObj.fileHandle || null,
+          buffer: fileObj.buffer || null,
+          registerTable: registerTable || getDataFileFormat(fileObj.name) === "excel",
+          ...storageConfig,
+        });
+      } else {
+        // Already persisted in IndexedDB: ensure DuckDB is initialized (which restores IDB files)
+        const { initDuckDB } = await import("../services/duckdbApi");
+        await initDuckDB(storageConfig);
+        meta = listMountedDuckDBFiles().find((f) => f.name === fileObj.name) || {
+          virtualPath: fileObj.name,
+          name: fileObj.name,
+          tableName: fileObj.tableName || null,
+          registeredTables: fileObj.tableName ? [fileObj.tableName] : [],
+        };
+      }
+      setDataFiles(listMountedDuckDBFiles());
+
+      const starterSql = buildStarterQueryForDataFile(meta.virtualPath, meta.tableName);
+      const tabBaseName = fileObj.name.replace(/\.[^/.]+$/, "");
+      const targetTabName = `${tabBaseName}.duckdb.sql`;
+      const existingTab = files.find((f) => f.name.toLowerCase() === targetTabName.toLowerCase());
+      if (existingTab) {
+        openFile(existingTab.id);
+        setTabCompute(existingTab, DATA_SOURCE_TYPES.DUCKDB, duckHost?.id || null, "manual");
+      } else {
+        const newTab = await addFile({
+          name: targetTabName,
+          content: `-- Mounted ${fileObj.name} in DuckDB\n${starterSql}`,
+          target: "browser",
+        });
+        if (newTab) {
+          setTabCompute(newTab, DATA_SOURCE_TYPES.DUCKDB, duckHost?.id || null, "manual");
+        }
+      }
+      if (isDuckDB && (registerTable || meta.registeredTables?.length > 0)) {
+        refreshSchema();
+      }
+      addToast(
+        "success",
+        meta.registeredTables?.length
+          ? `Loaded ${fileObj.name} as table "${meta.registeredTables.join(", ")}"`
+          : `Mounted ${fileObj.name} in DuckDB`,
+        null,
+        "DuckDB Dataset"
+      );
+    } catch (err) {
+      addToast("error", err?.message || `Failed to mount ${fileObj.name} in DuckDB`, null, "DuckDB Dataset");
+    }
+  };
+
+  const handleUploadDataFiles = async (fileList) => {
+    const picked = Array.from(fileList || []);
+    if (picked.length === 0) return;
+    const duckHost = resolveHostForEngine(DATA_SOURCE_TYPES.DUCKDB, hosts);
+    for (const f of picked) {
+      try {
+        const meta = await mountDataFileInDuckDB({
+          name: f.name,
+          file: f,
+          registerTable: true,
+          persist: true,
+          storageMode: duckHost?.storageMode || "memory",
+          dbName: duckHost?.dbName || "livy_local.duckdb",
+        });
+        const tblInfo = meta.registeredTables?.length
+          ? ` as table "${meta.registeredTables.join(", ")}"`
+          : "";
+        addToast("success", `Uploaded "${f.name}"${tblInfo}`, null, "Data Files");
+      } catch (err) {
+        addToast("error", err?.message || `Failed to load "${f.name}"`, null, "Data Files");
+      }
+    }
+    setDataFiles(listMountedDuckDBFiles());
+    setExpandedSections((prev) => ({ ...prev, dataFiles: true }));
+    if (isDuckDB) refreshSchema();
+  };
+
+  const handleRemoveDataFile = async (virtualPath, e) => {
+    e?.stopPropagation();
+    await unmountDuckDBFile(virtualPath);
+    setDataFiles(listMountedDuckDBFiles());
+  };
+
+  const matchesCategoryFilter = (file) => {
+    if (!file) return true;
+    if (fileCategoryFilter === "all") return true;
+    return getFileCategory(file) === fileCategoryFilter;
+  };
+
+  const filteredDataFiles = dataFiles.filter(
+    (df) => !searchQuery || df.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const visibleNonDataFiles = files.filter((f) => !f.isUntitled && getFileCategory(f) !== "data");
+  const categoryCounts = {
+    all: visibleNonDataFiles.length + dataFiles.length,
+    sql: visibleNonDataFiles.filter((f) => getFileCategory(f) === "sql").length,
+    dashboard: visibleNonDataFiles.filter((f) => getFileCategory(f) === "dashboard").length,
+    docs: visibleNonDataFiles.filter((f) => getFileCategory(f) === "docs").length,
+    data: dataFiles.length,
+  };
+
+  const FILE_GROUPS = [
+    { id: "sql", label: "SQL & Scripts", icon: FileCode, color: "text-[#ff7b72]", defaultExt: ".sql" },
+    { id: "dashboard", label: "Dashboards", icon: LayoutDashboard, color: "text-indigo-400", defaultExt: ".dashboard.json" },
+    { id: "docs", label: "Docs & Notes", icon: FileText, color: "text-sky-400", defaultExt: ".md" },
+  ];
+
+  const renderCategorizedGroups = (fileList, renderRowFn, { allowCreate = false } = {}) => {
+    const groupsToRender = FILE_GROUPS.filter((g) => {
+      if (fileCategoryFilter !== "all" && fileCategoryFilter !== g.id) return false;
+      const count = fileList.filter((f) => getFileCategory(f) === g.id).length;
+      return fileCategoryFilter === g.id || count > 0;
+    });
+
+    if (groupsToRender.length === 0) return null;
+
+    return (
+      <div className="divide-y divide-(--color-border)/25">
+        {groupsToRender.map((g) => {
+          const items = fileList.filter((f) => getFileCategory(f) === g.id);
+          const Icon = g.icon;
+          const isExpanded = searchQuery ? true : expandedGroups[g.id] !== false;
+          return (
+            <div key={g.id}>
+              <div
+                onClick={() => toggleGroup(g.id)}
+                className="flex items-center justify-between px-2.5 py-1 bg-(--color-bg-secondary)/35 hover:bg-(--color-bg-tertiary)/30 cursor-pointer select-none group"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {isExpanded ? (
+                    <ChevronDown size={11} className="text-(--color-text-muted) shrink-0" />
+                  ) : (
+                    <ChevronRight size={11} className="text-(--color-text-muted) shrink-0" />
+                  )}
+                  <Icon size={11} className={`${g.color} shrink-0`} />
+                  <span className="text-[10px] font-semibold text-(--color-text-secondary) uppercase tracking-wider truncate">
+                    {g.label}
+                  </span>
+                  <span className="px-1 py-0.2 text-[9px] bg-(--color-bg-tertiary) text-(--color-text-muted) rounded-full font-semibold shrink-0">
+                    {items.length}
+                  </span>
+                </div>
+                {allowCreate && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (g.id === "dashboard") {
+                        const dashName = `dashboard-${Date.now().toString().slice(-4)}.dashboard.json`;
+                        addFile({
+                          name: dashName,
+                          content: serializeDashboardContent(createDefaultDashboard(dashName)),
+                          target: "browser",
+                          fileType: "dashboard",
+                        });
+                      } else if (g.id === "docs") {
+                        addFile({
+                          name: `notes-${Date.now().toString().slice(-4)}.md`,
+                          content: "# Notes\n\n",
+                          target: "browser",
+                          fileType: "markdown",
+                        });
+                      } else {
+                        handleStartCreate("browser", "", "file");
+                      }
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-(--color-accent) transition-opacity cursor-pointer"
+                    title={`New ${g.label}`}
+                  >
+                    <FilePlus size={11} />
+                  </button>
+                )}
+              </div>
+              {isExpanded && (
+                <div className="py-0.5">
+                  {items.length === 0 ? (
+                    <div className="px-6 py-2 text-[11px] text-(--color-text-muted) italic">
+                      No {g.label.toLowerCase()}
+                    </div>
+                  ) : (
+                    items.map(renderRowFn)
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const filteredFiles = files.filter((file) =>
-    !file.isUntitled && (file.relativePath || file.name).toLowerCase().includes(searchQuery.toLowerCase())
+    !file.isUntitled &&
+    matchesCategoryFilter(file) &&
+    (file.relativePath || file.name).toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleFileClick = (fileId) => {
+    const target = files.find((f) => f.id === fileId);
+    if (target && (target.isDataFile || isDataFileName(target.name))) {
+      setSelectedFileId(fileId);
+      handleOpenDataFile(target);
+      return;
+    }
     setSelectedFileId(fileId);
     previewFile(fileId);
     containerRef.current?.focus();
   };
 
   const handleFileDoubleClick = (fileId) => {
+    const target = files.find((f) => f.id === fileId);
+    if (target && (target.isDataFile || isDataFileName(target.name))) {
+      handleOpenDataFile(target, { registerTable: true });
+      return;
+    }
     openFile(fileId);
   };
 
@@ -678,6 +950,7 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
     }
 
     // File Node
+    if (!matchesCategoryFilter(node)) return null;
     const file = node;
     const isSelected = selectedFileId === file.id;
     const isActive = activeTabId === file.id;
@@ -996,8 +1269,8 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
         </div>
       )}
 
-      {/* Search */}
-      <div className="px-2 py-2 border-b border-(--color-border)">
+      {/* Search & Category Filter Pills */}
+      <div className="px-2 py-2 border-b border-(--color-border) space-y-1.5">
         <div className="relative">
           <Search
             size={12}
@@ -1019,6 +1292,29 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
               <X size={12} />
             </button>
           )}
+        </div>
+        <div className="flex items-center gap-1 pt-0.5 flex-wrap">
+          {[
+            { id: "all", label: "All" },
+            { id: "sql", label: "SQL" },
+            { id: "dashboard", label: "Dashboards" },
+            { id: "docs", label: "Docs" },
+            { id: "data", label: "Data" },
+          ].map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setFileCategoryFilter(cat.id)}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+                fileCategoryFilter === cat.id
+                  ? "bg-(--color-accent)/15 text-(--color-accent) border border-(--color-accent)/30"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/50 border border-transparent"
+              }`}
+            >
+              <span>{cat.label}</span>
+              <span className="text-[9px] opacity-70">{categoryCounts[cat.id]}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -1073,14 +1369,14 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
         )}
 
         {searchQuery ? (
-          // If searching, show clean flat filtered view across both disk and browser files
+          // If searching, show categorized matches across disk and browser files
           <div className="py-1">
-            {filteredFiles.length === 0 ? (
+            {filteredFiles.length === 0 && filteredDataFiles.length === 0 ? (
               <div className="px-5 py-6 text-center text-xs text-(--color-text-muted)">
                 No files matching "{searchQuery}"
               </div>
             ) : (
-              filteredFiles.map((file) => {
+              renderCategorizedGroups(filteredFiles, (file) => {
                 const isSelected = selectedFileId === file.id;
                 const isActive = activeTabId === file.id;
                 return (
@@ -1098,14 +1394,16 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="truncate font-medium">{file.name}</span>
-                        {file.isLocalDisk ? (
-                          <span className="px-1 py-0.2 rounded text-[8px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
-                            DISK
-                          </span>
-                        ) : (
-                          <span className="px-1 py-0.2 rounded text-[8px] font-mono bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0">
-                            BROWSER
-                          </span>
+                        {workspace.isConnected && (
+                          file.isLocalDisk ? (
+                            <span className="px-1 py-0.2 rounded text-[8px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                              DISK
+                            </span>
+                          ) : (
+                            <span className="px-1 py-0.2 rounded text-[8px] font-mono bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0">
+                              BROWSER
+                            </span>
+                          )
                         )}
                       </div>
                       {file.relativePath && file.relativePath !== file.name && (
@@ -1323,13 +1621,13 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                       </button>
                     </div>
                   ) : (
-                    browserFiles.map(renderBrowserFileRow)
+                    renderCategorizedGroups(browserFiles, renderBrowserFileRow, { allowCreate: true })
                   )}
                 </div>
               )}
             </div>
           </div>
-        ) : (
+        ) : fileCategoryFilter !== "data" ? (
           // WORKSPACE DISCONNECTED: Browser Storage Files List with Folder Open Option
           <div className="flex flex-col">
             <div
@@ -1407,7 +1705,124 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                     </button>
                   </div>
                 ) : (
-                  browserFiles.map(renderBrowserFileRow)
+                  renderCategorizedGroups(browserFiles, renderBrowserFileRow, { allowCreate: true })
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {/* SECTION 3: Uploaded Data Files (DuckDB In-Browser Datasets) */}
+        {(fileCategoryFilter === "all" || fileCategoryFilter === "data") && (
+          <div
+            className="border-t border-(--color-border)/40"
+            onDragOver={(e) => {
+              if (e.dataTransfer?.types?.includes("Files")) {
+                e.preventDefault();
+              }
+            }}
+            onDrop={(e) => {
+              if (e.dataTransfer?.files?.length) {
+                e.preventDefault();
+                handleUploadDataFiles(e.dataTransfer.files);
+              }
+            }}
+          >
+            <input
+              ref={dataFileInputRef}
+              type="file"
+              multiple
+              accept=".csv,.tsv,.parquet,.xlsx,.xls,.json,.ndjson,.jsonl,.duckdb,.db"
+              onChange={(e) => {
+                handleUploadDataFiles(e.target.files);
+                e.target.value = "";
+              }}
+              className="hidden"
+            />
+            <div
+              onClick={() => toggleSection("dataFiles")}
+              className="flex items-center justify-between px-2.5 py-1.5 bg-(--color-bg-secondary)/60 hover:bg-(--color-bg-tertiary)/30 cursor-pointer select-none group"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                {expandedSections.dataFiles ? (
+                  <ChevronDown size={13} className="text-(--color-text-muted) shrink-0" />
+                ) : (
+                  <ChevronRight size={13} className="text-(--color-text-muted) shrink-0" />
+                )}
+                <Database size={12} className="text-yellow-400 shrink-0" />
+                <span className="text-[10px] font-bold text-(--color-text-secondary) uppercase tracking-wider truncate">
+                  Data Files
+                </span>
+                <span className="px-1 py-0.2 text-[9px] bg-(--color-bg-tertiary) text-(--color-text-muted) rounded-full font-semibold shrink-0">
+                  {filteredDataFiles.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dataFileInputRef.current?.click();
+                }}
+                className="p-0.5 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-yellow-400 transition-colors cursor-pointer"
+                title="Upload CSV, Parquet, Excel, JSON, or DuckDB file"
+              >
+                <Upload size={12} />
+              </button>
+            </div>
+
+            {expandedSections.dataFiles && (
+              <div className="py-1">
+                {filteredDataFiles.length === 0 ? (
+                  <div className="px-4 py-3 text-center text-[11px] text-(--color-text-muted)">
+                    <p className="mb-1.5">
+                      {searchQuery ? `No datasets matching "${searchQuery}"` : "Drop CSV, Parquet, Excel, or JSON here"}
+                    </p>
+                    {!searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => dataFileInputRef.current?.click()}
+                        className="px-2.5 py-1 text-[10px] font-semibold bg-yellow-500/15 hover:bg-yellow-500/25 text-yellow-400 border border-yellow-500/30 rounded cursor-pointer transition-colors"
+                      >
+                        Upload Dataset
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  filteredDataFiles.map((df) => (
+                      <div
+                        key={df.virtualPath}
+                        onClick={() => handleOpenDataFile(df, { registerTable: true })}
+                        className="group flex items-center justify-between gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-(--color-bg-tertiary)/60 transition-colors"
+                        title={
+                          df.tableName
+                            ? `Table: ${df.tableName} · Click to query in DuckDB`
+                            : `Click to query ${df.name} in DuckDB`
+                        }
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <FileItemIcon fileName={df.name} size={13} />
+                          <span className="truncate text-(--color-text-primary)">{df.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {df.tableName && (
+                            <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-400 font-mono truncate max-w-20" title={`DuckDB table: ${df.tableName}`}>
+                              → {df.tableName}
+                            </span>
+                          )}
+                          <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-yellow-500/10 text-yellow-400 font-mono">
+                            {df.format}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveDataFile(df.virtualPath, e)}
+                            className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-(--color-error) transition-opacity cursor-pointer"
+                            title="Unmount dataset"
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                      </div>
+                    ))
                 )}
               </div>
             )}

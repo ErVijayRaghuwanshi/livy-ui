@@ -52,11 +52,12 @@ export default function GeoMapManagerModal({ isOpen, onClose, onMapSelected }) {
       const json = JSON.parse(text);
       const baseName = file.name.replace(/\.(geo|topo)?json$/i, "");
       const id = (customId.trim() || baseName).toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-      const entry = installGeoJsonMap({
+      const entry = await installGeoJsonMap({
         id,
         name: customName.trim() || baseName,
         data: json,
         source: "upload",
+        sizeBytes: file.size,
       });
       setCustomId("");
       setCustomName("");
@@ -81,7 +82,7 @@ export default function GeoMapManagerModal({ isOpen, onClose, onMapSelected }) {
       const json = await resp.json();
       const urlBase = url.split("/").pop()?.split("?")[0]?.replace(/\.(geo|topo)?json$/i, "") || "custom_map";
       const id = (customId.trim() || urlBase).toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-      const entry = installGeoJsonMap({
+      const entry = await installGeoJsonMap({
         id,
         name: customName.trim() || urlBase,
         data: json,

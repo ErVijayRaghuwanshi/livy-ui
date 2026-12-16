@@ -12,6 +12,7 @@ import { useSchema } from "../context/SchemaContext";
 import { SESSION_STATES, STATEMENT_STATES, POLL_INTERVAL_MS, STORAGE_KEYS, DATA_SOURCE_TYPES } from "../utils/constants";
 import * as livyApi from "../services/livyApi";
 import { executeDorisQuery } from "../services/dorisApi";
+import { executeDuckDBQuery } from "../services/duckdbApi";
 import { resolveTabEffectiveCompute, getTabComputeKey } from "../utils/computeResolver";
 import { getItem } from "../utils/localStorage";
 import { SPARK_FUNCTIONS_DATA } from "../utils/spark-functions-data";
@@ -1830,7 +1831,7 @@ const SqlEditor = forwardRef(function SqlEditor({
     onCursorPositionChangeRef.current = onCursorPositionChange;
   });
 
-  const { sessionId, sessionState, isOnline, isServerReachable, isDoris, isSpark, activeHost, hosts, tableComputeMap, tabComputeMap, intentMemory, recordComputeOutcome, selectHost, refreshSession, fetchSessions } = useLivy();
+  const { sessionId, sessionState, isOnline, isServerReachable, isDoris, isDuckDB, isSpark, activeHost, hosts, tableComputeMap, tabComputeMap, intentMemory, recordComputeOutcome, selectHost, refreshSession, fetchSessions } = useLivy();
   const activeTabCompute = resolveTabEffectiveCompute({
     file: activeFile,
     tabComputeMap,
@@ -1841,10 +1842,13 @@ const SqlEditor = forwardRef(function SqlEditor({
     defaultDorisDb: activeHost?.database || "",
   });
   const effectiveTabIsDoris = activeTabCompute.engine === DATA_SOURCE_TYPES.DORIS;
+  const effectiveTabIsDuckDB = activeTabCompute.engine === DATA_SOURCE_TYPES.DUCKDB;
   const isDorisRef = useRef(effectiveTabIsDoris);
+  const isDuckDBRef = useRef(effectiveTabIsDuckDB);
   useEffect(() => {
     isDorisRef.current = effectiveTabIsDoris;
-  }, [effectiveTabIsDoris]);
+    isDuckDBRef.current = effectiveTabIsDuckDB;
+  }, [effectiveTabIsDoris, effectiveTabIsDuckDB]);
   const lastErrorEngineByTabRef = useRef({});
   const schemaContext = useSchema();
   const schemaDataRef = useRef({ databases: [], tables: {}, columns: {} });
@@ -1936,7 +1940,8 @@ const SqlEditor = forwardRef(function SqlEditor({
 
     const sql = model.getValue();
     const isCurrentDoris = isDorisRef?.current ?? isDoris;
-    const dialect = isCurrentDoris ? "mysql" : (currentSettings["editor.sqlValidation.dialect"] || "spark");
+    const isCurrentDuckDB = isDuckDBRef?.current ?? isDuckDB;
+    const dialect = isCurrentDoris ? "mysql" : isCurrentDuckDB ? "duckdb" : (currentSettings["editor.sqlValidation.dialect"] || "spark");
     const result = validateSql(sql, dialect);
 
     if (model.isDisposed()) return;
@@ -2049,7 +2054,8 @@ const SqlEditor = forwardRef(function SqlEditor({
     }
 
     const isCurrentDoris = isDorisRef?.current ?? isDoris;
-    const dialect = isCurrentDoris ? "mysql" : (currentSettings["editor.sqlValidation.dialect"] || "spark");
+    const isCurrentDuckDB = isDuckDBRef?.current ?? isDuckDB;
+    const dialect = isCurrentDoris ? "mysql" : isCurrentDuckDB ? "duckdb" : (currentSettings["editor.sqlValidation.dialect"] || "spark");
     const result = validateSql(sql, dialect);
 
     if (result.isValid || result.errors.length === 0) {
@@ -2121,9 +2127,11 @@ const SqlEditor = forwardRef(function SqlEditor({
   const canRun =
     !isMarkdownFile &&
     !running &&
-    (effectiveTabIsDoris
+    (effectiveTabIsDuckDB
+      ? true
+      : effectiveTabIsDoris
       ? (!isDoris || isServerReachable !== false)
-      : (canRunSpark || (isDoris && Boolean(getItem(STORAGE_KEYS.SESSION_ID, null) ?? getItem("livy-last-spark-session", null)))));
+      : (canRunSpark || ((isDoris || isDuckDB) && Boolean(getItem(STORAGE_KEYS.SESSION_ID, null) ?? getItem("livy-last-spark-session", null)))));
 
   // Trigger Monaco layout recalculation on markdown view mode changes and initial sync
   useEffect(() => {
@@ -3169,9 +3177,15 @@ const SqlEditor = forwardRef(function SqlEditor({
     });
 
     if (computeRoute.conflict) {
+      const engineLabel =
+        computeRoute.engine === DATA_SOURCE_TYPES.DUCKDB
+          ? "DuckDB"
+          : computeRoute.engine === DATA_SOURCE_TYPES.DORIS
+          ? "Doris"
+          : "Spark";
       addToast(
         "warning",
-        `Tables (${computeRoute.tableKeys.join(", ")}) have conflicting compute attachments. Using ${computeRoute.engine === DATA_SOURCE_TYPES.DORIS ? "Doris" : "Spark"}.`,
+        `Tables (${computeRoute.tableKeys.join(", ")}) have conflicting compute attachments. Using ${engineLabel}.`,
         null,
         "Compute Routing"
       );
@@ -3179,11 +3193,13 @@ const SqlEditor = forwardRef(function SqlEditor({
 
     const effectiveEngine = computeRoute.engine;
     const effectiveIsDoris = effectiveEngine === DATA_SOURCE_TYPES.DORIS;
+    const effectiveIsDuckDB = effectiveEngine === DATA_SOURCE_TYPES.DUCKDB;
+    const effectiveIsSpark = !effectiveIsDoris && !effectiveIsDuckDB;
     const effectiveHost = computeRoute.host || activeHost;
 
     let effectiveSessionId = sessionId;
-    if (!effectiveIsDoris) {
-      if (isDoris || (effectiveHost && effectiveHost.id !== activeHost?.id)) {
+    if (effectiveIsSpark) {
+      if (!isSpark || (effectiveHost && effectiveHost.id !== activeHost?.id)) {
         const savedHostSessions = getItem(STORAGE_KEYS.HOST_SESSIONS, {});
         effectiveSessionId =
           (effectiveHost ? savedHostSessions[effectiveHost.id] : null) ??
@@ -3191,7 +3207,7 @@ const SqlEditor = forwardRef(function SqlEditor({
           getItem("livy-last-spark-session", null);
       }
 
-      const sparkReady = effectiveIsDoris === isDoris
+      const sparkReady = isSpark
         ? canRunSpark
         : effectiveSessionId !== null && effectiveSessionId !== undefined;
 
@@ -3205,15 +3221,17 @@ const SqlEditor = forwardRef(function SqlEditor({
         addToast("warning", msg, null, "Compute Routing");
         return { ok: false, status: "blocked", error: msg };
       }
-    } else if (isDoris && isServerReachable === false) {
+    } else if (effectiveIsDoris && isDoris && isServerReachable === false) {
       return { ok: false, status: "blocked", error: "Compute engine is not ready or currently busy." };
     }
 
-    if (computeRoute.source !== "global" && effectiveIsDoris !== isDoris) {
+    const currentGlobalEngine = isDuckDB ? DATA_SOURCE_TYPES.DUCKDB : isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
+    if (computeRoute.source !== "global" && effectiveEngine !== currentGlobalEngine) {
       const prefix = computeRoute.source === "learned" || computeRoute.source === "dialect" ? "Smart routed" : "Routed";
+      const targetLabel = effectiveIsDuckDB ? "DuckDB" : effectiveIsDoris ? "Doris" : "Spark";
       addToast(
         "info",
-        `${prefix} to ${effectiveIsDoris ? "Doris" : "Spark"} (${computeRoute.reason})`,
+        `${prefix} to ${targetLabel} (${computeRoute.reason})`,
         null,
         "Compute Routing"
       );
@@ -3231,19 +3249,27 @@ const SqlEditor = forwardRef(function SqlEditor({
       setRunningHighlight(finalStartLine, finalEndLine);
     }
 
-    if (effectiveIsDoris) {
+    if (effectiveIsDoris || effectiveIsDuckDB) {
       const controller = new AbortController();
       dorisAbortRef.current = controller;
       try {
-        const res = await executeDorisQuery({
-          url: effectiveHost?.url || "http://localhost:8030",
-          cluster: effectiveHost?.cluster || "default_cluster",
-          database: effectiveHost?.database || "",
-          username: effectiveHost?.username || "root",
-          password: effectiveHost?.password || "",
-          sql,
-          signal: controller.signal,
-        });
+        const res = effectiveIsDuckDB
+          ? await executeDuckDBQuery({
+              storageMode: effectiveHost?.storageMode || "memory",
+              dbName: effectiveHost?.dbName || "livy_local.duckdb",
+              database: effectiveHost?.database || "",
+              sql,
+              signal: controller.signal,
+            })
+          : await executeDorisQuery({
+              url: effectiveHost?.url || "http://localhost:8030",
+              cluster: effectiveHost?.cluster || "default_cluster",
+              database: effectiveHost?.database || "",
+              username: effectiveHost?.username || "root",
+              password: effectiveHost?.password || "",
+              sql,
+              signal: controller.signal,
+            });
 
         finalStatus = "ok";
         setResult(

@@ -4,6 +4,62 @@ const DB_NAME = "livy-ui-fs";
 const STORE_NAME = "workspace_handles";
 const DB_VERSION = 1;
 
+export const DATA_FILE_EXTENSIONS = [
+  ".csv",
+  ".tsv",
+  ".parquet",
+  ".xlsx",
+  ".xls",
+  ".json",
+  ".ndjson",
+  ".jsonl",
+  ".duckdb",
+  ".db",
+];
+
+export function isDataFileName(fileName = "") {
+  const lower = String(fileName || "").toLowerCase();
+  if (lower.endsWith(".dashboard.json") || lower.endsWith(".livydash.json")) return false;
+  return DATA_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+export function isCodeFileName(fileName = "") {
+  const lower = String(fileName || "").toLowerCase();
+  return (
+    lower.endsWith(".sql") ||
+    lower.endsWith(".sparksql") ||
+    lower.endsWith(".dorisql") ||
+    lower.endsWith(".duckdb.sql") ||
+    lower.endsWith(".ddb") ||
+    lower.endsWith(".hql") ||
+    lower.endsWith(".py") ||
+    lower.endsWith(".md") ||
+    lower.endsWith(".txt") ||
+    lower.endsWith(".sh") ||
+    lower.endsWith(".bash") ||
+    lower.endsWith(".livydash.json")
+  );
+}
+
+/**
+ * Classifies a file or filename into one of 4 artifact categories:
+ * "sql" | "dashboard" | "docs" | "data"
+ */
+export function getFileCategory(fileOrName) {
+  const name = typeof fileOrName === "string" ? fileOrName : fileOrName?.name || "";
+  const lower = name.toLowerCase();
+  if (
+    fileOrName?.fileType === "dashboard" ||
+    lower.endsWith(".dashboard.json") ||
+    lower.endsWith(".livydash.json")
+  ) {
+    return "dashboard";
+  }
+  if (fileOrName?.isDataFile || isDataFileName(lower)) return "data";
+  if (lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".txt")) return "docs";
+  return "sql";
+}
+
 /**
  * Checks if the browser supports the File System Access API
  */
@@ -234,18 +290,12 @@ export async function readDirectoryTreeAndFiles(dirHandle, pathPrefix = "", maxD
           });
         }
       } else if (entry.kind === "file") {
-        const lower = name.toLowerCase();
-        if (
-          lower.endsWith(".sql") ||
-          lower.endsWith(".sparksql") ||
-          lower.endsWith(".hql") ||
-          lower.endsWith(".py") ||
-          lower.endsWith(".md") ||
-          lower.endsWith(".txt")
-        ) {
+        const isCode = isCodeFileName(name);
+        const isData = isDataFileName(name);
+        if (isCode || isData) {
           try {
             const file = await entry.getFile();
-            const content = await file.text();
+            const content = isData ? null : await file.text();
             const stableId = existingMap.get(nextPath) || existingMap.get(name) || `file-${nextPath}`;
             const fileObj = {
               id: stableId,
@@ -253,6 +303,8 @@ export async function readDirectoryTreeAndFiles(dirHandle, pathPrefix = "", maxD
               relativePath: nextPath,
               path: nextPath,
               kind: "file",
+              isDataFile: isData,
+              fileSize: file.size,
               content,
               lastSavedContent: content,
               isLocalDisk: true,

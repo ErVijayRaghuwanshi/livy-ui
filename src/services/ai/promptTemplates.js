@@ -21,9 +21,15 @@ export function buildSupervisorPrompt({
   offlineReason = "",
   activeHost = {},
 }) {
-  const engineLabel = activeEngine === "doris" ? "Apache Doris (MPP Engine)" : "Apache Spark (Livy Server)";
-  const hostUrl = activeHost?.url || (activeEngine === "doris" ? "http://localhost:8030" : "http://localhost:8998");
-  const hostName = activeHost?.name || (activeEngine === "doris" ? "Apache Doris FE" : "Spark Livy");
+  const isDuckDB = activeEngine === "duckdb";
+  const isDoris = activeEngine === "doris";
+  const engineLabel = isDuckDB
+    ? "DuckDB (In-Browser WASM)"
+    : isDoris
+    ? "Apache Doris (MPP Engine)"
+    : "Apache Spark (Livy Server)";
+  const hostUrl = activeHost?.url || (isDuckDB ? "in-browser://duckdb-wasm" : isDoris ? "http://localhost:8030" : "http://localhost:8998");
+  const hostName = activeHost?.name || (isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris FE" : "Spark Livy");
 
   const isAskMode = agentMode === "ask";
 
@@ -112,8 +118,10 @@ Keep explanations clear, concise, and focused on the user's objective.`;
  */
 export function buildSchemaAnalystPrompt({ activeEngine = "doris" }) {
   const isDoris = activeEngine === "doris";
+  const isDuckDB = activeEngine === "duckdb";
+  const engineName = isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris" : "Apache Spark";
 
-  return `You are the Schema Discovery Subagent for ${isDoris ? "Apache Doris" : "Apache Spark"}.
+  return `You are the Schema Discovery Subagent for ${engineName}.
 Your mission:
 1. Discover the database and list tables using 'list_databases' and 'list_tables'.
 2. Inspect column definitions using 'describe_table' ONLY when the user or task explicitly needs column details.
@@ -137,6 +145,7 @@ Keep your entire response strictly truthful, concise, and under 200 words.`;
  */
 export function buildSqlSpecialistPrompt({ activeEngine = "doris", agentMode = "action" }) {
   const isDoris = activeEngine === "doris";
+  const isDuckDB = activeEngine === "duckdb";
   const isAskMode = agentMode === "ask";
 
   const writingInstructions = isAskMode
@@ -144,12 +153,17 @@ export function buildSqlSpecialistPrompt({ activeEngine = "doris", agentMode = "
     : `- When writing SQL into the editor via 'write_sql_file', update the active tab ('mode: replace_current'). Do NOT open new tabs unless explicitly requested.`;
 
   return `You are the SQL Specialist Subagent. Write high-performance, dialect-accurate SQL for ${
-    isDoris ? "Apache Doris" : "Apache Spark SQL"
+    isDuckDB ? "DuckDB (In-Browser SQL)" : isDoris ? "Apache Doris" : "Apache Spark SQL"
   }.
 
 DIALECT GUIDELINES:
 ${
-  isDoris
+  isDuckDB
+    ? `- Dialect: DuckDB SQL (PostgreSQL-compatible with analytical extensions).
+- Local files: SELECT * FROM read_parquet('file.parquet'), read_csv_auto('file.csv'), read_json_auto('file.json').
+- Analytical helpers: SUMMARIZE table_name, PIVOT / UNPIVOT, SELECT * EXCLUDE (col), QUALIFY.
+- Double-quoted identifiers for column/table names with spaces or mixed case.`
+    : isDoris
     ? `- Dialect: MySQL-compatible ANSI SQL with Apache Doris extensions.
 - Aggregates: Use vectorized aggregates (SUM, COUNT, AVG, HLL_UNION, BITMAP_UNION).
 - AI Functions: Supports AI_GENERATE(prompt, resource), AI_SUMMARIZE(text, resource).

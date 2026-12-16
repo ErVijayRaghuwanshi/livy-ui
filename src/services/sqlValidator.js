@@ -1,9 +1,10 @@
-import { SparkSQL, GenericSQL, HiveSQL, MySQL } from "dt-sql-parser";
+import { SparkSQL, GenericSQL, HiveSQL, MySQL, PostgreSQL } from "dt-sql-parser";
 
 let sparkParser = null;
 let genericParser = null;
 let hiveParser = null;
 let mysqlParser = null;
+let postgresParser = null;
 
 function getParser(dialect = "spark") {
   switch (dialect.toLowerCase()) {
@@ -16,6 +17,11 @@ function getParser(dialect = "spark") {
     case "mysql":
       if (!mysqlParser) mysqlParser = new MySQL();
       return mysqlParser;
+    case "duckdb":
+    case "postgresql":
+    case "postgres":
+      if (!postgresParser) postgresParser = new PostgreSQL();
+      return postgresParser;
     case "generic":
     default:
       if (!genericParser) genericParser = new GenericSQL();
@@ -184,6 +190,7 @@ export function validateSql(sql, dialect = "spark") {
 
   try {
     const isDorisDialect = dialect.toLowerCase() === "mysql";
+    const isDuckDBDialect = dialect.toLowerCase() === "duckdb";
     const parser = getParser(dialect);
 
     // Apply placeholder masking + Doris extension masking
@@ -198,6 +205,7 @@ export function validateSql(sql, dialect = "spark") {
 
     // Comprehensive Doris extensions regex for secondary filter protection
     const dorisKeywordsRegex = /\b(RESOURCES?|BACKENDS?|FRONTENDS?|PROC|WORKLOAD(?:\s+GROUPS?)?|ROUTINE|BROKERS?|REPOSITOR(?:Y|IES)|CATALOGS?|DUPLICATE|AGGREGATE|DISTRIBUTED|BUCKETS|PROPERTIES|INVERTED|LARGEINT|DATETIMEV2|DATEV2|QUANTILE_STATE|AGG_STATE|BITMAP|HLL|VARIANT|COMPACT|AI_\w+)\b/i;
+    const duckdbKeywordsRegex = /\b(READ_PARQUET|READ_CSV|READ_CSV_AUTO|READ_JSON|READ_JSON_AUTO|SUMMARIZE|PIVOT|UNPIVOT|EXCLUDE|REPLACE|QUALIFY|PRAGMA|ATTACH|DETACH|COPY|INSTALL|LOAD|STRUCT_PACK|LIST_VALUE)\b/i;
 
     const errors = rawErrors
       .map((err) => {
@@ -215,9 +223,12 @@ export function validateSql(sql, dialect = "spark") {
         };
       })
       .filter((err) => {
-        if (!isDorisDialect) return true;
-        // Suppress false positives on lines or messages mentioning Doris extensions
+        if (!isDorisDialect && !isDuckDBDialect) return true;
         const lineContent = lines[err.startLine - 1] || "";
+        if (isDuckDBDialect) {
+          return !duckdbKeywordsRegex.test(lineContent) && !duckdbKeywordsRegex.test(err.message);
+        }
+        // Suppress false positives on lines or messages mentioning Doris extensions
         const isDorisLine = dorisKeywordsRegex.test(lineContent);
         const isDorisMsg = dorisKeywordsRegex.test(err.message);
         return !isDorisLine && !isDorisMsg;

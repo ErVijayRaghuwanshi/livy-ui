@@ -246,27 +246,17 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
   const cycleTableCompute = useCallback((db, tbl) => {
     const key = normalizeTableKey(db, tbl);
     const current = tableComputeMap?.[key]?.engine;
-    const primary = isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK;
-    const secondary = isDoris ? DATA_SOURCE_TYPES.SPARK : DATA_SOURCE_TYPES.DORIS;
-
-    let nextEngine = null;
-    if (!current) {
-      nextEngine = primary;
-    } else if (current === primary) {
-      nextEngine = secondary;
-    } else {
-      nextEngine = null;
-    }
+    const order = [DATA_SOURCE_TYPES.SPARK, DATA_SOURCE_TYPES.DORIS, DATA_SOURCE_TYPES.DUCKDB];
+    const idx = current ? order.indexOf(current) : -1;
+    const nextEngine = idx === -1 ? order[0] : idx + 1 < order.length ? order[idx + 1] : null;
 
     if (!nextEngine) {
       setTableCompute(db, tbl, null);
     } else {
-      const targetHost = nextEngine === (isDoris ? DATA_SOURCE_TYPES.DORIS : DATA_SOURCE_TYPES.SPARK)
-        ? activeHost
-        : resolveHostForEngine(nextEngine, hosts);
+      const targetHost = resolveHostForEngine(nextEngine, hosts);
       setTableCompute(db, tbl, nextEngine, targetHost?.id || null);
     }
-  }, [tableComputeMap, isDoris, activeHost, hosts, setTableCompute]);
+  }, [tableComputeMap, hosts, setTableCompute]);
 
   const {
 

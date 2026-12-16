@@ -26,6 +26,23 @@ export default defineConfig({
       ],
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024, // 15 MB
+        globIgnores: ["**/*.wasm"],
+        runtimeCaching: [
+          {
+            urlPattern: /\.wasm$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "duckdb-wasm-cache",
+              expiration: {
+                maxEntries: 6,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
       manifest: {
         name: "Livy UI - SQL & AI Workbench",
@@ -83,6 +100,13 @@ export default defineConfig({
             short_name: "Doris Query",
             description: "Open a new Apache Doris SQL editor tab",
             url: `${basePath}?engine=doris`,
+            icons: [{ src: "pwa-192.png", sizes: "192x192" }],
+          },
+          {
+            name: "New DuckDB Query",
+            short_name: "DuckDB Query",
+            description: "Open an in-browser DuckDB SQL editor tab",
+            url: `${basePath}?engine=duckdb`,
             icons: [{ src: "pwa-192.png", sizes: "192x192" }],
           },
           {
