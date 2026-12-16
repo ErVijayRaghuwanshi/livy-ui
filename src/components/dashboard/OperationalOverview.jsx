@@ -1,6 +1,7 @@
 import { Cpu, Database, Activity, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
 import { useLivy } from "../../context/LivyContext";
 import { DATA_SOURCE_TYPES } from "../../utils/constants";
+import { isNonSqlWidget } from "../../utils/dashboardSchema";
 
 export default function OperationalOverview({ widgets = [], runtimeByWidget = {} }) {
   const {
@@ -20,7 +21,7 @@ export default function OperationalOverview({ widgets = [], runtimeByWidget = {}
     (h) => h.type !== DATA_SOURCE_TYPES.DORIS && h.engine !== "doris"
   );
 
-  const sqlWidgets = widgets.filter((w) => w.type !== "markdown");
+  const sqlWidgets = widgets.filter((w) => !isNonSqlWidget(w));
   const errorCount = sqlWidgets.filter((w) => runtimeByWidget[w.id]?.error).length;
   const latencies = sqlWidgets
     .map((w) => runtimeByWidget[w.id]?.result?.executionTimeMs ?? w.cachedResult?.executionTimeMs)

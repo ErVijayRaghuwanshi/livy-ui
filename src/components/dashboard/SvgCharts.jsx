@@ -55,9 +55,9 @@ export function KpiCard({ data, mapping = {} }) {
   }, [rows, valueKey]);
 
   return (
-    <div className="flex items-end justify-between h-full py-0.5 gap-3 min-w-0">
+    <div className="flex items-center justify-between h-full py-0.5 gap-3 min-w-0">
       <div className="flex flex-col justify-center gap-0.5 min-w-0">
-        <div className="text-2xl sm:text-[26px] font-semibold tracking-tight text-(--color-text-primary) tabular-nums truncate leading-tight">
+        <div className="text-3xl sm:text-4xl font-semibold tracking-tight text-(--color-text-primary) tabular-nums truncate leading-tight">
           {formatNumber(rawValue)}
         </div>
         {deltaValue !== null && deltaValue !== undefined && String(deltaValue).trim() !== "" && (
@@ -76,6 +76,151 @@ export function KpiCard({ data, mapping = {} }) {
           <polyline
             fill="none"
             stroke="var(--color-accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={sparkPoints}
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+const STAT_SIZE_CLASSES = {
+  sm: "text-xl sm:text-2xl",
+  md: "text-2xl sm:text-3xl",
+  lg: "text-3xl sm:text-4xl",
+  xl: "text-4xl sm:text-[42px]",
+  "2xl": "text-5xl sm:text-[52px]",
+};
+
+const STAT_COLORS = {
+  default: {
+    text: "text-(--color-text-primary)",
+    bg: "",
+    stroke: "var(--color-accent)",
+  },
+  emerald: {
+    text: "text-emerald-400",
+    bg: "bg-emerald-500/12 border border-emerald-500/30",
+    stroke: "#34d399",
+  },
+  amber: {
+    text: "text-amber-400",
+    bg: "bg-amber-500/12 border border-amber-500/30",
+    stroke: "#fbbf24",
+  },
+  rose: {
+    text: "text-rose-400",
+    bg: "bg-rose-500/12 border border-rose-500/30",
+    stroke: "#fb7185",
+  },
+  blue: {
+    text: "text-sky-400",
+    bg: "bg-sky-500/12 border border-sky-500/30",
+    stroke: "#38bdf8",
+  },
+  indigo: {
+    text: "text-indigo-400",
+    bg: "bg-indigo-500/12 border border-indigo-500/30",
+    stroke: "#818cf8",
+  },
+};
+
+export function StatCard({ data, mapping = {} }) {
+  const rows = data?.rows || [];
+  const fields = data?.fields || [];
+  const firstRow = rows[0] || {};
+  const valueKey = mapping.valueField || fields[0]?.name || Object.keys(firstRow)[0];
+  const deltaKey = mapping.deltaField || fields[1]?.name;
+
+  const rawValue = valueKey ? firstRow[valueKey] : null;
+  const numericVal = rawValue !== null && rawValue !== undefined && rawValue !== "" ? Number(rawValue) : NaN;
+  const deltaValue = deltaKey ? firstRow[deltaKey] : null;
+  const isNegative = typeof deltaValue === "string" && deltaValue.trim().startsWith("-");
+
+  const valueSize = mapping.valueSize || "xl";
+  const align = mapping.align || "left";
+  const colorMode = mapping.colorMode === "background" ? "background" : "value";
+  const prefix = mapping.prefix || "";
+  const suffix = mapping.suffix || "";
+
+  const activeColorKey = useMemo(() => {
+    const base = mapping.baseColor && STAT_COLORS[mapping.baseColor] ? mapping.baseColor : "default";
+    const list = Array.isArray(mapping.thresholds) ? mapping.thresholds : [];
+    if (Number.isNaN(numericVal) || list.length === 0) return base;
+    const sorted = [...list]
+      .filter((t) => t && t.value !== "" && t.value !== null && t.value !== undefined && Number.isFinite(Number(t.value)))
+      .sort((a, b) => Number(b.value) - Number(a.value));
+    for (const t of sorted) {
+      if (numericVal >= Number(t.value)) {
+        return STAT_COLORS[t.color] ? t.color : base;
+      }
+    }
+    return base;
+  }, [numericVal, mapping.baseColor, mapping.thresholds]);
+
+  const palette = STAT_COLORS[activeColorKey] || STAT_COLORS.default;
+  const sizeClass = STAT_SIZE_CLASSES[valueSize] || STAT_SIZE_CLASSES.xl;
+  const alignClass =
+    align === "center"
+      ? "items-center text-center justify-center"
+      : align === "right"
+      ? "items-end text-right justify-end"
+      : "items-start text-left justify-start";
+
+  const sparkPoints = useMemo(() => {
+    if (rows.length < 2 || !valueKey) return "";
+    const vals = rows.slice(0, 20).map((r) => Number(r[valueKey]) || 0);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const span = max - min || 1;
+    const w = 72;
+    const h = 28;
+    return vals
+      .map((v, i) => {
+        const x = 2 + (i / (vals.length - 1)) * (w - 4);
+        const y = h - 4 - ((v - min) / span) * (h - 8);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [rows, valueKey]);
+
+  return (
+    <div
+      className={`flex items-center justify-between h-full gap-3 min-w-0 rounded-lg transition-colors ${
+        colorMode === "background" && palette.bg ? `${palette.bg} px-3 py-1.5` : "py-0.5"
+      }`}
+    >
+      <div className={`flex flex-col justify-center gap-0.5 min-w-0 flex-1 ${alignClass}`}>
+        <div className={`flex items-baseline gap-1.5 min-w-0 max-w-full ${align === "center" ? "justify-center" : align === "right" ? "justify-end" : ""}`}>
+          {prefix && (
+            <span className="text-sm font-medium text-(--color-text-muted) shrink-0">{prefix}</span>
+          )}
+          <span className={`${sizeClass} font-bold tracking-tight tabular-nums truncate leading-none ${palette.text}`}>
+            {formatNumber(rawValue)}
+          </span>
+          {suffix && (
+            <span className="text-xs sm:text-sm font-medium text-(--color-text-muted) shrink-0">{suffix}</span>
+          )}
+        </div>
+        {deltaValue !== null && deltaValue !== undefined && String(deltaValue).trim() !== "" && (
+          <div
+            className={`text-xs font-medium ${
+              isNegative ? "text-(--color-error)" : "text-(--color-success)"
+            }`}
+          >
+            {String(deltaValue)}
+          </div>
+        )}
+      </div>
+
+      {sparkPoints && (
+        <svg width="72" height="28" viewBox="0 0 72 28" className="shrink-0">
+          <polyline
+            fill="none"
+            stroke={palette.stroke}
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"

@@ -39,7 +39,7 @@ const customRenderer = {
     const cleanLang = (lang || "").match(/^\S*/)?.[0] || "";
     const isSql =
       !cleanLang ||
-      ["sql", "sparksql", "dorisql", "mysql", "hql", "hive", "pgsql", "postgres", "tsql"].includes(cleanLang.toLowerCase()) ||
+      ["sql", "sparksql", "dorisql", "duckdb", "duckdbsql", "mysql", "hql", "hive", "pgsql", "postgres", "tsql"].includes(cleanLang.toLowerCase()) ||
       /^\s*(SELECT|WITH|SHOW|DESCRIBE|EXPLAIN|CREATE|DROP|ALTER|INSERT)\b/i.test(text.trim());
 
     const highlightedCode = highlightCode(text, cleanLang || (isSql ? "sql" : ""));

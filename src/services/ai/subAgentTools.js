@@ -3,7 +3,14 @@
  */
 
 import * as dorisApi from "../dorisApi";
+import * as duckdbApi from "../duckdbApi";
 import * as livyApi from "../livyApi";
+import {
+  createDefaultDashboard,
+  parseDashboardContent,
+  serializeDashboardContent,
+  DASHBOARD_FILE_EXT,
+} from "../../utils/dashboardSchema";
 
 /**
  * Supervisor tool specifications (what the Main Agent can see).
@@ -143,6 +150,164 @@ export const SUPERVISOR_TOOLS = [
       name: "list_sessions",
       description: "Lists all Apache Livy Spark sessions and their statuses (idle, starting, busy, dead).",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_dashboard",
+      description:
+        "Creates and opens a new interactive dashboard (.dashboard.json) with SQL-backed visualization widgets (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown).",
+      parameters: {
+        type: "object",
+        properties: {
+          fileName: {
+            type: "string",
+            description: "Dashboard filename (e.g. 'sales_overview.dashboard.json').",
+          },
+          title: {
+            type: "string",
+            description: "Dashboard display title.",
+          },
+          description: {
+            type: "string",
+            description: "Brief dashboard description.",
+          },
+          parameters: {
+            type: "object",
+            description: "Optional dashboard parameter defaults (e.g. { region: 'ALL', status: 'ALL' }).",
+          },
+          widgets: {
+            type: "array",
+            description:
+              "Array of widget objects: { title, type, sql, mapping, layout: { colSpan: 1|2|3|4, rowSpan: 1 } }.",
+            items: { type: "object" },
+          },
+        },
+        required: ["title", "widgets"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_dashboard_widget",
+      description: "Appends a new visualization widget to an existing or currently active .dashboard.json file.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to active dashboard file.",
+          },
+          title: { type: "string", description: "Widget title." },
+          type: {
+            type: "string",
+            description: "Widget type (kpi, bar, line, area, pie, table, geo_map, etc.).",
+          },
+          sql: { type: "string", description: "SQL query for the widget." },
+          mapping: { type: "object", description: "Field mapping (e.g. { xField, yFields, valueField, labelField })." },
+          colSpan: { type: "number", description: "Grid column span (1-4)." },
+        },
+        required: ["title", "type", "sql"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "list_dashboards",
+      description: "Lists all available .dashboard.json files with their title, widget count, and compute engine.",
+      parameters: {
+        type: "object",
+        properties: {},
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_dashboard",
+      description:
+        "Reads the structure, parameters, and widgets (id, title, type, sql, mapping, layout) of an existing .dashboard.json file so you can inspect or refine it.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional .dashboard.json filename. Defaults to the currently selected or active dashboard.",
+          },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_dashboard",
+      description:
+        "Updates dashboard-level metadata (title, description, parameters, timeRange) and/or replaces or reorders the full widgets array on an existing .dashboard.json file.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to currently selected or active dashboard.",
+          },
+          title: { type: "string", description: "Updated dashboard title." },
+          description: { type: "string", description: "Updated dashboard description." },
+          parameters: { type: "object", description: "Updated dashboard parameters object." },
+          widgets: {
+            type: "array",
+            description: "Optional full replacement array of widgets.",
+            items: { type: "object" },
+          },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_dashboard_widget",
+      description:
+        "Updates an existing widget in a .dashboard.json file (matched by widgetId or widgetTitle). Use this to refine a chart's SQL, change its chart type, fix field mappings, rename it, or resize it.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to currently selected or active dashboard.",
+          },
+          widgetId: { type: "string", description: "ID of the widget to update (from read_dashboard)." },
+          widgetTitle: { type: "string", description: "Current title of the widget to update (case-insensitive)." },
+          title: { type: "string", description: "New title for the widget." },
+          type: { type: "string", description: "New chart/widget type (kpi, bar, line, area, pie, table, etc.)." },
+          sql: { type: "string", description: "New SQL query for the widget." },
+          markdown: { type: "string", description: "New markdown content (for markdown widgets)." },
+          mapping: { type: "object", description: "Updated field mapping object." },
+          colSpan: { type: "number", description: "Updated grid column span (1-4)." },
+          rowSpan: { type: "number", description: "Updated grid row span." },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "remove_dashboard_widget",
+      description: "Removes a widget from an existing .dashboard.json file by widgetId or widgetTitle.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to currently selected or active dashboard.",
+          },
+          widgetId: { type: "string", description: "ID of the widget to remove." },
+          widgetTitle: { type: "string", description: "Title of the widget to remove (case-insensitive)." },
+        },
+      },
     },
   },
   {
@@ -317,6 +482,32 @@ function isNetworkOrOfflineError(err) {
 }
 
 /**
+ * Resolves the target .dashboard.json file by explicit filename, active tab, or selected dashboard ID.
+ */
+function resolveTargetDashboard(sqlFiles, dashboardFileName) {
+  const allFiles = sqlFiles?.files || [];
+  const dashFiles = allFiles.filter((f) => f.name?.toLowerCase().endsWith(DASHBOARD_FILE_EXT));
+  if (dashboardFileName) {
+    const query = dashboardFileName.trim().toLowerCase();
+    const withExt = query.endsWith(DASHBOARD_FILE_EXT) ? query : `${query.replace(/\.json$/i, "")}${DASHBOARD_FILE_EXT}`;
+    const exact = dashFiles.find((f) => f.name.toLowerCase() === query || f.name.toLowerCase() === withExt);
+    if (exact) return exact;
+  }
+  if (sqlFiles?.activeFile?.name?.toLowerCase().endsWith(DASHBOARD_FILE_EXT)) {
+    return sqlFiles.activeFile;
+  }
+  try {
+    const selectedId = localStorage.getItem("livy-selected-dashboard-id");
+    if (selectedId) {
+      const selected = dashFiles.find((f) => f.id === selectedId);
+      if (selected) return selected;
+    }
+  } catch {}
+  if (dashFiles.length === 1) return dashFiles[0];
+  return null;
+}
+
+/**
  * Executes subagent tool actions directly in the browser environment.
  */
 export async function executeSubAgentTool(toolName, args = {}, context = {}) {
@@ -328,7 +519,10 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
     activeEngine = "doris",
   } = context;
 
-  const isDoris = livyContext?.isDoris || activeEngine === "doris";
+  const isDuckDB = livyContext?.isDuckDB || activeEngine === "duckdb";
+  const isDoris = !isDuckDB && (livyContext?.isDoris || activeEngine === "doris");
+  const isSpark = !isDuckDB && !isDoris;
+  const engineLabel = isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris" : "Apache Spark";
   const activeHost = livyContext?.activeHost || {};
   const sessionId = livyContext?.sessionId;
   const isServerReachable = livyContext?.isServerReachable;
@@ -336,9 +530,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
 
   const isComputeOffline =
     context?.isComputeOffline ??
-    (!isOnline ||
-      isServerReachable === false ||
-      (!isDoris && (sessionId === null || livyContext?.sessionState === "not_started" || livyContext?.sessionState === "dead" || livyContext?.sessionState === "killed")));
+    (isDuckDB
+      ? isServerReachable === false
+      : !isOnline ||
+        isServerReachable === false ||
+        (isSpark && (sessionId === null || livyContext?.sessionState === "not_started" || livyContext?.sessionState === "dead" || livyContext?.sessionState === "killed")));
 
   const cleanToolName = (toolName || "").replace(/^[^:]+:/, "").trim();
 
@@ -355,7 +551,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         if (cached.length > 0) {
           return {
             ok: true,
-            engine: isDoris ? "Apache Doris" : "Apache Spark",
+            engine: engineLabel,
             databases: cached,
             cached: true,
             note: "Loaded from cache (compute cluster is currently offline)",
@@ -364,8 +560,22 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         return {
           ok: false,
           isOffline: true,
-          error: `Cannot list databases: ${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
+          error: `Cannot list databases: ${engineLabel} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
         };
+      }
+
+      if (isDuckDB) {
+        try {
+          const dbs = await duckdbApi.getDuckDBDatabases(activeHost);
+          return {
+            ok: true,
+            engine: "DuckDB (In-Browser)",
+            databases: dbs,
+            mountedDatasets: duckdbApi.listMountedDuckDBFiles(),
+          };
+        } catch (err) {
+          return { ok: false, error: err.message };
+        }
       }
 
       if (isDoris) {
@@ -425,7 +635,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const activeDb =
         activeHost?.database ||
         schemaContext?.databases?.[0] ||
-        (isDoris ? "" : "default");
+        (isDuckDB ? "main" : isDoris ? "" : "default");
       const targetDb = (args.database || "").trim() || activeDb;
 
       if (isComputeOffline) {
@@ -434,7 +644,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         if (Array.isArray(cached) && cached.length > 0) {
           return {
             ok: true,
-            engine: isDoris ? "Apache Doris" : "Apache Spark",
+            engine: engineLabel,
             database: targetDb,
             tables: cached,
             cached: true,
@@ -444,8 +654,23 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         return {
           ok: false,
           isOffline: true,
-          error: `Cannot search tables in '${targetDb}': ${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
+          error: `Cannot search tables in '${targetDb}': ${engineLabel} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
         };
+      }
+
+      if (isDuckDB) {
+        try {
+          const tables = await duckdbApi.getDuckDBTables(targetDb, activeHost);
+          return {
+            ok: true,
+            engine: "DuckDB (In-Browser)",
+            database: targetDb,
+            tables,
+            mountedDatasets: duckdbApi.listMountedDuckDBFiles(),
+          };
+        } catch (err) {
+          return { ok: false, error: err.message };
+        }
       }
 
       if (isDoris) {
@@ -497,7 +722,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const activeDb =
         activeHost?.database ||
         schemaContext?.databases?.[0] ||
-        (isDoris ? "" : "default");
+        (isDuckDB ? "main" : isDoris ? "" : "default");
       let targetDb = (args.database || "").trim() || activeDb;
       let targetTable = (args.table || "").replace(/[`"']/g, "").trim();
       if (targetTable.includes(".")) {
@@ -514,7 +739,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         if (Array.isArray(cachedCols) && cachedCols.length > 0) {
           return {
             ok: true,
-            engine: isDoris ? "Apache Doris" : "Apache Spark",
+            engine: engineLabel,
             database: targetDb,
             table: targetTable,
             columns: cachedCols.map((c) => ({
@@ -529,8 +754,23 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         return {
           ok: false,
           isOffline: true,
-          error: `Cannot describe table '${targetDb}.${targetTable}': ${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost?.url || "endpoint"} is offline or unreachable.`,
+          error: `Cannot describe table '${targetDb}.${targetTable}': ${engineLabel} at ${activeHost?.url || "endpoint"} is offline or unreachable.`,
         };
+      }
+
+      if (isDuckDB) {
+        try {
+          const cols = await duckdbApi.getDuckDBColumns(targetDb, targetTable, activeHost);
+          return {
+            ok: true,
+            engine: "DuckDB (In-Browser)",
+            database: targetDb,
+            table: targetTable,
+            columns: cols.map((c) => ({ name: c.name, type: c.type, key: "" })),
+          };
+        } catch (err) {
+          return { ok: false, error: err.message };
+        }
       }
 
       if (isDoris) {
@@ -644,7 +884,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         return {
           ok: false,
           isOffline: true,
-          error: `Cannot run query: ${isDoris ? "Apache Doris FE" : "Spark Livy"} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
+          error: `Cannot run query: ${engineLabel} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
         };
       }
 
@@ -869,7 +1109,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         return {
           ok: false,
           isOffline: true,
-          error: `Cannot execute query: ${isDoris ? "Apache Doris FE" : "Spark Livy"} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
+          error: `Cannot execute query: ${engineLabel} at ${activeHost?.url || "endpoint"} is currently offline or unreachable.`,
         };
       }
 
@@ -895,6 +1135,56 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         },
         executionId
       );
+
+      if (isDuckDB) {
+        try {
+          const res = await duckdbApi.executeDuckDBQuery({
+            storageMode: activeHost?.storageMode || "memory",
+            dbName: activeHost?.dbName || "livy_local.duckdb",
+            database: activeHost?.database || "main",
+            sql: querySql,
+          });
+          const elapsed = Math.round(res.elapsed || (performance.now() - startTime));
+          const rows = res.data?.["application/json"]?.data || [];
+
+          sqlFiles?.setResult?.(
+            targetFileId,
+            {
+              status: "ok",
+              data: res.data,
+              error: null,
+              elapsed,
+              sql: querySql,
+            },
+            executionId
+          );
+
+          if (schemaContext?.refreshSchema) {
+            schemaContext.refreshSchema();
+          }
+
+          return {
+            ok: true,
+            engine: "DuckDB (In-Browser)",
+            elapsedMs: elapsed,
+            rowCount: rows.length,
+            sampleRows: rows.slice(0, 15),
+          };
+        } catch (err) {
+          sqlFiles?.setResult?.(
+            targetFileId,
+            {
+              status: "error",
+              data: null,
+              error: err.message,
+              elapsed: Math.round(performance.now() - startTime),
+              sql: querySql,
+            },
+            executionId
+          );
+          return { ok: false, error: err.message };
+        }
+      }
 
       if (isDoris) {
         try {
@@ -1005,6 +1295,306 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           return { ok: false, error: err.message };
         }
       }
+    }
+
+    case "create_dashboard": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Creating dashboard files is disabled in Ask Mode. Switch to Action Mode to create dashboards.",
+        };
+      }
+      const rawName = (args.fileName || args.title || `dashboard_${Date.now().toString().slice(-4)}`)
+        .trim()
+        .replace(/[^a-zA-Z0-9._-]/g, "_");
+      const fileName = rawName.toLowerCase().endsWith(DASHBOARD_FILE_EXT)
+        ? rawName
+        : `${rawName.replace(/\.json$/i, "")}${DASHBOARD_FILE_EXT}`;
+
+      const baseModel = createDefaultDashboard(args.title || fileName);
+      const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
+      const normalizedWidgets = (Array.isArray(args.widgets) ? args.widgets : []).map((w, idx) => ({
+        id: w.id || `w_${Date.now()}_${idx}`,
+        title: w.title || `Widget ${idx + 1}`,
+        type: w.type || "table",
+        sql: w.sql || "",
+        markdown: w.markdown || "",
+        compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+        mapping: w.mapping || {},
+        layout: w.layout || { colSpan: w.type === "kpi" || w.type === "gauge" ? 1 : 2, rowSpan: 1 },
+      }));
+
+      const nextModel = {
+        ...baseModel,
+        title: args.title || baseModel.title,
+        description: args.description || "",
+        compute: { engine: engineChoice, overrideWidgets: true, hostId: activeHost?.id || null, database: "" },
+        parameters: args.parameters && typeof args.parameters === "object" ? args.parameters : {},
+        widgets: normalizedWidgets,
+      };
+
+      const content = serializeDashboardContent(nextModel);
+      const existingDash = (sqlFiles?.files || []).find(
+        (f) => f.name?.toLowerCase() === fileName.toLowerCase()
+      );
+      let targetDashId = existingDash?.id || null;
+      if (existingDash && typeof sqlFiles?.updateContent === "function") {
+        sqlFiles.updateContent(existingDash.id, content);
+      } else if (typeof sqlFiles?.addFile === "function") {
+        const created = await sqlFiles.addFile({
+          name: fileName,
+          content,
+          target: "browser",
+          fileType: "dashboard",
+        });
+        targetDashId = created?.id || null;
+      }
+      if (targetDashId && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("livy-select-dashboard", { detail: { id: targetDashId } }));
+      }
+
+      return {
+        ok: true,
+        fileName,
+        updatedExisting: Boolean(existingDash),
+        engine: engineChoice,
+        widgetCount: normalizedWidgets.length,
+        message: `${existingDash ? "Updated" : "Created"} dashboard '${fileName}' with ${normalizedWidgets.length} widgets configured for ${engineLabel}.`,
+      };
+    }
+
+    case "list_dashboards": {
+      const dashFiles = (sqlFiles?.files || []).filter((f) =>
+        f.name?.toLowerCase().endsWith(DASHBOARD_FILE_EXT)
+      );
+      let selectedId = null;
+      try {
+        selectedId = localStorage.getItem("livy-selected-dashboard-id");
+      } catch {}
+      const dashboards = dashFiles.map((f) => {
+        const { model } = parseDashboardContent(f.content);
+        return {
+          fileName: f.name,
+          title: model?.title || f.name,
+          engine: model?.compute?.engine || "auto",
+          widgetCount: Array.isArray(model?.widgets) ? model.widgets.length : 0,
+          isSelected: f.id === selectedId || f.id === sqlFiles?.activeFile?.id,
+        };
+      });
+      return { ok: true, count: dashboards.length, dashboards };
+    }
+
+    case "read_dashboard": {
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or create/select a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        title: model.title,
+        description: model.description || "",
+        compute: model.compute || {},
+        parameters: model.parameters || {},
+        timeRange: model.timeRange || {},
+        widgets: (model.widgets || []).map((w) => ({
+          id: w.id,
+          title: w.title,
+          type: w.type,
+          sql: w.sql,
+          markdown: w.markdown,
+          mapping: w.mapping,
+          layout: w.layout,
+          compute: w.compute,
+        })),
+      };
+    }
+
+    case "add_dashboard_widget": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Editing dashboard files is disabled in Ask Mode.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
+      const newWidget = {
+        id: `w_${Date.now()}`,
+        title: args.title,
+        type: args.type,
+        sql: args.sql,
+        compute: { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+        mapping: args.mapping || {},
+        layout: { colSpan: Number(args.colSpan) || (args.type === "kpi" ? 1 : 2), rowSpan: 1 },
+      };
+      const updatedModel = { ...model, widgets: [...(model.widgets || []), newWidget] };
+      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        widgetId: newWidget.id,
+        widgetTitle: newWidget.title,
+        widgetCount: updatedModel.widgets.length,
+      };
+    }
+
+    case "update_dashboard": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Editing dashboard files is disabled in Ask Mode.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
+      const nextWidgets = Array.isArray(args.widgets)
+        ? args.widgets.map((w, idx) => ({
+            id: w.id || `w_${Date.now()}_${idx}`,
+            title: w.title || `Widget ${idx + 1}`,
+            type: w.type || "table",
+            sql: w.sql || "",
+            markdown: w.markdown || "",
+            compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+            mapping: w.mapping || {},
+            layout: w.layout || { colSpan: w.type === "kpi" || w.type === "gauge" ? 1 : 2, rowSpan: 1 },
+          }))
+        : model.widgets || [];
+
+      const updatedModel = {
+        ...model,
+        ...(args.title !== undefined ? { title: args.title } : {}),
+        ...(args.description !== undefined ? { description: args.description } : {}),
+        ...(args.parameters && typeof args.parameters === "object" ? { parameters: args.parameters } : {}),
+        widgets: nextWidgets,
+      };
+      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        title: updatedModel.title,
+        widgetCount: updatedModel.widgets.length,
+      };
+    }
+
+    case "update_dashboard_widget": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Editing dashboard files is disabled in Ask Mode.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const widgets = model.widgets || [];
+      const matchIdx = widgets.findIndex((w) => {
+        if (args.widgetId && w.id === args.widgetId) return true;
+        if (args.widgetTitle && w.title?.toLowerCase() === args.widgetTitle.trim().toLowerCase()) return true;
+        return false;
+      });
+      if (matchIdx < 0) {
+        return {
+          ok: false,
+          error: `Widget not found in '${targetDash.name}'. Available widgets: ${widgets.map((w) => `'${w.title}' (${w.id})`).join(", ")}`,
+        };
+      }
+      const existing = widgets[matchIdx];
+      const updatedWidget = {
+        ...existing,
+        ...(args.title !== undefined ? { title: args.title } : {}),
+        ...(args.type !== undefined ? { type: args.type } : {}),
+        ...(args.sql !== undefined ? { sql: args.sql } : {}),
+        ...(args.markdown !== undefined ? { markdown: args.markdown } : {}),
+        ...(args.mapping !== undefined ? { mapping: args.mapping } : {}),
+        layout: {
+          ...(existing.layout || { colSpan: 2, rowSpan: 1 }),
+          ...(args.colSpan !== undefined ? { colSpan: Number(args.colSpan) } : {}),
+          ...(args.rowSpan !== undefined ? { rowSpan: Number(args.rowSpan) } : {}),
+        },
+      };
+      const nextWidgets = widgets.map((w, idx) => (idx === matchIdx ? updatedWidget : w));
+      const updatedModel = { ...model, widgets: nextWidgets };
+      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        widgetId: updatedWidget.id,
+        widgetTitle: updatedWidget.title,
+        type: updatedWidget.type,
+      };
+    }
+
+    case "remove_dashboard_widget": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Editing dashboard files is disabled in Ask Mode.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const widgets = model.widgets || [];
+      const matchIdx = widgets.findIndex((w) => {
+        if (args.widgetId && w.id === args.widgetId) return true;
+        if (args.widgetTitle && w.title?.toLowerCase() === args.widgetTitle.trim().toLowerCase()) return true;
+        return false;
+      });
+      if (matchIdx < 0) {
+        return {
+          ok: false,
+          error: `Widget not found in '${targetDash.name}'. Available widgets: ${widgets.map((w) => `'${w.title}' (${w.id})`).join(", ")}`,
+        };
+      }
+      const removed = widgets[matchIdx];
+      const nextWidgets = widgets.filter((_, idx) => idx !== matchIdx);
+      const updatedModel = { ...model, widgets: nextWidgets };
+      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        removedWidgetTitle: removed.title,
+        widgetCount: nextWidgets.length,
+      };
     }
 
     case "list_sessions":

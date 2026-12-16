@@ -1,0 +1,1142 @@
+{
+  "version": 1,
+  "title": "Office Card Punch & Attendance Analytics",
+  "description": "Daily office card punch analytics for employee badge swipes (table_export_sample): effective hours vs gross span, break time, arrival punctuality, calendar & hourly heatmaps, gate usage, and unpaired punch audits.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": ""
+  },
+  "timeRange": {
+    "preset": "90d",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "employee_id": "ALL",
+    "gate": "ALL",
+    "target_hours": "8.0"
+  },
+  "widgets": [
+    {
+      "id": "punch-intro-md",
+      "title": "Office Card Punch Analytics",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Daily Office Card Punch Dashboard\n- **Source Dataset**: Upload `Table export sample.xlsx` into DuckDB-WASM (auto-creates table `table_export_sample` with `ID`, `Swipe Date`, `Eff. Hrs.`, `Swipe Time`, `Gate`, `Status`). Pre-loaded snapshots are embedded so all panels render immediately.\n- **Punch Semantics**: `Status = 1` is **Punch In** (entry) and `Status = 2` is **Punch Out** (exit). `Eff. Hrs.` is net inside-office time; `Gross Span` is First-In to Last-Out.\n- **Interactive Controls**: Slice live in DuckDB using the **Time Range** picker or `employee_id`, `gate`, and `target_hours` parameters above.",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "w": 5,
+        "h": 5,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "punch-file-upload",
+      "title": "Upload Punch Export (.xlsx / .csv)",
+      "type": "file_upload",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "fileUploadConfig": {
+        "targetTable": "table_export_sample",
+        "targetParam": "",
+        "acceptedExtensions": ".xlsx,.xls,.csv,.tsv,.parquet,.json",
+        "helperText": "Drop a new Excel (.xlsx) or CSV punch export to replace table_export_sample in DuckDB and refresh all panels.",
+        "autoRunDashboard": true
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 5,
+        "y": 0,
+        "w": 3,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-filter-form",
+      "title": "Punch Filter & Target Controls",
+      "type": "form",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "employee_id",
+            "label": "Employee ID",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "placeholder": "ALL or CTPL-795",
+            "required": false
+          },
+          {
+            "name": "gate",
+            "label": "Office Gate",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "options": [
+              "ALL",
+              "Gathr Area",
+              "1st Floor Cleartrail Main Gate"
+            ],
+            "required": false
+          },
+          {
+            "name": "target_hours",
+            "label": "Daily Target (hrs)",
+            "inputType": "select",
+            "defaultValue": "7.0",
+            "options": [
+              "6.5",
+              "7.0",
+              "7.5",
+              "8.0"
+            ],
+            "required": false
+          }
+        ]
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "id": "punch-stat-forecast-direct",
+      "title": "Can Leave At (Direct Target)",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT CASE WHEN remaining_work_sec = 0 THEN 'Target Met' ELSE STRFTIME(last_ts + remaining_work_sec * INTERVAL '1 second', '%H:%M') END AS direct_leave FROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "direct_leave",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "direct_leave",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "direct_leave": "19:17"
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-stat-forecast-adjusted",
+      "title": "Can Leave At (+Avg Break)",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT CASE WHEN remaining_work_sec = 0 THEN 'Target Met' ELSE STRFTIME(last_ts + (remaining_work_sec + remaining_break_sec) * INTERVAL '1 second', '%H:%M') END AS adjusted_leave FROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "adjusted_leave",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "adjusted_leave",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "adjusted_leave": "19:17"
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-stat-remaining-hrs",
+      "title": "Remaining to Target",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT ROUND(remaining_work_sec / 3600.0, 2) AS remaining_hrs FROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "remaining_hrs",
+        "suffix": "hrs",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": [
+          {
+            "value": 0.01,
+            "color": "amber"
+          },
+          {
+            "value": 4,
+            "color": "blue"
+          }
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "remaining_hrs",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "remaining_hrs": 1.67
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-stat-current-status",
+      "title": "Latest Day Status",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT current_status, CAST(latest_date AS VARCHAR) AS latest_date FROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "current_status",
+        "deltaField": "latest_date",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "current_status",
+            "type": "string"
+          },
+          {
+            "name": "latest_date",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "current_status": "Punched Out",
+            "latest_date": "2026-12-16"
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-countdown-leave",
+      "title": "Departure Countdown (+Avg Break)",
+      "type": "countdown",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT CASE WHEN remaining_work_sec = 0 THEN CAST(last_ts AS VARCHAR) ELSE CAST(last_ts + (remaining_work_sec + remaining_break_sec) * INTERVAL '1 second' AS VARCHAR) END AS target_ts,\n       CAST(remaining_work_sec + remaining_break_sec AS BIGINT) AS remaining_sec\nFROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "targetField": "target_ts",
+        "remainingSecondsField": "remaining_sec",
+        "activeMessage": "After {time} you can leave office",
+        "completedMessage": "Target hours achieved — you can leave office now!",
+        "notifyTitle": "Office Target Reached",
+        "enableNotification": true,
+        "enableSound": true
+      },
+      "layout": {
+        "colSpan": 4,
+        "w": 12,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "target_ts",
+            "type": "string"
+          },
+          {
+            "name": "remaining_sec",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "target_ts": "2026-12-16 19:17:00",
+            "remaining_sec": 6012
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-table-forecast",
+      "title": "Latest-Day Departure Forecast Breakdown",
+      "type": "table",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 3600 +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) * 60 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME))\n    ) AS eff_sec\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\nlatest_dt AS (\n  SELECT MAX(swipe_date) AS dt FROM base\n),\nhist_daily AS (\n  SELECT\n    swipe_date,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) - MAX(eff_sec)) AS break_sec\n  FROM base\n  WHERE swipe_date < (SELECT dt FROM latest_dt)\n  GROUP BY swipe_date\n),\nhist_avg AS (\n  SELECT COALESCE(AVG(break_sec), 0.0) AS avg_hist_break_sec FROM hist_daily\n),\nordered_today AS (\n  SELECT\n    swipe_date,\n    swipe_ts,\n    status,\n    LEAD(swipe_ts) OVER (ORDER BY swipe_ts) AS next_ts,\n    LEAD(status) OVER (ORDER BY swipe_ts) AS next_status\n  FROM base\n  WHERE swipe_date = (SELECT dt FROM latest_dt)\n),\ntoday_agg AS (\n  SELECT\n    MAX(swipe_date) AS latest_date,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_ts,\n    (SELECT status FROM ordered_today ORDER BY swipe_ts DESC LIMIT 1) AS last_status,\n    CAST(COALESCE(SUM(CASE WHEN status = '1' AND next_status = '2' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS worked_sec,\n    CAST(COALESCE(SUM(CASE WHEN status = '2' AND next_status = '1' THEN GREATEST(0, DATE_DIFF('second', swipe_ts, next_ts)) ELSE 0 END), 0) AS BIGINT) AS break_taken_sec\n  FROM ordered_today\n),\nforecast AS (\n  SELECT\n    t.latest_date,\n    t.first_in_ts,\n    t.last_ts,\n    CASE WHEN t.last_status = '1' THEN 'In Office' ELSE 'Punched Out' END AS current_status,\n    t.worked_sec,\n    t.break_taken_sec,\n    CAST(ROUND(h.avg_hist_break_sec) AS BIGINT) AS avg_hist_break_sec,\n    CAST(GREATEST(0, ROUND(CAST('{{target_hours}}' AS DOUBLE) * 3600.0 - t.worked_sec)) AS BIGINT) AS remaining_work_sec,\n    CAST(GREATEST(0, ROUND(h.avg_hist_break_sec - t.break_taken_sec)) AS BIGINT) AS remaining_break_sec\n  FROM today_agg t\n  CROSS JOIN hist_avg h\n)\nSELECT CAST(latest_date AS VARCHAR) AS latest_date,\n       STRFTIME(first_in_ts, '%H:%M:%S') AS first_in,\n       STRFTIME(last_ts, '%H:%M:%S') AS last_swipe,\n       current_status,\n       ROUND(worked_sec / 3600.0, 2) AS worked_hrs,\n       CAST(ROUND(break_taken_sec / 60.0) AS BIGINT) AS break_taken_min,\n       CAST(ROUND(avg_hist_break_sec / 60.0) AS BIGINT) AS avg_hist_break_min,\n       ROUND(remaining_work_sec / 3600.0, 2) AS remaining_hrs,\n       CASE WHEN remaining_work_sec = 0 THEN 'Target Met' ELSE STRFTIME(last_ts + remaining_work_sec * INTERVAL '1 second', '%H:%M') END AS direct_leave,\n       CASE WHEN remaining_work_sec = 0 THEN 'Target Met' ELSE STRFTIME(last_ts + (remaining_work_sec + remaining_break_sec) * INTERVAL '1 second', '%H:%M') END AS adjusted_leave\nFROM forecast",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 4,
+        "w": 12,
+        "h": 3
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "latest_date",
+            "type": "string"
+          },
+          {
+            "name": "first_in",
+            "type": "string"
+          },
+          {
+            "name": "last_swipe",
+            "type": "string"
+          },
+          {
+            "name": "current_status",
+            "type": "string"
+          },
+          {
+            "name": "worked_hrs",
+            "type": "double"
+          },
+          {
+            "name": "break_taken_min",
+            "type": "bigint"
+          },
+          {
+            "name": "avg_hist_break_min",
+            "type": "bigint"
+          },
+          {
+            "name": "remaining_hrs",
+            "type": "double"
+          },
+          {
+            "name": "direct_leave",
+            "type": "string"
+          },
+          {
+            "name": "adjusted_leave",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "latest_date": "2026-12-16",
+            "first_in": "10:20:59",
+            "last_swipe": "17:37:03",
+            "current_status": "Punched Out",
+            "worked_hrs": 6.33,
+            "break_taken_min": 56,
+            "avg_hist_break_min": 25,
+            "remaining_hrs": 1.67,
+            "direct_leave": "19:17",
+            "adjusted_leave": "19:17"
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "punch-ring-health",
+      "title": "Attendance Health Mix",
+      "type": "ring_gauge",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT 'Clean Punch Days' AS metric, ROUND(100.0 * SUM(CASE WHEN in_swipes = out_swipes THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS pct FROM daily\nUNION ALL\nSELECT 'Target Met Days' AS metric, ROUND(100.0 * SUM(CASE WHEN eff_hours >= CAST('{{target_hours}}' AS DOUBLE) THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS pct FROM daily\nUNION ALL\nSELECT 'Primary Gate Share' AS metric, ROUND(100.0 * SUM(CASE WHEN gate = 'Gathr Area' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS pct FROM base",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "metric",
+        "valueField": "pct"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 8,
+        "y": 3,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-kpi-days",
+      "title": "Working Days Logged",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT COUNT(*) AS working_days FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "working_days",
+        "format": "number",
+        "suffix": "days",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": [
+          {
+            "value": 1,
+            "color": "blue"
+          }
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "w": 2,
+        "h": 3,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "id": "punch-kpi-avg-eff",
+      "title": "Avg Effective Hours / Day",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT ROUND(AVG(eff_hours), 2) AS avg_eff_hours FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "avg_eff_hours",
+        "format": "number",
+        "suffix": "hrs",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "rose",
+        "thresholds": [
+          {
+            "value": 6,
+            "color": "amber"
+          },
+          {
+            "value": 7,
+            "color": "emerald"
+          }
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "w": 2,
+        "h": 3,
+        "x": 2,
+        "y": 5
+      }
+    },
+    {
+      "id": "punch-kpi-total-eff",
+      "title": "Total Effective Hours",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT ROUND(SUM(eff_hours), 2) AS total_eff_hours FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "total_eff_hours",
+        "format": "number",
+        "suffix": "hrs",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": [
+          {
+            "value": 1,
+            "color": "indigo"
+          }
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "w": 2,
+        "h": 3,
+        "x": 4,
+        "y": 5
+      }
+    },
+    {
+      "id": "punch-kpi-avg-break",
+      "title": "Avg Daily Break / Outside (min)",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT ROUND(AVG(GREATEST(0.0, (span_hours - eff_hours) * 60.0)), 1) AS avg_break_mins FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "avg_break_mins",
+        "format": "number",
+        "suffix": "min",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": [
+          {
+            "value": 30,
+            "color": "amber"
+          },
+          {
+            "value": 45,
+            "color": "rose"
+          }
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "w": 2,
+        "h": 3,
+        "x": 6,
+        "y": 5
+      }
+    },
+    {
+      "id": "punch-grade-target",
+      "title": "Target Hours Attainment (%)",
+      "type": "grade_gauge",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN eff_hours >= CAST('{{target_hours}}' AS DOUBLE) THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS target_attainment_pct FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "target_attainment_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 8,
+        "w": 3,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-grade-integrity",
+      "title": "Clean Punch Integrity (%)",
+      "type": "grade_gauge",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN in_swipes = out_swipes THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS clean_punch_pct FROM daily",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "clean_punch_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 3,
+        "y": 8,
+        "w": 3,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-bar-target-variance",
+      "title": "Daily Hours Variance vs Target",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       ROUND(eff_hours - CAST('{{target_hours}}' AS DOUBLE), 2) AS variance_hours\nFROM daily\nORDER BY swipe_date",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "swipe_date",
+        "yFields": [
+          "variance_hours"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 6
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "swipe_date",
+            "type": "string"
+          },
+          {
+            "name": "variance_hours",
+            "type": "double"
+          }
+        ],
+        "rows": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "id": "punch-line-daily-hours",
+      "title": "Daily Effective Hours vs Gross Office Span",
+      "type": "line",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       ROUND(eff_hours, 2) AS eff_hours,\n       ROUND(span_hours, 2) AS span_hours\nFROM daily\nORDER BY swipe_date",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "swipe_date",
+        "yFields": [
+          "eff_hours",
+          "span_hours"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-area-break-mins",
+      "title": "Daily Break / Outside Time (Minutes)",
+      "type": "area",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       CAST(ROUND(GREATEST(0.0, (span_hours - eff_hours) * 60.0), 0) AS BIGINT) AS break_mins\nFROM daily\nORDER BY swipe_date",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "swipe_date",
+        "yFields": [
+          "break_mins"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 14,
+        "w": 6,
+        "h": 4
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "swipe_date",
+            "type": "string"
+          },
+          {
+            "name": "break_mins",
+            "type": "bigint"
+          }
+        ],
+        "rows": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "id": "punch-line-inout-times",
+      "title": "Daily Check-In & Check-Out Time (Hour)",
+      "type": "line",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       ROUND(EXTRACT(HOUR FROM first_in_ts) + EXTRACT(MINUTE FROM first_in_ts) / 60.0, 2) AS check_in_hour,\n       ROUND(EXTRACT(HOUR FROM last_out_ts) + EXTRACT(MINUTE FROM last_out_ts) / 60.0, 2) AS check_out_hour\nFROM daily\nORDER BY swipe_date",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "swipe_date",
+        "yFields": [
+          "check_in_hour",
+          "check_out_hour"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 18,
+        "w": 6,
+        "h": 5
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "swipe_date",
+            "type": "string"
+          },
+          {
+            "name": "check_in_hour",
+            "type": "double"
+          },
+          {
+            "name": "check_out_hour",
+            "type": "double"
+          }
+        ],
+        "rows": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "id": "punch-bar-monthly-avg",
+      "title": "Monthly Avg Effective vs Span Hours",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT STRFTIME(swipe_date, '%Y-%m') AS month,\n       ROUND(AVG(eff_hours), 2) AS avg_eff_hours,\n       ROUND(AVG(span_hours), 2) AS avg_span_hours\nFROM daily\nGROUP BY month\nORDER BY month",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "month",
+        "yFields": [
+          "avg_eff_hours",
+          "avg_span_hours"
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 18,
+        "w": 3,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-bar-weekly-hours",
+      "title": "Weekly Effective vs Span Hours",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(DATE_TRUNC('week', swipe_date) AS VARCHAR) AS week_start,\n       ROUND(SUM(eff_hours), 2) AS total_eff_hours,\n       ROUND(SUM(span_hours), 2) AS total_span_hours\nFROM daily\nGROUP BY DATE_TRUNC('week', swipe_date)\nORDER BY DATE_TRUNC('week', swipe_date)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "week_start",
+        "yFields": [
+          "total_eff_hours",
+          "total_span_hours"
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1,
+        "x": 9,
+        "y": 18,
+        "w": 3,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-bar-arrival-windows",
+      "title": "Arrival Time Window Distribution",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CASE\n         WHEN EXTRACT(HOUR FROM first_in_ts) * 60 + EXTRACT(MINUTE FROM first_in_ts) < 570 THEN 'Before 09:30'\n         WHEN EXTRACT(HOUR FROM first_in_ts) * 60 + EXTRACT(MINUTE FROM first_in_ts) < 600 THEN '09:30 - 10:00'\n         WHEN EXTRACT(HOUR FROM first_in_ts) * 60 + EXTRACT(MINUTE FROM first_in_ts) < 630 THEN '10:00 - 10:30'\n         ELSE 'After 10:30'\n       END AS arrival_window,\n       COUNT(*) AS days\nFROM daily\nGROUP BY arrival_window\nORDER BY MIN(EXTRACT(HOUR FROM first_in_ts) * 60 + EXTRACT(MINUTE FROM first_in_ts))",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "arrival_window",
+        "yFields": [
+          "days"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-bar-departure-windows",
+      "title": "Departure Time Window Distribution",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CASE\n         WHEN EXTRACT(HOUR FROM last_out_ts) * 60 + EXTRACT(MINUTE FROM last_out_ts) < 1020 THEN 'Before 17:00'\n         WHEN EXTRACT(HOUR FROM last_out_ts) * 60 + EXTRACT(MINUTE FROM last_out_ts) < 1080 THEN '17:00 - 18:00'\n         WHEN EXTRACT(HOUR FROM last_out_ts) * 60 + EXTRACT(MINUTE FROM last_out_ts) < 1140 THEN '18:00 - 19:00'\n         WHEN EXTRACT(HOUR FROM last_out_ts) * 60 + EXTRACT(MINUTE FROM last_out_ts) < 1200 THEN '19:00 - 20:00'\n         ELSE 'After 20:00'\n       END AS departure_window,\n       COUNT(*) AS days\nFROM daily\nGROUP BY departure_window\nORDER BY MIN(EXTRACT(HOUR FROM last_out_ts) * 60 + EXTRACT(MINUTE FROM last_out_ts))",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "departure_window",
+        "yFields": [
+          "days"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 5
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "departure_window",
+            "type": "string"
+          },
+          {
+            "name": "days",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "departure_window": "Before 17:00",
+            "days": 0
+          },
+          {
+            "departure_window": "17:00 - 18:00",
+            "days": 0
+          },
+          {
+            "departure_window": "18:00 - 19:00",
+            "days": 0
+          },
+          {
+            "departure_window": "19:00 - 20:00",
+            "days": 0
+          },
+          {
+            "departure_window": "After 20:00",
+            "days": 0
+          }
+        ],
+        "rowCount": 5
+      }
+    },
+    {
+      "id": "punch-bar-weekday",
+      "title": "Weekday Avg Effective & Span Hours",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT STRFTIME(swipe_date, '%a') AS day_name,\n       ROUND(AVG(eff_hours), 2) AS avg_eff_hours,\n       ROUND(AVG(span_hours), 2) AS avg_span_hours\nFROM daily\nGROUP BY day_name, EXTRACT(ISODOW FROM swipe_date)\nORDER BY EXTRACT(ISODOW FROM swipe_date)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "day_name",
+        "yFields": [
+          "avg_eff_hours",
+          "avg_span_hours"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-pie-brackets",
+      "title": "Daily Effective Hours Distribution",
+      "type": "pie",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CASE\n         WHEN eff_hours >= 8.0 THEN '>= 8h (Extended)'\n         WHEN eff_hours >= 7.0 THEN '7h - 8h (Full)'\n         WHEN eff_hours >= 6.0 THEN '6h - 7h (Standard)'\n         ELSE '< 6h (Short)'\n       END AS bracket,\n       COUNT(*) AS days\nFROM daily\nGROUP BY bracket\nORDER BY days DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "bracket",
+        "valueField": "days"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 28,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-calendar-eff",
+      "title": "Attendance Calendar Heatmap (Eff. Hrs.)",
+      "type": "calendar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       ROUND(eff_hours, 2) AS eff_hours\nFROM daily\nORDER BY swipe_date",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "swipe_date",
+        "valueField": "eff_hours"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 33,
+        "w": 7,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-heatmap-hour",
+      "title": "Weekday × Hour Swipe Activity",
+      "type": "heatmap",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT LPAD(CAST(EXTRACT(HOUR FROM swipe_ts) AS VARCHAR), 2, '0') || ':00' AS hour_label,\n       STRFTIME(swipe_date, '%a') AS day_name,\n       COUNT(*) AS swipes\nFROM base\nGROUP BY hour_label, day_name, EXTRACT(HOUR FROM swipe_ts), EXTRACT(ISODOW FROM swipe_date)\nORDER BY EXTRACT(HOUR FROM swipe_ts), EXTRACT(ISODOW FROM swipe_date)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "hour_label",
+        "yField": "day_name",
+        "valueField": "swipes"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 7,
+        "y": 33,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-hbar-gates",
+      "title": "Swipes by Gate & Direction",
+      "type": "horizontal_bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT gate,\n       CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n       CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes\nFROM base\nGROUP BY gate\nORDER BY COUNT(*) DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "gate",
+        "yFields": [
+          "in_swipes",
+          "out_swipes"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 38,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-table-anomalies",
+      "title": "Unpaired / Anomalous Punch Days",
+      "type": "table",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       STRFTIME(swipe_date, '%a') AS day_name,\n       in_swipes,\n       out_swipes,\n       STRFTIME(first_in_ts, '%H:%M:%S') AS first_in,\n       STRFTIME(last_out_ts, '%H:%M:%S') AS last_out,\n       eff_hrs_str AS eff_hrs\nFROM daily\nWHERE in_swipes <> out_swipes\nORDER BY swipe_date DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 38,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "id": "punch-bar-weekday-inout",
+      "title": "Weekday Avg Check-In & Check-Out Hour",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT STRFTIME(swipe_date, '%a') AS day_name,\n       ROUND(AVG(EXTRACT(HOUR FROM first_in_ts) + EXTRACT(MINUTE FROM first_in_ts) / 60.0), 2) AS avg_check_in,\n       ROUND(AVG(EXTRACT(HOUR FROM last_out_ts) + EXTRACT(MINUTE FROM last_out_ts) / 60.0), 2) AS avg_check_out\nFROM daily\nGROUP BY day_name, EXTRACT(ISODOW FROM swipe_date)\nORDER BY EXTRACT(ISODOW FROM swipe_date)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "day_name",
+        "yFields": [
+          "avg_check_in",
+          "avg_check_out"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 43,
+        "w": 6,
+        "h": 7
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "day_name",
+            "type": "string"
+          },
+          {
+            "name": "avg_check_in",
+            "type": "double"
+          },
+          {
+            "name": "avg_check_out",
+            "type": "double"
+          }
+        ],
+        "rows": [],
+        "rowCount": 0
+      }
+    },
+    {
+      "id": "punch-table-extremes",
+      "title": "Longest & Shortest Workdays (Top 5 Each)",
+      "type": "table",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n),\nranked AS (\n  SELECT swipe_date,\n         STRFTIME(first_in_ts, '%H:%M:%S') AS first_in,\n         STRFTIME(last_out_ts, '%H:%M:%S') AS last_out,\n         eff_hrs_str AS eff_hrs,\n         ROUND(eff_hours, 2) AS eff_hours,\n         ROW_NUMBER() OVER (ORDER BY eff_hours DESC) AS rn_desc,\n         ROW_NUMBER() OVER (ORDER BY eff_hours ASC) AS rn_asc\n  FROM daily\n)\nSELECT category, swipe_date, first_in, last_out, eff_hrs, eff_hours FROM (\n  SELECT 1 AS grp, rn_desc AS ord, 'Longest' AS category, CAST(swipe_date AS VARCHAR) AS swipe_date, first_in, last_out, eff_hrs, eff_hours FROM ranked WHERE rn_desc <= 5\n  UNION ALL\n  SELECT 2 AS grp, rn_asc AS ord, 'Shortest' AS category, CAST(swipe_date AS VARCHAR) AS swipe_date, first_in, last_out, eff_hrs, eff_hours FROM ranked WHERE rn_asc <= 5\n) t\nORDER BY grp ASC, ord ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1,
+        "x": 6,
+        "y": 45,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "punch-table-daily",
+      "title": "Daily Attendance & Break Log",
+      "type": "table",
+      "sql": "WITH base AS (\n  SELECT\n    CAST(\"ID\" AS VARCHAR) AS emp_id,\n    TRY_CAST(\"Swipe Date\" AS DATE) AS swipe_date,\n    TRY_CAST(\"Swipe Time\" AS TIMESTAMP) AS swipe_ts,\n    CAST(\"Gate\" AS VARCHAR) AS gate,\n    CAST(\"Status\" AS VARCHAR) AS status,\n    (\n      EXTRACT(HOUR FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) +\n      EXTRACT(MINUTE FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 60.0 +\n      EXTRACT(SECOND FROM TRY_CAST(\"Eff. Hrs.\" AS TIME)) / 3600.0\n    ) AS eff_hours,\n    CAST(\"Eff. Hrs.\" AS VARCHAR) AS eff_hrs_str\n  FROM table_export_sample\n  WHERE $__timeFilter(\"Swipe Date\")\n    AND ('{{employee_id}}' = 'ALL' OR CAST(\"ID\" AS VARCHAR) = '{{employee_id}}')\n    AND ('{{gate}}' = 'ALL' OR CAST(\"Gate\" AS VARCHAR) = '{{gate}}')\n),\ndaily AS (\n  SELECT\n    swipe_date,\n    MAX(eff_hours) AS eff_hours,\n    MAX(eff_hrs_str) AS eff_hrs_str,\n    MIN(swipe_ts) AS first_in_ts,\n    MAX(swipe_ts) AS last_out_ts,\n    GREATEST(0.0, DATE_DIFF('second', MIN(swipe_ts), MAX(swipe_ts)) / 3600.0) AS span_hours,\n    COUNT(*) AS total_swipes,\n    CAST(SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS BIGINT) AS in_swipes,\n    CAST(SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS BIGINT) AS out_swipes,\n    STRING_AGG(DISTINCT gate, ', ') AS gates_used\n  FROM base\n  GROUP BY swipe_date\n)\nSELECT CAST(swipe_date AS VARCHAR) AS swipe_date,\n       STRFTIME(swipe_date, '%a') AS day_name,\n       STRFTIME(first_in_ts, '%H:%M:%S') AS first_in,\n       STRFTIME(last_out_ts, '%H:%M:%S') AS last_out,\n       eff_hrs_str AS eff_hrs,\n       ROUND(eff_hours, 2) AS eff_hours,\n       ROUND(span_hours, 2) AS span_hours,\n       CAST(ROUND(GREATEST(0.0, (span_hours - eff_hours) * 60.0), 0) AS BIGINT) AS break_mins,\n       total_swipes,\n       in_swipes,\n       out_swipes,\n       gates_used,\n       CASE WHEN in_swipes = out_swipes THEN 'Clean' ELSE 'Unpaired' END AS punch_status\nFROM daily\nORDER BY swipe_date DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 4,
+        "rowSpan": 1,
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 6
+      }
+    }
+  ]
+}

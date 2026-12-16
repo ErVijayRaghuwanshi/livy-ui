@@ -29,12 +29,17 @@ const AiContext = createContext(null);
 const STORAGE_KEY_CHAT_HISTORY = "livy_ai_chat_history";
 
 function createWelcomeMessage(activeEngine = "doris", activeDatabase = "") {
-  const engineLabel = activeEngine === "doris" ? "Apache Doris" : "Apache Spark";
+  const engineLabel =
+    activeEngine === "duckdb"
+      ? "DuckDB (In-Browser)"
+      : activeEngine === "doris"
+      ? "Apache Doris"
+      : "Apache Spark";
   const dbText = activeDatabase ? ` in \`${activeDatabase}\`` : "";
   return {
     id: "welcome",
     role: "assistant",
-    content: `Hello! I'm your **Livy UI Copilot** for **${engineLabel}**${dbText}.\n\nAsk me to explore schemas, write or optimize SQL queries, explain your active editor tab, or run queries directly in your workbench. Use \`@\` to attach files, tables, or cluster context.`,
+    content: `Hello! I'm your **Livy UI Copilot** for **${engineLabel}**${dbText}.\n\nAsk me to explore schemas, write or optimize SQL queries, build **Dashboards** (\`.dashboard.json\`), or run queries directly in your workbench. Use \`@\` to attach files, datasets, tables, or cluster context.`,
     timestamp: new Date().toISOString(),
   };
 }
@@ -177,10 +182,14 @@ export function AiProvider({ children, editorRef }) {
         }
       }
     } catch {}
-    const initialEngine = livyContext?.isDoris
+    const initialEngine = livyContext?.isDuckDB
+      ? "duckdb"
+      : livyContext?.isDoris
       ? "doris"
       : (sqlFiles?.activeFile?.engine || (sqlFiles?.dorisMode ? "doris" : "spark"));
-    const initialDb = livyContext?.isDoris
+    const initialDb = livyContext?.isDuckDB
+      ? (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "main")
+      : livyContext?.isDoris
       ? (livyContext?.activeHost?.database || settings["doris.defaultDatabase"] || schemaContext?.databases?.[0] || "")
       : (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "default");
     return [createWelcomeMessage(initialEngine, initialDb)];
@@ -202,12 +211,16 @@ export function AiProvider({ children, editorRef }) {
     } catch {}
   }, [messages]);
 
-  // Determine active engine (doris or spark) and active database
-  const activeEngine = livyContext?.isDoris
+  // Determine active engine (duckdb, doris, or spark) and active database
+  const activeEngine = livyContext?.isDuckDB
+    ? "duckdb"
+    : livyContext?.isDoris
     ? "doris"
     : (sqlFiles?.activeFile?.engine || (sqlFiles?.dorisMode ? "doris" : "spark"));
 
-  const activeDatabase = livyContext?.isDoris
+  const activeDatabase = livyContext?.isDuckDB
+    ? (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "main")
+    : livyContext?.isDoris
     ? (livyContext?.activeHost?.database || settings["doris.defaultDatabase"] || schemaContext?.databases?.[0] || "")
     : (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "default");
 
@@ -324,13 +337,18 @@ export function AiProvider({ children, editorRef }) {
           const content = file.content.length > 3500 ? file.content.slice(0, 3500) + "\n...[truncated]" : file.content;
           sections.push(`### Pinned File: ${file.name}\n\`\`\`sql\n${content}\n\`\`\``);
         }
+      } else if (ctx.type === "datafile") {
+        const tbl = ctx.tableName ? ` (DuckDB table: \`${ctx.tableName}\`)` : "";
+        sections.push(
+          `### Pinned Dataset: ${ctx.name}${tbl}\nFormat: ${ctx.format || "csv"}`
+        );
       } else if (ctx.type === "table") {
         const tableName = ctx.name || ctx.label;
         const activeDb =
           livyContext?.activeHost?.database ||
           schemaContext?.databases?.[0] ||
-          (livyContext?.isDoris ? "" : "default");
-        const tableSchema = schemaContext?.schemas?.[activeDb]?.[tableName];
+          (livyContext?.isDuckDB ? "main" : livyContext?.isDoris ? "" : "default");
+        const tableSchema = schemaContext?.columns?.[`${activeDb}.${tableName}`] || schemaContext?.schemas?.[activeDb]?.[tableName];
         if (Array.isArray(tableSchema) && tableSchema.length > 0) {
           const cols = tableSchema.map((c) => `${c.name || c.COLUMN_NAME} (${c.type || c.DATA_TYPE})`).join(", ");
           sections.push(`### Pinned Table: ${tableName} (Database: ${activeDb})\nColumns: ${cols}`);
@@ -358,9 +376,9 @@ export function AiProvider({ children, editorRef }) {
         const activeDb =
           livyContext?.activeHost?.database ||
           schemaContext?.databases?.[0] ||
-          (livyContext?.isDoris ? "" : "default");
+          (livyContext?.isDuckDB ? "main" : livyContext?.isDoris ? "" : "default");
         sections.push(
-          `### Pinned Cluster Context:\nEngine: ${activeEngine}\nDatabase: ${activeDb || "N/A"}\nHost: ${livyContext?.activeHost?.url || "N/A"}`
+          `### Pinned Cluster Context:\nEngine: ${activeEngine}\nDatabase: ${activeDb || "N/A"}\nHost: ${livyContext?.activeHost?.url || (activeEngine === "duckdb" ? "in-browser://duckdb-wasm" : "N/A")}`
         );
       }
     }
@@ -412,26 +430,31 @@ export function AiProvider({ children, editorRef }) {
       const supportsTools = currentModelObj?.supportsTools ?? true;
 
       // Check compute reachability live
+      const isDuckDB = activeEngine === "duckdb";
       const isDoris = activeEngine === "doris";
+      const isSpark = !isDuckDB && !isDoris;
       const isOnline = livyContext?.isOnline ?? (typeof window !== "undefined" ? window.navigator.onLine : true);
       const isServerReachable = livyContext?.isServerReachable;
       const activeHost = livyContext?.activeHost || {};
       const sessionId = livyContext?.sessionId;
       const sessionState = livyContext?.sessionState;
 
-      const isComputeOffline =
-        !isOnline ||
-        isServerReachable === false ||
-        (!isDoris && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed"));
+      const isComputeOffline = isDuckDB
+        ? isServerReachable === false
+        : !isOnline ||
+          isServerReachable === false ||
+          (isSpark && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed"));
 
       let offlineReason = "";
-      if (!isOnline) {
+      if (isDuckDB && isServerReachable === false) {
+        offlineReason = "DuckDB-Wasm initialization failed";
+      } else if (!isDuckDB && !isOnline) {
         offlineReason = "Browser is offline";
-      } else if (isServerReachable === false) {
+      } else if (!isDuckDB && isServerReachable === false) {
         offlineReason = `${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost.url || "cluster"} is offline or unreachable`;
-      } else if (!isDoris && sessionId === null) {
+      } else if (isSpark && sessionId === null) {
         offlineReason = "No active Spark session attached";
-      } else if (!isDoris && (sessionState === "dead" || sessionState === "killed")) {
+      } else if (isSpark && (sessionState === "dead" || sessionState === "killed")) {
         offlineReason = `Spark session #${sessionId} is ${sessionState}`;
       }
 

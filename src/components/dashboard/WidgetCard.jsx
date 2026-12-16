@@ -16,9 +16,13 @@ import {
   GripVertical,
 } from "lucide-react";
 import { marked } from "marked";
-import { normalizeWidgetLayout } from "../../utils/dashboardSchema";
+import { normalizeWidgetLayout, isNonSqlWidget } from "../../utils/dashboardSchema";
+import FormWidget from "./FormWidget";
+import FileUploadWidget from "./FileUploadWidget";
+import CountdownWidget from "./CountdownWidget";
 import {
   KpiCard,
+  StatCard,
   BarChart,
   HorizontalBarChart,
   LineAreaChart,
@@ -85,6 +89,10 @@ export default function WidgetCard({
   onInspectLineage,
   onOpenInSqlEditor,
   onVisibilityChange,
+  parameters = {},
+  onUpdateParameters,
+  onExecuteWidgetSql,
+  onRunAll,
 }) {
   const cardRef = useRef(null);
   const menuRef = useRef(null);
@@ -192,7 +200,7 @@ export default function WidgetCard({
         const nextH =
           axis === "x"
             ? startH
-            : Math.min(16, Math.max(3, Math.round(startH + dy / unitH)));
+            : Math.min(16, Math.max(2, Math.round(startH + dy / unitH)));
         setResizeInfo({ w: nextW, h: nextH, colSpan: Math.min(4, Math.max(1, Math.round(nextW / 3))) });
         onResize(widget.id, {
           w: nextW,
@@ -231,6 +239,28 @@ export default function WidgetCard({
         <div
           className="prose prose-sm max-w-none text-xs text-(--color-text-secondary) leading-relaxed space-y-1.5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-(--color-text-primary) [&_code]:font-mono [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-(--color-bg-tertiary)"
           dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    }
+
+    if (widget.type === "form") {
+      return (
+        <FormWidget
+          widget={widget}
+          parameters={parameters}
+          onUpdateParameters={onUpdateParameters}
+          onExecuteSql={onExecuteWidgetSql}
+          onRunAll={onRunAll}
+        />
+      );
+    }
+
+    if (widget.type === "file_upload") {
+      return (
+        <FileUploadWidget
+          widget={widget}
+          onUpdateParameters={onUpdateParameters}
+          onRunAll={onRunAll}
         />
       );
     }
@@ -282,6 +312,10 @@ export default function WidgetCard({
     switch (widget.type) {
       case "kpi":
         return <KpiCard data={data} mapping={widget.mapping} />;
+      case "stat":
+        return <StatCard data={data} mapping={widget.mapping} />;
+      case "countdown":
+        return <CountdownWidget widget={widget} data={data} />;
       case "bar":
         return (
           <BarChart
@@ -479,7 +513,7 @@ export default function WidgetCard({
               isGridMode && norm.x !== undefined && norm.y !== undefined
                 ? "lg:[grid-column:var(--w-col-start)/span_var(--w-col-span)] lg:[grid-row:var(--w-row-start)/span_var(--w-row-span)]"
                 : colClass
-            } ${compactCards ? "p-2" : "p-3"}`
+            } ${compactCards ? "p-2" : norm.h <= 2 ? "px-3 py-2" : "p-3"}`
       } flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 transition-shadow ${
         isDragging
           ? "opacity-45 border-(--color-accent)"
@@ -519,7 +553,7 @@ export default function WidgetCard({
         </div>
 
         <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
-          {widget.type !== "markdown" && (
+          {!isNonSqlWidget(widget) && (
             <button
               type="button"
               onClick={() => onRefresh(widget)}
@@ -533,7 +567,7 @@ export default function WidgetCard({
             </button>
           )}
 
-          {isMaximizedView && widget.type !== "markdown" && onInspectLineage && (
+          {isMaximizedView && !isNonSqlWidget(widget) && onInspectLineage && (
             <button
               type="button"
               onClick={() => onInspectLineage(widget.id)}
@@ -583,7 +617,7 @@ export default function WidgetCard({
             </button>
           )}
 
-          {showInfoIcon && data?.executionTimeMs !== undefined && widget.type !== "markdown" && (
+          {showInfoIcon && data?.executionTimeMs !== undefined && !isNonSqlWidget(widget) && (
             <div className="relative group/info">
               <button
                 type="button"
@@ -656,7 +690,7 @@ export default function WidgetCard({
                     <Pencil size={12} />
                     <span>Edit Panel</span>
                   </button>
-                  {widget.type !== "markdown" && onOpenInSqlEditor && (
+                  {!isNonSqlWidget(widget) && onOpenInSqlEditor && (
                     <button
                       type="button"
                       onClick={() => {
@@ -669,7 +703,7 @@ export default function WidgetCard({
                       <span>Open SQL in Studio</span>
                     </button>
                   )}
-                  {widget.type !== "markdown" && (
+                  {!isNonSqlWidget(widget) && (
                     <button
                       type="button"
                       onClick={() => {

@@ -13,11 +13,12 @@ import {
 import { useSqlFiles } from "../../context/SqlFilesContext";
 import { useSchema } from "../../context/SchemaContext";
 import { useLivy } from "../../context/LivyContext";
+import { listMountedDuckDBFiles } from "../../services/duckdbApi";
 
 export default function ContextPicker({ onSelect, onClose, searchFilter = "" }) {
   const { files, activeFile, activeResult } = useSqlFiles();
   const { tables = {}, databases = [] } = useSchema();
-  const { activeHost, activeEngine, isDoris } = useLivy();
+  const { activeHost, activeEngine, isDoris, isDuckDB } = useLivy();
 
   const [query, setQuery] = useState(searchFilter);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -32,7 +33,9 @@ export default function ContextPicker({ onSelect, onClose, searchFilter = "" }) 
     inputRef.current?.focus();
   }, []);
 
-  const activeDatabase = isDoris
+  const activeDatabase = isDuckDB
+    ? (activeHost?.database || databases?.[0] || "main")
+    : isDoris
     ? (activeHost?.database || databases?.[0] || "")
     : (activeHost?.database || databases?.[0] || "default");
 
@@ -75,9 +78,25 @@ export default function ContextPicker({ onSelect, onClose, searchFilter = "" }) 
       type: "cluster",
       category: "Cluster",
       label: "Cluster & Session Context",
-      description: `${activeEngine === "doris" ? "Doris" : "Spark"}${activeDatabase ? ` • ${activeDatabase}` : ""}`,
+      description: `${activeEngine === "duckdb" ? "DuckDB" : activeEngine === "doris" ? "Doris" : "Spark"}${activeDatabase ? ` • ${activeDatabase}` : ""}`,
       icon: Cpu,
       color: "text-amber-400",
+    });
+
+    // 1b. Mounted DuckDB Data Files
+    listMountedDuckDBFiles().forEach((df) => {
+      items.push({
+        id: `datafile_${df.virtualPath}`,
+        type: "datafile",
+        category: "Data Files",
+        label: df.name,
+        name: df.name,
+        tableName: df.tableName,
+        format: df.format,
+        description: df.tableName ? `DuckDB table: ${df.tableName}` : `Mounted ${df.format} dataset`,
+        icon: Database,
+        color: "text-yellow-400",
+      });
     });
 
     // 2. Open / Workspace Files

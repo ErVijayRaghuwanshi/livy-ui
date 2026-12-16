@@ -81,6 +81,16 @@ export default function App() {
   }, [selectedDashboardId]);
 
   useEffect(() => {
+    const onSelectDashboard = (e) => {
+      if (e?.detail?.id) {
+        setSelectedDashboardId(e.detail.id);
+      }
+    };
+    window.addEventListener("livy-select-dashboard", onSelectDashboard);
+    return () => window.removeEventListener("livy-select-dashboard", onSelectDashboard);
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem("livy-workspace-mode", workspaceMode);
     } catch {}

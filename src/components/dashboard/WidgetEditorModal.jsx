@@ -37,6 +37,40 @@ export default function WidgetEditorModal({
   const [gaugeMax, setGaugeMax] = useState(100);
   const [gaugeSuffix, setGaugeSuffix] = useState("%");
 
+  // Grafana-style Stat / KPI config
+  const [statValueSize, setStatValueSize] = useState("xl");
+  const [statAlign, setStatAlign] = useState("left");
+  const [statPrefix, setStatPrefix] = useState("");
+  const [statSuffix, setStatSuffix] = useState("");
+  const [statColorMode, setStatColorMode] = useState("value");
+  const [statBaseColor, setStatBaseColor] = useState("default");
+  const [statThresholds, setStatThresholds] = useState([]);
+
+  // Countdown widget config
+  const [cdTargetField, setCdTargetField] = useState("target_ts");
+  const [cdRemainingField, setCdRemainingField] = useState("remaining_sec");
+  const [cdActiveMessage, setCdActiveMessage] = useState("After {time} you can leave office");
+  const [cdCompletedMessage, setCdCompletedMessage] = useState("Target hours achieved — you can leave office now!");
+  const [cdNotifyTitle, setCdNotifyTitle] = useState("");
+  const [cdEnableNotification, setCdEnableNotification] = useState(true);
+  const [cdEnableSound, setCdEnableSound] = useState(false);
+
+  // Custom Form widget config
+  const [formMode, setFormMode] = useState("parameters");
+  const [formSubmitLabel, setFormSubmitLabel] = useState("Apply Filters");
+  const [formResetLabel, setFormResetLabel] = useState("Reset");
+  const [formAutoRun, setFormAutoRun] = useState(true);
+  const [formFields, setFormFields] = useState([]);
+
+  // File Upload widget config
+  const [uploadTargetTable, setUploadTargetTable] = useState("");
+  const [uploadTargetParam, setUploadTargetParam] = useState("");
+  const [uploadAcceptedExt, setUploadAcceptedExt] = useState(
+    ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db"
+  );
+  const [uploadHelperText, setUploadHelperText] = useState("");
+  const [uploadAutoRun, setUploadAutoRun] = useState(true);
+
   const [previewResult, setPreviewResult] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState(null);
@@ -49,7 +83,7 @@ export default function WidgetEditorModal({
     setMarkdown(widget?.markdown || "### Notes\nWrite markdown here.");
     setEngine(widget?.compute?.engine || "auto");
     setDatabase(widget?.compute?.database || "");
-    setColSpan(widget?.layout?.colSpan || (widget?.type === "kpi" ? 1 : 2));
+    setColSpan(widget?.layout?.colSpan || (widget?.type === "kpi" || widget?.type === "stat" ? 1 : 2));
     setXField(widget?.mapping?.xField || "");
     setYFieldsText(
       Array.isArray(widget?.mapping?.yFields) ? widget.mapping.yFields.join(", ") : ""
@@ -63,6 +97,61 @@ export default function WidgetEditorModal({
     setGaugeMin(widget?.mapping?.min ?? 0);
     setGaugeMax(widget?.mapping?.max ?? 100);
     setGaugeSuffix(widget?.mapping?.suffix ?? "%");
+
+    setStatValueSize(widget?.mapping?.valueSize || "xl");
+    setStatAlign(widget?.mapping?.align || "left");
+    setStatPrefix(widget?.mapping?.prefix || "");
+    setStatSuffix(widget?.mapping?.suffix || "");
+    setStatColorMode(widget?.mapping?.colorMode || "value");
+    setStatBaseColor(widget?.mapping?.baseColor || "default");
+    setStatThresholds(
+      Array.isArray(widget?.mapping?.thresholds)
+        ? widget.mapping.thresholds.map((t) => ({
+            value: t.value ?? "",
+            color: t.color || "emerald",
+          }))
+        : []
+    );
+
+    setCdTargetField(widget?.mapping?.targetField || "target_ts");
+    setCdRemainingField(widget?.mapping?.remainingSecondsField || "remaining_sec");
+    setCdActiveMessage(widget?.mapping?.activeMessage || "After {time} you can leave office");
+    setCdCompletedMessage(
+      widget?.mapping?.completedMessage || "Target hours achieved — you can leave office now!"
+    );
+    setCdNotifyTitle(widget?.mapping?.notifyTitle || "");
+    setCdEnableNotification(widget?.mapping?.enableNotification !== false);
+    setCdEnableSound(Boolean(widget?.mapping?.enableSound));
+
+    const fc = widget?.formConfig || {};
+    setFormMode(fc.mode === "sql_action" ? "sql_action" : "parameters");
+    setFormSubmitLabel(fc.submitLabel || (fc.mode === "sql_action" ? "Submit" : "Apply Filters"));
+    setFormResetLabel(fc.resetLabel || "Reset");
+    setFormAutoRun(fc.autoRunDashboard !== false);
+    setFormFields(
+      Array.isArray(fc.fields)
+        ? fc.fields.map((f) => ({
+            name: f.name || "",
+            label: f.label || "",
+            inputType: f.inputType || "text",
+            defaultValue: f.defaultValue ?? "",
+            optionsText: Array.isArray(f.options)
+              ? f.options.map((o) => (typeof o === "object" ? o.value : o)).join(", ")
+              : "",
+            required: Boolean(f.required),
+          }))
+        : []
+    );
+
+    const uc = widget?.fileUploadConfig || {};
+    setUploadTargetTable(uc.targetTable || "");
+    setUploadTargetParam(uc.targetParam || "");
+    setUploadAcceptedExt(
+      uc.acceptedExtensions || ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db"
+    );
+    setUploadHelperText(uc.helperText || "");
+    setUploadAutoRun(uc.autoRunDashboard !== false);
+
     setPreviewResult(widget?.cachedResult || null);
     setPreviewError(null);
   }, [isOpen, widget]);
@@ -134,8 +223,51 @@ export default function WidgetEditorModal({
       id: widget?.id || uuidv4(),
       title: title.trim() || "Untitled Widget",
       type,
-      sql: type === "markdown" ? "" : sql,
+      sql:
+        type === "markdown" || type === "file_upload" || (type === "form" && formMode !== "sql_action")
+          ? ""
+          : sql,
       markdown: type === "markdown" ? markdown : "",
+      ...(type === "form"
+        ? {
+            formConfig: {
+              mode: formMode,
+              submitLabel: formSubmitLabel.trim() || "Apply",
+              resetLabel: formResetLabel.trim() || "Reset",
+              autoRunDashboard: formAutoRun,
+              fields: formFields
+                .filter((f) => f.name.trim())
+                .map((f) => ({
+                  name: f.name.trim(),
+                  label: f.label.trim() || f.name.trim(),
+                  inputType: f.inputType || "text",
+                  defaultValue: f.defaultValue ?? "",
+                  required: Boolean(f.required),
+                  ...(f.inputType === "select"
+                    ? {
+                        options: String(f.optionsText || "")
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      }
+                    : {}),
+                })),
+            },
+          }
+        : {}),
+      ...(type === "file_upload"
+        ? {
+            fileUploadConfig: {
+              targetTable: uploadTargetTable.trim(),
+              targetParam: uploadTargetParam.trim(),
+              acceptedExtensions:
+                uploadAcceptedExt.trim() ||
+                ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db",
+              helperText: uploadHelperText.trim(),
+              autoRunDashboard: uploadAutoRun,
+            },
+          }
+        : {}),
       compute: {
         engine,
         hostId: widget?.compute?.hostId || null,
@@ -144,6 +276,32 @@ export default function WidgetEditorModal({
       mapping:
         type === "kpi"
           ? { valueField: valueField.trim(), deltaField: deltaField.trim(), format: "number" }
+          : type === "stat"
+          ? {
+              valueField: valueField.trim(),
+              deltaField: deltaField.trim(),
+              format: "number",
+              valueSize: statValueSize,
+              align: statAlign,
+              prefix: statPrefix,
+              suffix: statSuffix,
+              colorMode: statColorMode,
+              baseColor: statBaseColor,
+              thresholds: statThresholds
+                .filter((t) => t.value !== "" && t.value !== null && t.value !== undefined)
+                .map((t) => ({ value: Number(t.value), color: t.color || "emerald" })),
+            }
+          : type === "countdown"
+          ? {
+              targetField: cdTargetField.trim() || "target_ts",
+              remainingSecondsField: cdRemainingField.trim() || "remaining_sec",
+              activeMessage: cdActiveMessage.trim() || "After {time} you can leave office",
+              completedMessage:
+                cdCompletedMessage.trim() || "Target hours achieved — you can leave office now!",
+              notifyTitle: cdNotifyTitle.trim(),
+              enableNotification: cdEnableNotification,
+              enableSound: cdEnableSound,
+            }
           : type === "gauge" || type === "grade_gauge"
           ? {
               valueField: valueField.trim(),
@@ -282,6 +440,195 @@ export default function WidgetEditorModal({
                 className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
               />
             </label>
+          ) : type === "file_upload" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Target DuckDB Table (optional)
+                  <input
+                    value={uploadTargetTable}
+                    onChange={(e) => setUploadTargetTable(e.target.value)}
+                    placeholder="Auto from filename (e.g. table_export_sample)"
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Bind Table Name to Parameter (optional)
+                  <input
+                    value={uploadTargetParam}
+                    onChange={(e) => setUploadTargetParam(e.target.value)}
+                    placeholder="e.g. uploaded_table"
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Accepted File Extensions
+                <input
+                  value={uploadAcceptedExt}
+                  onChange={(e) => setUploadAcceptedExt(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Helper Text
+                <input
+                  value={uploadHelperText}
+                  onChange={(e) => setUploadHelperText(e.target.value)}
+                  placeholder="Drop an Excel (.xlsx) or CSV file here to load into DuckDB."
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                />
+              </label>
+              <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={uploadAutoRun}
+                  onChange={(e) => setUploadAutoRun(e.target.checked)}
+                  className="accent-(--color-accent)"
+                />
+                <span>Auto-run all dashboard widgets after upload</span>
+              </label>
+            </div>
+          ) : type === "form" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Form Mode
+                  <select
+                    value={formMode}
+                    onChange={(e) => setFormMode(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="parameters">Update Dashboard Parameters</option>
+                    <option value="sql_action">Execute SQL Action</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Submit Button Label
+                  <input
+                    value={formSubmitLabel}
+                    onChange={(e) => setFormSubmitLabel(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Reset Button Label
+                  <input
+                    value={formResetLabel}
+                    onChange={(e) => setFormResetLabel(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formAutoRun}
+                  onChange={(e) => setFormAutoRun(e.target.checked)}
+                  className="accent-(--color-accent)"
+                />
+                <span>Auto-run all dashboard widgets on submit</span>
+              </label>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-(--color-text-secondary)">Form Fields</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormFields((prev) => [
+                        ...prev,
+                        { name: "", label: "", inputType: "text", defaultValue: "", optionsText: "", required: false },
+                      ])
+                    }
+                    className="px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-[11px] text-(--color-text-primary) cursor-pointer"
+                  >
+                    + Add Field
+                  </button>
+                </div>
+
+                {formFields.map((f, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary)"
+                  >
+                    <input
+                      value={f.name}
+                      onChange={(e) =>
+                        setFormFields((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                        )
+                      }
+                      placeholder="param_name"
+                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) font-mono text-[11px]"
+                    />
+                    <input
+                      value={f.label}
+                      onChange={(e) =>
+                        setFormFields((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Display Label"
+                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                    />
+                    <select
+                      value={f.inputType}
+                      onChange={(e) =>
+                        setFormFields((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, inputType: e.target.value } : item))
+                        )
+                      }
+                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                    >
+                      <option value="text">Text</option>
+                      <option value="number">Number</option>
+                      <option value="select">Select</option>
+                      <option value="date">Date</option>
+                      <option value="checkbox">Checkbox</option>
+                      <option value="textarea">Textarea</option>
+                    </select>
+                    <input
+                      value={f.inputType === "select" ? f.optionsText : f.defaultValue}
+                      onChange={(e) =>
+                        setFormFields((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? f.inputType === "select"
+                                ? { ...item, optionsText: e.target.value }
+                                : { ...item, defaultValue: e.target.value }
+                              : item
+                          )
+                        )
+                      }
+                      placeholder={f.inputType === "select" ? "opt1, opt2, ..." : "Default value"}
+                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFormFields((prev) => prev.filter((_, i) => i !== idx))}
+                      className="px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {formMode === "sql_action" && (
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Action SQL (uses {"{{field_name}}"} parameters)
+                  <textarea
+                    rows={4}
+                    value={sql}
+                    onChange={(e) => setSql(e.target.value)}
+                    placeholder="INSERT INTO notes (note_date, text) VALUES ('{{note_date}}', '{{note_text}}')"
+                    className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+              )}
+            </div>
           ) : (
             <>
               <div className="space-y-1.5">
@@ -385,7 +732,216 @@ export default function WidgetEditorModal({
                 </div>
               )}
 
-              {(type === "kpi" || type === "gauge" || type === "grade_gauge") && (
+              {type === "stat" && (
+                <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Number Size Preset
+                      <select
+                        value={statValueSize}
+                        onChange={(e) => setStatValueSize(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="sm">Small (24px)</option>
+                        <option value="md">Medium (30px)</option>
+                        <option value="lg">Large (36px)</option>
+                        <option value="xl">XL (42px)</option>
+                        <option value="2xl">2XL (52px)</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Alignment
+                      <select
+                        value={statAlign}
+                        onChange={(e) => setStatAlign(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Prefix (Optional)
+                      <input
+                        value={statPrefix}
+                        onChange={(e) => setStatPrefix(e.target.value)}
+                        placeholder="e.g. $"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Suffix (Optional)
+                      <input
+                        value={statSuffix}
+                        onChange={(e) => setStatSuffix(e.target.value)}
+                        placeholder="e.g. hrs, min"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Color Mode
+                      <select
+                        value={statColorMode}
+                        onChange={(e) => setStatColorMode(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="value">Value Color</option>
+                        <option value="background">Background Tint</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Base Color (Below Thresholds)
+                      <select
+                        value={statBaseColor}
+                        onChange={(e) => setStatBaseColor(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="default">Default</option>
+                        <option value="emerald">Emerald (Green)</option>
+                        <option value="amber">Amber (Yellow)</option>
+                        <option value="rose">Rose (Red)</option>
+                        <option value="blue">Sky (Blue)</option>
+                        <option value="indigo">Indigo</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-secondary) font-medium">
+                        Conditional Thresholds (Value &gt;= Threshold)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatThresholds((prev) => [...prev, { value: "", color: "emerald" }])
+                        }
+                        className="px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-[11px] text-(--color-text-primary) cursor-pointer"
+                      >
+                        + Add Threshold
+                      </button>
+                    </div>
+                    {statThresholds.map((t, idx) => (
+                      <div key={idx} className="grid grid-cols-3 gap-2 items-center">
+                        <input
+                          type="number"
+                          step="any"
+                          value={t.value}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Min value (e.g. 7)"
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        />
+                        <select
+                          value={t.color}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, color: e.target.value } : item))
+                            )
+                          }
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        >
+                          <option value="emerald">Emerald (Green)</option>
+                          <option value="amber">Amber (Yellow)</option>
+                          <option value="rose">Rose (Red)</option>
+                          <option value="blue">Sky (Blue)</option>
+                          <option value="indigo">Indigo</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStatThresholds((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {type === "countdown" && (
+                <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Target Timestamp Column
+                      <input
+                        value={cdTargetField}
+                        onChange={(e) => setCdTargetField(e.target.value)}
+                        placeholder="target_ts"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Remaining Seconds Fallback Column
+                      <input
+                        value={cdRemainingField}
+                        onChange={(e) => setCdRemainingField(e.target.value)}
+                        placeholder="remaining_sec"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Active Message (use {"{time}"})
+                      <input
+                        value={cdActiveMessage}
+                        onChange={(e) => setCdActiveMessage(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Completed Message
+                      <input
+                        value={cdCompletedMessage}
+                        onChange={(e) => setCdCompletedMessage(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Notification Title (Optional)
+                      <input
+                        value={cdNotifyTitle}
+                        onChange={(e) => setCdNotifyTitle(e.target.value)}
+                        placeholder="Target Time Reached"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer sm:mt-4">
+                      <input
+                        type="checkbox"
+                        checked={cdEnableNotification}
+                        onChange={(e) => setCdEnableNotification(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      <span>Browser Notification</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer sm:mt-4">
+                      <input
+                        type="checkbox"
+                        checked={cdEnableSound}
+                        onChange={(e) => setCdEnableSound(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      <span>Chime Sound</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {(type === "kpi" || type === "stat" || type === "gauge" || type === "grade_gauge") && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1 text-(--color-text-secondary)">
                     Value Column
@@ -411,7 +967,7 @@ export default function WidgetEditorModal({
                       />
                     )}
                   </label>
-                  {type === "kpi" ? (
+                  {type === "kpi" || type === "stat" ? (
                     <label className="flex flex-col gap-1 text-(--color-text-secondary)">
                       Delta / Sublabel Column (Optional)
                       {detectedFields.length > 0 ? (
@@ -466,6 +1022,143 @@ export default function WidgetEditorModal({
                       </label>
                     </div>
                   )}
+                </div>
+              )}
+
+              {type === "stat" && (
+                <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Number Size Preset
+                      <select
+                        value={statValueSize}
+                        onChange={(e) => setStatValueSize(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="sm">Small (24px)</option>
+                        <option value="md">Medium (30px)</option>
+                        <option value="lg">Large (36px)</option>
+                        <option value="xl">XL (42px)</option>
+                        <option value="2xl">2XL (52px)</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Alignment
+                      <select
+                        value={statAlign}
+                        onChange={(e) => setStatAlign(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Prefix (Optional)
+                      <input
+                        value={statPrefix}
+                        onChange={(e) => setStatPrefix(e.target.value)}
+                        placeholder="e.g. $"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Suffix (Optional)
+                      <input
+                        value={statSuffix}
+                        onChange={(e) => setStatSuffix(e.target.value)}
+                        placeholder="e.g. hrs, min"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Color Mode
+                      <select
+                        value={statColorMode}
+                        onChange={(e) => setStatColorMode(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="value">Value Color</option>
+                        <option value="background">Background Tint</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Base Color (Below Thresholds)
+                      <select
+                        value={statBaseColor}
+                        onChange={(e) => setStatBaseColor(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="default">Default</option>
+                        <option value="emerald">Emerald (Green)</option>
+                        <option value="amber">Amber (Yellow)</option>
+                        <option value="rose">Rose (Red)</option>
+                        <option value="blue">Sky (Blue)</option>
+                        <option value="indigo">Indigo</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-secondary) font-medium">
+                        Conditional Thresholds (Value &gt;= Threshold)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatThresholds((prev) => [...prev, { value: "", color: "emerald" }])
+                        }
+                        className="px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-[11px] text-(--color-text-primary) cursor-pointer"
+                      >
+                        + Add Threshold
+                      </button>
+                    </div>
+                    {statThresholds.map((t, idx) => (
+                      <div key={idx} className="grid grid-cols-3 gap-2 items-center">
+                        <input
+                          type="number"
+                          step="any"
+                          value={t.value}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Min value (e.g. 7)"
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        />
+                        <select
+                          value={t.color}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, color: e.target.value } : item))
+                            )
+                          }
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        >
+                          <option value="emerald">Emerald (Green)</option>
+                          <option value="amber">Amber (Yellow)</option>
+                          <option value="rose">Rose (Red)</option>
+                          <option value="blue">Sky (Blue)</option>
+                          <option value="indigo">Indigo</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStatThresholds((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -588,6 +1281,143 @@ export default function WidgetEditorModal({
                       )}
                     </label>
                   )}
+                </div>
+              )}
+
+              {type === "stat" && (
+                <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Number Size Preset
+                      <select
+                        value={statValueSize}
+                        onChange={(e) => setStatValueSize(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="sm">Small (24px)</option>
+                        <option value="md">Medium (30px)</option>
+                        <option value="lg">Large (36px)</option>
+                        <option value="xl">XL (42px)</option>
+                        <option value="2xl">2XL (52px)</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Alignment
+                      <select
+                        value={statAlign}
+                        onChange={(e) => setStatAlign(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Prefix (Optional)
+                      <input
+                        value={statPrefix}
+                        onChange={(e) => setStatPrefix(e.target.value)}
+                        placeholder="e.g. $"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Suffix (Optional)
+                      <input
+                        value={statSuffix}
+                        onChange={(e) => setStatSuffix(e.target.value)}
+                        placeholder="e.g. hrs, min"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Color Mode
+                      <select
+                        value={statColorMode}
+                        onChange={(e) => setStatColorMode(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="value">Value Color</option>
+                        <option value="background">Background Tint</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Base Color (Below Thresholds)
+                      <select
+                        value={statBaseColor}
+                        onChange={(e) => setStatBaseColor(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="default">Default</option>
+                        <option value="emerald">Emerald (Green)</option>
+                        <option value="amber">Amber (Yellow)</option>
+                        <option value="rose">Rose (Red)</option>
+                        <option value="blue">Sky (Blue)</option>
+                        <option value="indigo">Indigo</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-secondary) font-medium">
+                        Conditional Thresholds (Value &gt;= Threshold)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatThresholds((prev) => [...prev, { value: "", color: "emerald" }])
+                        }
+                        className="px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-[11px] text-(--color-text-primary) cursor-pointer"
+                      >
+                        + Add Threshold
+                      </button>
+                    </div>
+                    {statThresholds.map((t, idx) => (
+                      <div key={idx} className="grid grid-cols-3 gap-2 items-center">
+                        <input
+                          type="number"
+                          step="any"
+                          value={t.value}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Min value (e.g. 7)"
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        />
+                        <select
+                          value={t.color}
+                          onChange={(e) =>
+                            setStatThresholds((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, color: e.target.value } : item))
+                            )
+                          }
+                          className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                        >
+                          <option value="emerald">Emerald (Green)</option>
+                          <option value="amber">Amber (Yellow)</option>
+                          <option value="rose">Rose (Red)</option>
+                          <option value="blue">Sky (Blue)</option>
+                          <option value="indigo">Indigo</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStatThresholds((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

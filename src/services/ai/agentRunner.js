@@ -76,7 +76,9 @@ export async function runAgentConversation({
     ollamaThinking,
   };
 
+  const isDuckDB = activeEngine === "duckdb";
   const isDoris = activeEngine === "doris";
+  const isSpark = !isDuckDB && !isDoris;
   const activeHost = livyContext?.activeHost || {};
   const isOnline = livyContext?.isOnline ?? (typeof window !== "undefined" ? window.navigator.onLine : true);
   const isServerReachable = livyContext?.isServerReachable;
@@ -85,26 +87,30 @@ export async function runAgentConversation({
 
   const isComputeOffline =
     contextIsOffline ??
-    (!isOnline ||
-      isServerReachable === false ||
-      (!isDoris && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed")));
+    (isDuckDB
+      ? isServerReachable === false
+      : !isOnline ||
+        isServerReachable === false ||
+        (isSpark && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed")));
 
   const offlineReason =
     contextOfflineReason ||
-    (!isOnline
+    (isDuckDB && isServerReachable === false
+      ? "DuckDB-Wasm initialization failed"
+      : !isDuckDB && !isOnline
       ? "Browser is offline"
-      : isServerReachable === false
+      : !isDuckDB && isServerReachable === false
       ? `${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost.url || "cluster"} is offline or unreachable`
-      : !isDoris && sessionId === null
+      : isSpark && sessionId === null
       ? "No active Spark session attached"
-      : !isDoris && (sessionState === "dead" || sessionState === "killed")
+      : isSpark && (sessionState === "dead" || sessionState === "killed")
       ? `Spark session #${sessionId} is ${sessionState}`
       : "");
 
   const activeDatabase =
     activeHost?.database ||
     schemaContext?.databases?.[0] ||
-    (isDoris ? "" : "default");
+    (isDuckDB ? "main" : isDoris ? "" : "default");
   // Lean supervisor prompt with engine, active DB, file, and online/offline status (~150 tokens)
   const systemPrompt = buildSupervisorPrompt({
     activeEngine,
@@ -142,14 +148,19 @@ export async function runAgentConversation({
     iteration++;
     if (signal?.aborted) break;
 
-    // Supervisor uses SUPERVISOR_TOOLS (in Ask Mode, filter out mutating tools write_sql_file, run_query, and open_file)
+    // Supervisor uses SUPERVISOR_TOOLS (in Ask Mode, filter out mutating tools)
     const availableTools =
       agentMode === "ask"
         ? SUPERVISOR_TOOLS.filter(
             (t) =>
               t.function?.name !== "write_sql_file" &&
               t.function?.name !== "run_query" &&
-              t.function?.name !== "open_file"
+              t.function?.name !== "open_file" &&
+              t.function?.name !== "create_dashboard" &&
+              t.function?.name !== "add_dashboard_widget" &&
+              t.function?.name !== "update_dashboard" &&
+              t.function?.name !== "update_dashboard_widget" &&
+              t.function?.name !== "remove_dashboard_widget"
           )
         : SUPERVISOR_TOOLS;
 
@@ -261,7 +272,7 @@ export async function runAgentConversation({
           // Fast-fail delegation when compute is offline so subagents don't struggle against a dead server!
           const cachedDbTables = activeDatabase && schemaContext?.tables?.[activeDatabase];
           const cachedTables = Array.isArray(cachedDbTables) && cachedDbTables.length > 0 ? cachedDbTables.join(", ") : null;
-          const hostLabel = activeHost.name || (isDoris ? "Apache Doris" : "Apache Spark");
+          const hostLabel = activeHost.name || (isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris" : "Apache Spark");
           const cachedNote = cachedTables
             ? `Cached tables in ${activeDatabase}: ${cachedTables}. (Note: Compute cluster is currently offline: ${offlineReason}).`
             : `Live cluster inspection was skipped: ${hostLabel} (${activeHost.url || "endpoint"}) is currently offline or unreachable (${offlineReason}). Answer the question conceptually.`;

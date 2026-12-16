@@ -309,6 +309,7 @@ export default function DashboardsWorkspace({
       <div className="flex flex-col flex-1 min-h-0 min-w-0 rounded-xl border border-(--color-border) bg-(--color-bg-primary) shadow-xs overflow-hidden">
         {activeDashboard ? (
           <DashboardView
+            key={activeDashboard.id}
             file={activeDashboard}
             dashboards={dashboards}
             sidebarOpen={sidebarOpen}

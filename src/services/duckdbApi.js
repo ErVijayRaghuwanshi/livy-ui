@@ -170,6 +170,10 @@ async function arrowTableToLivyResult(arrowTable, isAbortedFn = null) {
       const rawVal = vec.get(r);
       if (rawVal === null || rawVal === undefined) {
         rowObj[colNames[c]] = null;
+      } else if (fields[c].type === "date" && typeof rawVal === "number") {
+        rowObj[colNames[c]] = new Date(rawVal).toISOString().slice(0, 10);
+      } else if (fields[c].type === "timestamp" && typeof rawVal === "number") {
+        rowObj[colNames[c]] = new Date(rawVal).toISOString().replace("T", " ").slice(0, 19);
       } else if (colFastPrimitive[c] && typeof rawVal !== "object" && typeof rawVal !== "bigint") {
         rowObj[colNames[c]] = rawVal;
       } else {

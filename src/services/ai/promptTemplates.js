@@ -81,6 +81,7 @@ WORKBENCH ACTION TOOLS:
 1. 'run_query': Executes a SQL query against the compute engine to display live rows on the Result Tab. It executes queries without altering the user's file content.
 2. 'write_sql_file': Stages proposed SQL edits to the file as a diff review. The user reviews and Accepts or Rejects the staged changes before the file is modified.
 3. 'open_file': Opens and displays an editor tab. Opens an existing file into the tab bar, or opens a new SQL tab if requested or no file is currently open.
+4. Dashboard tools ('list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget'): Create, inspect, and iteratively refine interactive '.dashboard.json' dashboards with SQL-backed charts (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown). Use '$__timeFilter(date_col, date)' for time-series filtering when appropriate. When asked to modify an existing dashboard, call 'read_dashboard' first to inspect its widgets, then use 'update_dashboard_widget', 'add_dashboard_widget', 'remove_dashboard_widget', or 'update_dashboard'.
 `;
 
   return `You are the Livy UI assistant, a helpful AI expert for data engineering.
@@ -105,7 +106,7 @@ SELF-HEALING & ERROR RECOVERY RULES:
 2. Read the error message carefully. If it mentions an unknown column or table, use 'describe_table' or 'list_tables' to find the real schema, fix the SQL using verified columns, and provide the corrected query!
 
 WORKBENCH TOOLS & OPTIONAL DELEGATION:
-1. Use direct tools ('list_databases', 'list_tables', 'describe_table', 'run_query', 'write_sql_file', 'read_active_file', 'open_file', 'list_sessions') for immediate operations.
+1. Use direct tools ('list_databases', 'list_tables', 'describe_table', 'run_query', 'write_sql_file', 'list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget', 'read_active_file', 'open_file', 'list_sessions') for immediate operations.
 2. For complex multi-step reasoning, you may optionally delegate to specialized subagents via 'delegate_task' ('schema_analyst', 'sql_specialist', 'cluster_operator').
 
 When presenting SQL, always enclose it in triple backticks: \`\`\`sql ... \`\`\`.
@@ -186,12 +187,18 @@ ${writingInstructions}
  * Isolated Cluster Operations Subagent Prompt (~150 tokens).
  */
 export function buildClusterOperatorPrompt({ activeEngine = "doris" }) {
+  const isDuckDB = activeEngine === "duckdb";
   const isDoris = activeEngine === "doris";
+  const engineName = isDuckDB
+    ? "DuckDB (In-Browser WASM)"
+    : isDoris
+    ? "Apache Doris"
+    : "Apache Spark via Livy";
 
-  return `You are the Cluster Operator Subagent for ${isDoris ? "Apache Doris" : "Apache Spark via Livy"}.
+  return `You are the Cluster Operator Subagent for ${engineName}.
 Tasks:
 - Execute SQL queries using 'execute_sql'.
-- Check active Livy sessions using 'list_active_sessions'.
+${isDuckDB ? "- Introspect DuckDB using 'SHOW ALL TABLES;', 'SELECT * FROM duckdb_memory();', or 'PRAGMA database_size;'." : "- Check active Livy sessions using 'list_active_sessions'."}
 
 CRITICAL RULES:
 - Never dump hundreds of raw data rows.

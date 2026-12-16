@@ -10,6 +10,7 @@ import {
   normalizeWidgetLayout,
   resolveGridLayout,
   moveWidgetToGridPos,
+  isNonSqlWidget,
 } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery, removeParameterFromSql } from "../../utils/dashboardRunner";
 import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
@@ -75,6 +76,8 @@ export default function DashboardView({
 
   const [titleDraft, setTitleDraft] = useState(model.title);
   const [paramValues, setParamValues] = useState(model.parameters || {});
+  const paramValuesRef = useRef(paramValues);
+  paramValuesRef.current = paramValues;
   const [timeRange, setTimeRange] = useState(
     model.timeRange || { preset: "all", from: null, to: null }
   );
@@ -116,10 +119,11 @@ export default function DashboardView({
   activeComputeRef.current = model?.compute || null;
   const widgetsRef = useRef(model.widgets || []);
   widgetsRef.current = model.widgets || [];
+  const prevWidgetSigMapRef = useRef({});
 
   const runWidget = useCallback(
     async (widget, overrideTimeRange = null, overrideCompute = null) => {
-      if (!widget || widget.type === "markdown") return;
+      if (!widget || isNonSqlWidget(widget)) return;
       setRuntimeByWidget((prev) => ({
         ...prev,
         [widget.id]: { ...(prev[widget.id] || {}), loading: true, error: null },
@@ -127,7 +131,7 @@ export default function DashboardView({
       try {
         const result = await runDashboardWidgetQuery({
           widget,
-          parameters: paramValues,
+          parameters: paramValuesRef.current,
           timeRange: overrideTimeRange || timeRange,
           dashboardCompute: overrideCompute || activeComputeRef.current || model?.compute || null,
           hosts,
@@ -166,7 +170,7 @@ export default function DashboardView({
         if (targetVersion <= 0) break;
 
         const visibleSqlWidgets = (widgetsRef.current || []).filter(
-          (w) => w.type !== "markdown" && visibleIdsRef.current.has(w.id)
+          (w) => !isNonSqlWidget(w) && visibleIdsRef.current.has(w.id)
         );
         const nextWidget = visibleSqlWidgets.find(
           (w) => (fetchedVersionRef.current[w.id] || 0) < targetVersion
@@ -220,6 +224,7 @@ export default function DashboardView({
   useEffect(() => {
     queryVersionRef.current = 0;
     fetchedVersionRef.current = {};
+    prevWidgetSigMapRef.current = {};
   }, [file?.id]);
 
   useEffect(() => {
@@ -242,9 +247,44 @@ export default function DashboardView({
     autoRanKeyRef.current = runKey;
 
     if (globalSettings.autoRunOnOpen !== false) {
+      const nextSigMap = {};
+      (model.widgets || []).forEach((w) => {
+        nextSigMap[w.id] = `${w.sql || ""}::${w.type || ""}::${w.compute?.engine || ""}`;
+      });
+      prevWidgetSigMapRef.current = nextSigMap;
       runAllWidgets();
+      // Fallback: if IntersectionObserver hasn't marked any widgets visible yet, seed visible SQL widgets
+      setTimeout(() => {
+        if (visibleIdsRef.current.size === 0 && (widgetsRef.current || []).length > 0) {
+          widgetsRef.current.forEach((w) => {
+            if (!isNonSqlWidget(w)) visibleIdsRef.current.add(w.id);
+          });
+          drainVisibleQueue();
+        }
+      }, 60);
     }
-  }, [file?.id, model?.compute?.engine, activeHost?.id, activeHost?.type, activeHost?.engine, isServerReachable, sessionState, sessionId, runAllWidgets, globalSettings.autoRunOnOpen]);
+  }, [file?.id, model?.compute?.engine, activeHost?.id, activeHost?.type, activeHost?.engine, isServerReachable, sessionState, sessionId, runAllWidgets, drainVisibleQueue, globalSettings.autoRunOnOpen]);
+
+  // Auto-run newly added or SQL-modified widgets (e.g. from AI Chat refinements)
+  useEffect(() => {
+    if (!file?.id || queryVersionRef.current <= 0 || globalSettings.autoRunOnOpen === false) return;
+    const prevMap = prevWidgetSigMapRef.current || {};
+    const nextMap = {};
+    let hasChanged = false;
+    (model.widgets || []).forEach((w) => {
+      const sig = `${w.sql || ""}::${w.type || ""}::${w.compute?.engine || ""}`;
+      nextMap[w.id] = sig;
+      if (!isNonSqlWidget(w) && prevMap[w.id] !== sig) {
+        delete fetchedVersionRef.current[w.id];
+        visibleIdsRef.current.add(w.id);
+        hasChanged = true;
+      }
+    });
+    prevWidgetSigMapRef.current = nextMap;
+    if (hasChanged) {
+      drainVisibleQueue();
+    }
+  }, [file?.id, model.widgets, drainVisibleQueue, globalSettings.autoRunOnOpen]);
 
   useEffect(() => {
     if (!refreshSec || refreshSec <= 0) return;
@@ -417,7 +457,7 @@ export default function DashboardView({
         const nextParams = { ...paramValues, [field]: String(value) };
         const pattern = new RegExp(`(\\{\\{\\s*${field}\\s*\\}\\}|\\$\\{${field}\\}|\\$${field}\\b)`);
         (model.widgets || []).forEach((w) => {
-          if (w.type !== "markdown" && pattern.test(w.sql || "")) {
+          if (!isNonSqlWidget(w) && pattern.test(w.sql || "")) {
             runDashboardWidgetQuery({
               widget: w,
               parameters: nextParams,
@@ -442,10 +482,41 @@ export default function DashboardView({
 
   const handleParamChange = (key, val) => {
     const nextParams = { ...paramValues, [key]: val };
+    paramValuesRef.current = nextParams;
     setParamValues(nextParams);
     setParamsDirty(true);
     commitModel({ ...model, parameters: nextParams });
   };
+
+  const handleBatchParamChange = useCallback(
+    async (partialParams = {}, shouldRunAll = false) => {
+      const nextParams = { ...paramValuesRef.current, ...partialParams };
+      paramValuesRef.current = nextParams;
+      setParamValues(nextParams);
+      setParamsDirty(!shouldRunAll);
+      commitModel({ ...model, parameters: nextParams });
+      if (shouldRunAll) {
+        await runAllWidgets();
+      }
+    },
+    [model, commitModel, runAllWidgets]
+  );
+
+  const handleExecuteWidgetSql = useCallback(
+    async (widgetObj, formValues = {}) => {
+      return runDashboardWidgetQuery({
+        widget: widgetObj,
+        parameters: { ...paramValuesRef.current, ...formValues },
+        timeRange,
+        dashboardCompute: activeComputeRef.current || model?.compute || null,
+        hosts,
+        activeHost,
+        sessionId,
+        sessionState,
+      });
+    },
+    [timeRange, model?.compute, hosts, activeHost, sessionId, sessionState]
+  );
 
   const handleAddParam = (e) => {
     e.preventDefault();
@@ -468,7 +539,7 @@ export default function DashboardView({
       setCrossFilter(null);
     }
     const nextWidgets = (model.widgets || []).map((w) =>
-      w.type === "markdown" || !w.sql
+      isNonSqlWidget(w) || !w.sql
         ? w
         : { ...w, sql: removeParameterFromSql(w.sql, key) }
     );
@@ -1025,6 +1096,10 @@ export default function DashboardView({
                   setLineageFocusWidgetId(widgetId);
                   setSubTab("lineage");
                 }}
+                parameters={paramValues}
+                onUpdateParameters={handleBatchParamChange}
+                onExecuteWidgetSql={handleExecuteWidgetSql}
+                onRunAll={runAllWidgets}
               />
             ))}
           </div>
@@ -1060,6 +1135,10 @@ export default function DashboardView({
                 setLineageFocusWidgetId(widgetId);
                 setSubTab("lineage");
               }}
+              parameters={paramValues}
+              onUpdateParameters={handleBatchParamChange}
+              onExecuteWidgetSql={handleExecuteWidgetSql}
+              onRunAll={runAllWidgets}
             />
           </div>
         </div>

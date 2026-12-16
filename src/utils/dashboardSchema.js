@@ -96,6 +96,8 @@ export function resolveTimeRangeBounds(timeRange = {}) {
 
 export const WIDGET_TYPES = [
   { id: "kpi", label: "KPI Card" },
+  { id: "stat", label: "Stat / KPI (Thresholds)" },
+  { id: "countdown", label: "Countdown & Alert" },
   { id: "bar", label: "Bar Chart" },
   { id: "stacked_bar", label: "Stacked Bar" },
   { id: "horizontal_bar", label: "Horizontal Bar" },
@@ -119,7 +121,22 @@ export const WIDGET_TYPES = [
   { id: "geo_map", label: "Geo / Map" },
   { id: "table", label: "Data Table" },
   { id: "markdown", label: "Markdown Note" },
+  { id: "form", label: "Custom Form" },
+  { id: "file_upload", label: "File Upload (DuckDB)" },
 ];
+
+export const NON_SQL_WIDGET_TYPES = new Set(["markdown", "form", "file_upload"]);
+
+/**
+ * Returns true if a widget or widget type does not execute a passive SQL query on refresh.
+ * @param {object|string|null} widgetOrType
+ * @returns {boolean}
+ */
+export function isNonSqlWidget(widgetOrType) {
+  if (!widgetOrType) return false;
+  const t = typeof widgetOrType === "string" ? widgetOrType : widgetOrType.type;
+  return NON_SQL_WIDGET_TYPES.has(t);
+}
 
 /**
  * Checks whether a file object or filename represents a livy-ui dashboard file.
@@ -340,11 +357,12 @@ export function inferWidgetMapping(fields = [], type = "table") {
       ? [fields[1].name]
       : [fields[0].name];
 
-  if (type === "kpi") {
+  if (type === "kpi" || type === "stat") {
     return {
       valueField: numericFields[0]?.name || fields[0]?.name || "",
       deltaField: fields[1]?.name || "",
       format: "number",
+      ...(type === "stat" ? { valueSize: "xl", colorMode: "value", baseColor: "default" } : {}),
     };
   }
   if (type === "gauge" || type === "grade_gauge") {
@@ -422,17 +440,18 @@ export function normalizeWidgetLayout(widget) {
   const legacyCol = Math.min(4, Math.max(1, Number(layout.colSpan) || 1));
   const legacyRow = Math.min(2, Math.max(1, Number(layout.rowSpan) || 1));
   const defaultH =
-    widget?.type === "kpi" ||
-    widget?.type === "gauge" ||
-    widget?.type === "grade_gauge" ||
-    widget?.type === "ring_gauge"
+    widget?.type === "kpi" || widget?.type === "stat" || widget?.type === "countdown"
+      ? 2
+      : widget?.type === "gauge" ||
+        widget?.type === "grade_gauge" ||
+        widget?.type === "ring_gauge"
       ? 3
       : widget?.type === "table"
       ? 7
       : 5;
 
   const w = layout.w ? Math.min(12, Math.max(2, Number(layout.w))) : legacyCol * 3;
-  const h = layout.h ? Math.min(16, Math.max(3, Number(layout.h))) : legacyRow * defaultH;
+  const h = layout.h ? Math.min(16, Math.max(2, Number(layout.h))) : legacyRow * defaultH;
   const hasX = Number.isFinite(Number(layout.x)) && layout.x !== null && layout.x !== "";
   const hasY = Number.isFinite(Number(layout.y)) && layout.y !== null && layout.y !== "";
   const x = hasX ? Math.min(12 - w, Math.max(0, Math.round(Number(layout.x)))) : undefined;

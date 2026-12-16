@@ -4,6 +4,7 @@
 
 import { listSessions, getSession } from "../livyApi";
 import { getDorisDatabases, getDorisTables } from "../dorisApi";
+import { getDuckDBDatabases, getDuckDBTables, listMountedDuckDBFiles } from "../duckdbApi";
 
 /**
  * OpenAI-compatible tool specifications provided to the model.
@@ -246,7 +247,30 @@ export async function executeTool(toolName, args = {}, context = {}) {
 
     case "get_schema_info": {
       const { database } = args;
-      const isDoris = livyContext?.isDoris || context.activeEngine === "doris";
+      const isDuckDB = livyContext?.isDuckDB || context.activeEngine === "duckdb";
+      const isDoris = !isDuckDB && (livyContext?.isDoris || context.activeEngine === "doris");
+
+      if (isDuckDB) {
+        try {
+          const hostConfig = livyContext?.activeHost || {};
+          const dbs = await getDuckDBDatabases(hostConfig);
+          const tablesByDatabase = {};
+          await Promise.all(
+            dbs.slice(0, 10).map(async (db) => {
+              tablesByDatabase[db] = await getDuckDBTables(db, hostConfig);
+            })
+          );
+          return {
+            ok: true,
+            engine: "DuckDB (In-Browser)",
+            availableDatabases: dbs,
+            tablesByDatabase,
+            mountedDatasets: listMountedDuckDBFiles(),
+          };
+        } catch (err) {
+          console.warn("[AgentTools] Direct DuckDB schema fetch error:", err);
+        }
+      }
 
       // 1. Try querying active Doris FE directly if in Doris mode
       if (isDoris) {
@@ -315,7 +339,7 @@ export async function executeTool(toolName, args = {}, context = {}) {
 
       return {
         ok: true,
-        engine: isDoris ? "Apache Doris" : "Apache Spark",
+        engine: isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris" : "Apache Spark",
         databases: dbs.map((d) => (typeof d === "string" ? d : d.name || String(d))),
         tablesByDatabase: summary,
       };
