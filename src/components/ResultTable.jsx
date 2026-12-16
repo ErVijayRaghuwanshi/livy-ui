@@ -13,6 +13,14 @@ import PinToDashboardButton from "./dashboard/PinToDashboardButton";
 import EChartBox, { ECHART_PALETTE } from "./dashboard/EChartBox";
 import { useViewport } from "../hooks/useViewport";
 
+function safeJsonStringify(val, indent) {
+  try {
+    return JSON.stringify(val, (_, v) => (typeof v === "bigint" ? v.toString() : v), indent);
+  } catch {
+    return String(val);
+  }
+}
+
 export function getColumnType(field) {
   if (!field) return "string";
   if (typeof field === "string") return "string";
@@ -1181,10 +1189,10 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
         <div className="flex items-center gap-2 text-(--color-success) text-xs font-medium mb-2 w-full">
           <CheckCircle2 size={14} />
           Query completed
-          <CopyButton getText={() => JSON.stringify(data, null, 2)} className="ml-auto" />
+          <CopyButton getText={() => safeJsonStringify(data, 2)} className="ml-auto" />
         </div>
         <pre className="text-xs text-(--color-text-primary) whitespace-pre-wrap font-mono bg-(--color-bg-primary) rounded-lg p-3 flex-1 overflow-auto">
-          {JSON.stringify(data, null, 2)}
+          {safeJsonStringify(data, 2)}
         </pre>
       </div>
     );
@@ -1497,7 +1505,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               const body = filteredRows.map((row) =>
                 fields.map((f, ci) => {
                   const val = row[f.name || f] !== undefined ? row[f.name || f] : Array.isArray(row) ? (row[ci] ?? "") : "";
-                  const strVal = typeof val === "object" && val !== null ? JSON.stringify(val) : val;
+                  const strVal = typeof val === "object" && val !== null ? safeJsonStringify(val) : val;
                   return csvEscape(strVal);
                 }).join(",")
               ).join("\n");
@@ -1516,7 +1524,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               const body = filteredRows.map((row) =>
                 fields.map((f, ci) => {
                   const val = row[f.name || f] !== undefined ? row[f.name || f] : Array.isArray(row) ? (row[ci] ?? "") : "";
-                  const strVal = typeof val === "object" && val !== null ? JSON.stringify(val) : val;
+                  const strVal = typeof val === "object" && val !== null ? safeJsonStringify(val) : val;
                   return tsvEscape(strVal);
                 }).join("\t")
               ).join("\n");
@@ -1534,7 +1542,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               const rows = filteredRows.map((row) =>
                 "| " + fields.map((f, ci) => {
                   const val = row[f.name || f] !== undefined ? row[f.name || f] : Array.isArray(row) ? (row[ci] ?? "") : "";
-                  const strVal = typeof val === "object" && val !== null ? JSON.stringify(val) : val;
+                  const strVal = typeof val === "object" && val !== null ? safeJsonStringify(val) : val;
                   return mdEscape(strVal);
                 }).join(" | ") + " |"
               );
@@ -1542,7 +1550,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
             };
 
             const buildJson = () => {
-              return JSON.stringify(filteredRows.map((row) => {
+              return safeJsonStringify(filteredRows.map((row) => {
                 const obj = {};
                 fields.forEach((f, ci) => {
                   const name = f.name || f;
@@ -1957,7 +1965,7 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
                       ? row[ci]
                       : "";
                   
-                  const cellValue = rawVal === null ? "null" : rawVal !== undefined ? (typeof rawVal === "object" ? JSON.stringify(rawVal) : String(rawVal)) : "";
+                  const cellValue = rawVal === null ? "null" : rawVal !== undefined ? (typeof rawVal === "object" ? safeJsonStringify(rawVal) : String(rawVal)) : "";
                   const filterValue = columnFilters[getColFilterKey(field, ci)];
                   let cellContent = cellValue;
                   

@@ -107,13 +107,11 @@ function normalizeArrowValue(val) {
     return Array.from(val);
   }
   if (typeof val === "object") {
-    if (typeof val.toJSON === "function") {
-      return val.toJSON();
-    }
+    const rawObj = typeof val.toJSON === "function" ? val.toJSON() : val;
     try {
-      return JSON.parse(JSON.stringify(val, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+      return JSON.parse(JSON.stringify(rawObj, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
     } catch {
-      return String(val);
+      return String(rawObj);
     }
   }
   return val;

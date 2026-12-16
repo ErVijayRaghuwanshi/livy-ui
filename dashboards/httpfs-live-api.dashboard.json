@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "title": "DuckDB httpfs Live API & Pagination",
+  "description": "Live remote JSON querying via DuckDB-WASM httpfs on https://dummyjson.com/quotes with interactive limit/skip pagination and author filtering.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": ""
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "limit": "30",
+    "skip": "0",
+    "author_filter": "ALL"
+  },
+  "widgets": [
+    {
+      "id": "httpfs-intro-md",
+      "title": "DuckDB httpfs Remote JSON Showcase",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Live Remote JSON via DuckDB-WASM `httpfs`\n- **Endpoint**: `https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}` (CORS-enabled REST API, 1,454 total quotes).\n- **Tip**: If `httpfs` is not yet loaded in your current DuckDB session, run `INSTALL httpfs; LOAD httpfs;` once in SQL Studio, then use the **Pagination & Filter Controls** below to page through the API live.",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 4,
+        "w": 12,
+        "h": 2
+      }
+    },
+    {
+      "id": "httpfs-pagination-form",
+      "title": "Pagination & Filter Controls",
+      "type": "form",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Fetch Page",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "limit",
+            "label": "Page Size (limit)",
+            "inputType": "select",
+            "defaultValue": "30",
+            "options": [
+              "10",
+              "20",
+              "30",
+              "50",
+              "100"
+            ],
+            "required": false
+          },
+          {
+            "name": "skip",
+            "label": "Offset (skip)",
+            "inputType": "number",
+            "defaultValue": "0",
+            "placeholder": "0, 30, 60...",
+            "required": false
+          },
+          {
+            "name": "author_filter",
+            "label": "Author Filter",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "placeholder": "ALL or Rumi, Ali...",
+            "required": false
+          }
+        ]
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 4,
+        "w": 12,
+        "h": 2
+      }
+    },
+    {
+      "id": "httpfs-stat-total",
+      "title": "Total API Quotes",
+      "type": "stat",
+      "sql": "SELECT CAST(total AS BIGINT) AS total_quotes FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "total_quotes",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "total_quotes",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "total_quotes": 1454
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "httpfs-stat-page-count",
+      "title": "Quotes Loaded (Page)",
+      "type": "stat",
+      "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT COUNT(*) AS page_count FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "page_count",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "page_count",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "page_count": 30
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "httpfs-stat-authors",
+      "title": "Unique Authors (Page)",
+      "type": "stat",
+      "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT COUNT(DISTINCT author) AS unique_authors FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "unique_authors",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "unique_authors",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "unique_authors": 15
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "httpfs-stat-skip",
+      "title": "Current Offset (Skip)",
+      "type": "stat",
+      "sql": "SELECT CAST(skip AS BIGINT) AS current_skip FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "current_skip",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "default",
+        "thresholds": []
+      },
+      "layout": {
+        "colSpan": 1,
+        "w": 3,
+        "h": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "current_skip",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "current_skip": 0
+          }
+        ],
+        "rowCount": 1
+      }
+    },
+    {
+      "id": "httpfs-hbar-authors",
+      "title": "Top Authors in Current Page",
+      "type": "horizontal_bar",
+      "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT author, COUNT(*) AS quotes\nFROM filtered\nGROUP BY author\nORDER BY quotes DESC, author ASC\nLIMIT 10",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "author",
+        "yFields": [
+          "quotes"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "w": 6,
+        "h": 5
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "author",
+            "type": "string"
+          },
+          {
+            "name": "quotes",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "author": "Rumi",
+            "quotes": 7
+          },
+          {
+            "author": "Abdul Kalam",
+            "quotes": 3
+          },
+          {
+            "author": "Abu Bakr (R.A)",
+            "quotes": 3
+          },
+          {
+            "author": "Muhammad Ali",
+            "quotes": 3
+          },
+          {
+            "author": "Albert Einstein",
+            "quotes": 2
+          },
+          {
+            "author": "Ali ibn Abi Talib (R.A)",
+            "quotes": 2
+          },
+          {
+            "author": "Mother Teresa",
+            "quotes": 2
+          },
+          {
+            "author": "Abraham Lincoln",
+            "quotes": 1
+          },
+          {
+            "author": "Aristotle",
+            "quotes": 1
+          },
+          {
+            "author": "Bill Gates",
+            "quotes": 1
+          }
+        ],
+        "rowCount": 10
+      }
+    },
+    {
+      "id": "httpfs-bar-lengths",
+      "title": "Quote Length Distribution",
+      "type": "bar",
+      "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT CASE\n         WHEN LENGTH(quote) < 60 THEN 'Short (< 60)'\n         WHEN LENGTH(quote) <= 120 THEN 'Medium (60 - 120)'\n         ELSE 'Long (> 120)'\n       END AS length_bucket,\n       COUNT(*) AS quotes\nFROM filtered\nGROUP BY length_bucket\nORDER BY quotes DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "length_bucket",
+        "yFields": [
+          "quotes"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "w": 6,
+        "h": 5
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "length_bucket",
+            "type": "string"
+          },
+          {
+            "name": "quotes",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "length_bucket": "Short (< 60)",
+            "quotes": 8
+          },
+          {
+            "length_bucket": "Medium (60 - 120)",
+            "quotes": 18
+          },
+          {
+            "length_bucket": "Long (> 120)",
+            "quotes": 4
+          }
+        ],
+        "rowCount": 3
+      }
+    },
+    {
+      "id": "httpfs-table-quotes",
+      "title": "Paginated Quotes Feed",
+      "type": "table",
+      "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT id, author, quote, CAST(LENGTH(quote) AS BIGINT) AS char_length\nFROM filtered\nORDER BY id",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "colSpan": 4,
+        "w": 12,
+        "h": 7
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "id",
+            "type": "bigint"
+          },
+          {
+            "name": "author",
+            "type": "string"
+          },
+          {
+            "name": "quote",
+            "type": "string"
+          },
+          {
+            "name": "char_length",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "author": "Rumi",
+            "quote": "Your heart is the size of an ocean. Go find yourself in its hidden depths.",
+            "char_length": 74
+          },
+          {
+            "id": 2,
+            "author": "Abdul Kalam",
+            "quote": "The Bay of Bengal is hit frequently by cyclones. The months of November and May, in particular, are dangerous in this regard.",
+            "char_length": 125
+          },
+          {
+            "id": 3,
+            "author": "Abdul Kalam",
+            "quote": "Thinking is the capital, Enterprise is the way, Hard Work is the solution.",
+            "char_length": 74
+          },
+          {
+            "id": 4,
+            "author": "Bill Gates",
+            "quote": "If You Can'T Make It Good, At Least Make It Look Good.",
+            "char_length": 54
+          },
+          {
+            "id": 5,
+            "author": "Rumi",
+            "quote": "Heart be brave. If you cannot be brave, just go. Love's glory is not a small thing.",
+            "char_length": 83
+          },
+          {
+            "id": 6,
+            "author": "Abu Bakr (R.A)",
+            "quote": "It is bad for a young man to sin; but it is worse for an old man to sin.",
+            "char_length": 72
+          },
+          {
+            "id": 7,
+            "author": "Albert Einstein",
+            "quote": "If You Are Out To Describe The Truth, Leave Elegance To The Tailor.",
+            "char_length": 67
+          },
+          {
+            "id": 8,
+            "author": "Abu Bakr (R.A)",
+            "quote": "O man you are busy working for the world, and the world is busy trying to turn you out.",
+            "char_length": 87
+          },
+          {
+            "id": 9,
+            "author": "Abdul Kalam",
+            "quote": "While children are struggling to be unique, the world around them is trying all means to make them look like everybody else.",
+            "char_length": 124
+          },
+          {
+            "id": 10,
+            "author": "Abraham Lincoln",
+            "quote": "These Capitalists Generally Act Harmoniously And In Concert, To Fleece The People.",
+            "char_length": 82
+          },
+          {
+            "id": 11,
+            "author": "Oprah Winfrey",
+            "quote": "I Don'T Believe In Failure. It Is Not Failure If You Enjoyed The Process.",
+            "char_length": 73
+          },
+          {
+            "id": 12,
+            "author": "Abu Bakr (R.A)",
+            "quote": "Do not get elated at any victory, for all such victory is subject to the will of God.",
+            "char_length": 85
+          },
+          {
+            "id": 13,
+            "author": "Rumi",
+            "quote": "Wear gratitude like a cloak and it will feed every corner of your life.",
+            "char_length": 71
+          },
+          {
+            "id": 14,
+            "author": "Muhammad Ali",
+            "quote": "If you even dream of beating me you'd better wake up and apologize.",
+            "char_length": 67
+          },
+          {
+            "id": 15,
+            "author": "William Shakespeare",
+            "quote": "I Will Praise Any Man That Will Praise Me.",
+            "char_length": 42
+          },
+          {
+            "id": 16,
+            "author": "Mother Teresa",
+            "quote": "One Of The Greatest Diseases Is To Be Nobody To Anybody.",
+            "char_length": 56
+          },
+          {
+            "id": 17,
+            "author": "Muhammad Ali",
+            "quote": "I'm so fast that last night I turned off the light switch in my hotel room and was in bed before the room was dark.",
+            "char_length": 115
+          },
+          {
+            "id": 18,
+            "author": "Nelson Mandela",
+            "quote": "People Must Learn To Hate And If They Can Learn To Hate, They Can Be Taught To Love.",
+            "char_length": 84
+          },
+          {
+            "id": 19,
+            "author": "Rumi",
+            "quote": "Everyone has been made for some particular work, and the desire for that work has been put in every heart.",
+            "char_length": 106
+          },
+          {
+            "id": 20,
+            "author": "Umar ibn Al-Khattāb (R.A)",
+            "quote": "The less of the World, the freer you live.",
+            "char_length": 42
+          },
+          {
+            "id": 21,
+            "author": "Rumi",
+            "quote": "Respond to every call that excites your spirit.",
+            "char_length": 47
+          },
+          {
+            "id": 22,
+            "author": "Walt Disney",
+            "quote": "The Way To Get Started Is To Quit Talking And Begin Doing.",
+            "char_length": 58
+          },
+          {
+            "id": 23,
+            "author": "Mother Teresa",
+            "quote": "God Doesn'T Require Us To Succeed, He Only Requires That You Try.",
+            "char_length": 65
+          },
+          {
+            "id": 24,
+            "author": "Rumi",
+            "quote": "Speak any language, Turkish, Greek, Persian, Arabic, but always speak with love.",
+            "char_length": 80
+          },
+          {
+            "id": 25,
+            "author": "Ali ibn Abi Talib (R.A)",
+            "quote": "Happiness comes towards those which believe in him.",
+            "char_length": 51
+          },
+          {
+            "id": 26,
+            "author": "Ali ibn Abi Talib (R.A)",
+            "quote": "Knowledge is of two kinds: that which is absorbed and that which is heard. And that which is heard does not profit if it is not absorbed.",
+            "char_length": 137
+          },
+          {
+            "id": 27,
+            "author": "Rumi",
+            "quote": "When I am silent, I have thunder hidden inside.",
+            "char_length": 47
+          },
+          {
+            "id": 28,
+            "author": "Albert Einstein",
+            "quote": "Technological Progress Is Like An Axe In The Hands Of A Pathological Criminal.",
+            "char_length": 78
+          },
+          {
+            "id": 29,
+            "author": "Aristotle",
+            "quote": "No One Would Choose A Friendless Existence On Condition Of Having All The Other Things In The World.",
+            "char_length": 100
+          },
+          {
+            "id": 30,
+            "author": "Muhammad Ali",
+            "quote": "Life is a gamble. You can get hurt, but people die in plane crashes, lose their arms and legs in car accidents; people die every day. Same with fighters: some die, some get hurt, some go on. You just don't let yourself believe it will happen to you.",
+            "char_length": 249
+          }
+        ],
+        "rowCount": 30
+      }
+    }
+  ]
+}
