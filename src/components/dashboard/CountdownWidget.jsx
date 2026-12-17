@@ -172,7 +172,7 @@ export default function CountdownWidget({ widget, data }) {
       <div className="flex flex-col justify-center min-w-0 flex-1 gap-0.5">
         <div className="flex items-baseline gap-2.5 flex-wrap">
           <span
-            className={`text-3xl sm:text-[38px] font-bold tracking-tight tabular-nums leading-none ${
+            className={`text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums leading-none ${
               isDone ? "text-emerald-400" : "text-sky-400"
             }`}
           >
