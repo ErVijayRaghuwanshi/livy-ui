@@ -2378,13 +2378,39 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
   );
 }
 
-export function MiniDataTable({ data, activeFilter = null, scrollPaused = false }) {
+export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollPaused = false }) {
   const [sortCol, setSortCol] = useState(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [filterText, setFilterText] = useState("");
+  const [wrapText, setWrapText] = useState(() => Boolean(mapping?.wrapText));
+  const [colWidths, setColWidths] = useState(() => ({ ...(mapping?.columnWidths || {}) }));
   const scrollRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(320);
+
+  useEffect(() => {
+    if (mapping?.wrapText !== undefined) {
+      setWrapText(Boolean(mapping.wrapText));
+    }
+  }, [mapping?.wrapText]);
+
+  const startColResize = (col, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const th = e.currentTarget.parentElement;
+    const startW = colWidths[col] || th?.getBoundingClientRect().width || 140;
+    const startX = e.clientX;
+    const onMove = (ev) => {
+      const nextW = Math.max(60, Math.round(startW + (ev.clientX - startX)));
+      setColWidths((prev) => ({ ...prev, [col]: nextW }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const fields = data?.fields || [];
   const rows = data?.rows || [];
@@ -2454,14 +2480,15 @@ export function MiniDataTable({ data, activeFilter = null, scrollPaused = false 
 
   const totalRows = processedRows.length;
   const visibleCount = Math.ceil((viewportHeight || 320) / TABLE_ROW_HEIGHT) + TABLE_OVERSCAN * 2;
-  const startIdx = Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - TABLE_OVERSCAN);
-  const endIdx = Math.min(totalRows, startIdx + visibleCount);
+  const startIdx = wrapText ? 0 : Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - TABLE_OVERSCAN);
+  const endIdx = wrapText ? Math.min(totalRows, 250) : Math.min(totalRows, startIdx + visibleCount);
   const windowRows = processedRows.slice(startIdx, endIdx);
-  const topPad = startIdx * TABLE_ROW_HEIGHT;
-  const bottomPad = Math.max(0, (totalRows - endIdx) * TABLE_ROW_HEIGHT);
+  const topPad = wrapText ? 0 : startIdx * TABLE_ROW_HEIGHT;
+  const bottomPad = wrapText ? 0 : Math.max(0, (totalRows - endIdx) * TABLE_ROW_HEIGHT);
 
-  const visibleStart = totalRows === 0 ? 0 : Math.min(totalRows, Math.floor(scrollTop / TABLE_ROW_HEIGHT) + 1);
-  const visibleEnd = totalRows === 0 ? 0 : Math.min(totalRows, Math.ceil((scrollTop + (viewportHeight || 320)) / TABLE_ROW_HEIGHT));
+  const visibleStart = totalRows === 0 ? 0 : wrapText ? 1 : Math.min(totalRows, Math.floor(scrollTop / TABLE_ROW_HEIGHT) + 1);
+  const visibleEnd = totalRows === 0 ? 0 : wrapText ? endIdx : Math.min(totalRows, Math.ceil((scrollTop + (viewportHeight || 320)) / TABLE_ROW_HEIGHT));
+  const hasCustomWidths = Object.keys(colWidths).length > 0;
 
   return (
     <div className="relative h-full min-h-0 flex flex-col">
@@ -2480,24 +2507,38 @@ export function MiniDataTable({ data, activeFilter = null, scrollPaused = false 
           scrollPaused ? "overflow-x-auto overflow-y-hidden" : "overflow-auto"
         } border border-(--color-border) rounded-lg`}
       >
-        <table className="w-full text-left border-collapse text-xs">
+        <table className={`w-full text-left border-collapse text-xs ${hasCustomWidths ? "table-fixed" : ""}`}>
           <thead className="sticky top-0 z-10 bg-(--color-bg-tertiary) text-(--color-text-secondary)">
             <tr>
-              {cols.map((c) => (
-                <th
-                  key={c}
-                  onClick={() => {
-                    if (sortCol === c) setSortAsc((a) => !a);
-                    else {
-                      setSortCol(c);
-                      setSortAsc(true);
-                    }
-                  }}
-                  className="px-2 py-1 font-medium border-b border-(--color-border) whitespace-nowrap cursor-pointer select-none hover:text-(--color-text-primary)"
-                >
-                  {c} {sortCol === c ? (sortAsc ? "↑" : "↓") : ""}
-                </th>
-              ))}
+              {cols.map((c) => {
+                const cw = colWidths[c];
+                return (
+                  <th
+                    key={c}
+                    style={cw ? { width: cw, minWidth: cw, maxWidth: cw } : undefined}
+                    onClick={() => {
+                      if (sortCol === c) setSortAsc((a) => !a);
+                      else {
+                        setSortCol(c);
+                        setSortAsc(true);
+                      }
+                    }}
+                    className="relative px-2 py-1 pr-3 font-medium border-b border-(--color-border) whitespace-nowrap cursor-pointer select-none hover:text-(--color-text-primary)"
+                  >
+                    <span className="truncate block">
+                      {c} {sortCol === c ? (sortAsc ? "↑" : "↓") : ""}
+                    </span>
+                    <span
+                      role="separator"
+                      aria-orientation="vertical"
+                      onPointerDown={(e) => startColResize(c, e)}
+                      onClick={(e) => e.stopPropagation()}
+                      title="Drag to resize column"
+                      className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-(--color-accent)/60 transition-colors"
+                    />
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -2520,17 +2561,27 @@ export function MiniDataTable({ data, activeFilter = null, scrollPaused = false 
                 {windowRows.map((row, offset) => (
                   <tr
                     key={startIdx + offset}
-                    style={{ height: TABLE_ROW_HEIGHT }}
+                    style={wrapText ? undefined : { height: TABLE_ROW_HEIGHT }}
                     className="border-b border-(--color-border)/50 last:border-b-0 hover:bg-(--color-bg-tertiary)/40"
                   >
-                    {cols.map((c) => (
-                      <td
-                        key={c}
-                        className="px-2 py-0.5 font-mono text-(--color-text-primary) whitespace-nowrap max-w-[200px] truncate"
-                      >
-                        {row[c] === null || row[c] === undefined ? "NULL" : String(row[c])}
-                      </td>
-                    ))}
+                    {cols.map((c) => {
+                      const cw = colWidths[c];
+                      return (
+                        <td
+                          key={c}
+                          style={cw ? { width: cw, minWidth: cw, maxWidth: cw } : undefined}
+                          className={`px-2 font-mono text-(--color-text-primary) ${
+                            wrapText
+                              ? "py-1.5 whitespace-normal break-words align-top"
+                              : cw
+                              ? "py-0.5 whitespace-nowrap truncate"
+                              : "py-0.5 whitespace-nowrap max-w-[320px] truncate"
+                          }`}
+                        >
+                          {row[c] === null || row[c] === undefined ? "NULL" : String(row[c])}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
                 {bottomPad > 0 && (
@@ -2544,13 +2595,27 @@ export function MiniDataTable({ data, activeFilter = null, scrollPaused = false 
         </table>
       </div>
       {totalRows > 0 && (
-        <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-(--color-text-muted) font-mono shrink-0">
+        <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-(--color-text-muted) font-mono shrink-0 gap-2">
           <span>
             Rows {visibleStart}–{visibleEnd} of {totalRows.toLocaleString()}
           </span>
-          {totalRows !== rows.length && (
-            <span>Filtered from {rows.length.toLocaleString()}</span>
-          )}
+          <div className="flex items-center gap-2">
+            {totalRows !== rows.length && (
+              <span>Filtered from {rows.length.toLocaleString()}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => setWrapText((v) => !v)}
+              title="Toggle word wrap"
+              className={`px-1.5 py-0.5 rounded border text-[10px] cursor-pointer transition-colors ${
+                wrapText
+                  ? "bg-(--color-accent)/15 border-(--color-accent)/40 text-(--color-accent)"
+                  : "bg-(--color-bg-primary) border-(--color-border) text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              Wrap: {wrapText ? "ON" : "OFF"}
+            </button>
+          </div>
         </div>
       )}
     </div>

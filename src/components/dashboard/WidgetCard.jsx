@@ -478,6 +478,7 @@ export default function WidgetCard({
         return (
           <MiniDataTable
             data={data}
+            mapping={widget.mapping}
             activeFilter={activeFilter}
             scrollPaused={effectiveZoomPaused}
           />

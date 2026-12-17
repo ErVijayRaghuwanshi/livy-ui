@@ -378,7 +378,14 @@
         "hostId": null,
         "database": ""
       },
-      "mapping": {},
+      "mapping": {
+        "wrapText": true,
+        "columnWidths": {
+          "id": 64,
+          "author": 180,
+          "char_length": 96
+        }
+      },
       "layout": {
         "colSpan": 4,
         "w": 12,
