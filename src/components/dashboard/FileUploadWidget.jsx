@@ -13,6 +13,8 @@ import {
   hydrateDuckDBFilesMetadata,
   sanitizeDuckDBIdentifier,
 } from "../../services/duckdbApi";
+import { useLivy } from "../../context/LivyContext";
+import { resolveHostForEngine } from "../../utils/tableCompute";
 
 function formatBytes(bytes = 0) {
   if (!bytes || bytes < 1024) return `${bytes || 0} B`;
@@ -29,6 +31,7 @@ export default function FileUploadWidget({
   onUpdateParameters,
   onRunAll,
 }) {
+  const { hosts, activeHost } = useLivy();
   const cfg = widget?.fileUploadConfig || {};
   const acceptedExtensions =
     cfg.acceptedExtensions ||
@@ -77,10 +80,17 @@ export default function FileUploadWidget({
     setUploading(true);
     try {
       const resolvedTable = targetTable || sanitizeDuckDBIdentifier(file.name);
+      const duckdbHost = resolveHostForEngine("duckdb", hosts, activeHost);
+      const storageMode = duckdbHost?.duckdbConfig?.storageMode || "memory";
+      const dbName = duckdbHost?.duckdbConfig?.dbName || "livy_local.duckdb";
       const meta = await mountDataFileInDuckDB({
+        name: file.name,
         file,
-        fileName: file.name,
         tableName: resolvedTable,
+        registerTable: true,
+        persist: true,
+        storageMode,
+        dbName,
       });
       setMountedInfo(meta);
 

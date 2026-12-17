@@ -43,6 +43,11 @@ import { normalizeTableKey, resolveHostForEngine } from "../utils/tableCompute";
 
 import * as livyApi from "../services/livyApi";
 import { executeDorisQuery } from "../services/dorisApi";
+import {
+  executeDuckDBQuery,
+  listMountedDuckDBFiles,
+  unmountDuckDBFile,
+} from "../services/duckdbApi";
 
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
@@ -241,7 +246,7 @@ function LoadingNode() {
 
 const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, refreshTrigger: externalRefreshTrigger, showHeader = true }, ref) {
 
-  const { sessionId, sessionState, isDoris, activeHost, hosts, tableComputeMap, setTableCompute } = useLivy();
+  const { sessionId, sessionState, isDoris, isDuckDB, activeHost, hosts, tableComputeMap, setTableCompute } = useLivy();
 
   const cycleTableCompute = useCallback((db, tbl) => {
     const key = normalizeTableKey(db, tbl);
@@ -324,7 +329,25 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
 
     try {
 
-      if (isDoris) {
+      if (isDuckDB) {
+        const safeDb = String(db || "main").replace(/"/g, '""');
+        const safeTable = String(table || "").replace(/"/g, '""');
+        await executeDuckDBQuery({
+          sql: `DROP TABLE IF EXISTS "${safeDb}"."${safeTable}"`,
+          config: activeHost?.duckdbConfig || {},
+        });
+        const mounted = listMountedDuckDBFiles();
+        for (const m of mounted) {
+          if (
+            m.tableName === table ||
+            (Array.isArray(m.registeredTables) && m.registeredTables.includes(table))
+          ) {
+            if (!m.registeredTables || m.registeredTables.length <= 1) {
+              await unmountDuckDBFile(m.virtualPath);
+            }
+          }
+        }
+      } else if (isDoris) {
         await executeDorisQuery({
           url: activeHost?.url || "http://localhost:8030",
           cluster: activeHost?.cluster || "default_cluster",
@@ -440,7 +463,11 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
 
         {!isReady && (
           <div className="px-3 py-4 text-xs text-(--color-text-muted) text-center">
-            {isDoris ? "Connect to Doris to explore schema" : "Start a Spark session to explore schema"}
+            {isDuckDB
+              ? "Initialize DuckDB to explore schema"
+              : isDoris
+              ? "Connect to Doris to explore schema"
+              : "Start a Spark session to explore schema"}
           </div>
         )}
 
