@@ -12,6 +12,7 @@ import {
   Check,
   Search,
   Info,
+  LayoutDashboard,
 } from "lucide-react";
 import { useSettings, DEFAULT_SETTINGS } from "../context/SettingsContext";
 import { useLivy } from "../context/LivyContext";
@@ -28,6 +29,7 @@ import JsonSettingsEditor from "./Settings/JsonSettingsEditor";
 // Domain Specific Manager Sections
 import HostManagerSection from "./Settings/sections/HostManagerSection";
 import SparkSessionSection from "./Settings/sections/SparkSessionSection";
+import GlobalDashboardSettingsSection from "./dashboard/GlobalDashboardSettingsSection";
 import SparkConfSection from "./Settings/sections/SparkConfSection";
 import DorisManagerSection from "./Settings/sections/DorisManagerSection";
 import PwaManagerSection from "./Settings/sections/PwaManagerSection";
@@ -168,6 +170,7 @@ export default function SettingsView({
       { id: "ai", label: "AI & Copilot", icon: Bot },
       { id: "connection", label: "Connection & Hosts", icon: Server },
       { id: "history", label: "Execution & History", icon: History },
+      { id: "dashboards", label: "Dashboards", icon: LayoutDashboard },
       { id: "about", label: "About & History", icon: Info },
     ],
     []
@@ -892,7 +895,9 @@ export default function SettingsView({
               </div>
             )}
 
-            {filteredDefinitions.length === 0 ? (
+            {activeCategory === "dashboards" && !searchQuery.trim() && !showModifiedOnly ? (
+              <GlobalDashboardSettingsSection />
+            ) : filteredDefinitions.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center text-(--color-text-muted)">
                 <Search size={36} className="mb-3 opacity-40 text-(--color-text-muted)" />
                 <p className="text-sm font-medium text-(--color-text-secondary)">No matching settings found</p>

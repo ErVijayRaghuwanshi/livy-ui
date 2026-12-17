@@ -1,22 +1,6 @@
-import { SparkSQL, MySQL, HiveSQL, GenericSQL } from "dt-sql-parser";
-import {
-  maskPlaceholdersForValidation,
-  maskDorisSqlForValidation,
-} from "../services/sqlValidator.js";
+import { validateSql } from "../services/sqlValidator.js";
 import { extractTableReferences, normalizeTableKey } from "./tableCompute.js";
 import { DATA_SOURCE_TYPES } from "./constants.js";
-
-const parsers = {};
-function getParser(dialect = "spark") {
-  const key = String(dialect || "spark").toLowerCase();
-  if (!parsers[key]) {
-    if (key === "doris" || key === "mysql") parsers[key] = new MySQL();
-    else if (key === "hive") parsers[key] = new HiveSQL();
-    else if (key === "generic") parsers[key] = new GenericSQL();
-    else parsers[key] = new SparkSQL();
-  }
-  return parsers[key];
-}
 
 function stripComments(sql = "") {
   return String(sql || "")
@@ -171,7 +155,7 @@ function extractSelectProjections(sql = "") {
  * Parse a single widget's SQL for syntax validity (via dt-sql-parser),
  * CTEs, source tables, and output column projections.
  */
-export function parseWidgetLineage(widget, defaultDatabase = "") {
+export function parseWidgetLineage(widget, defaultDatabase = "", defaultEngine = "") {
   const sql = String(widget?.sql || "").trim();
   if (!sql || widget?.type === "markdown") {
     return {
@@ -184,17 +168,26 @@ export function parseWidgetLineage(widget, defaultDatabase = "") {
     };
   }
 
-  const engine = widget?.compute?.engine === DATA_SOURCE_TYPES.DORIS ? "doris" : "spark";
-  const parser = getParser(engine);
-  let masked = maskPlaceholdersForValidation(sql);
-  if (engine === "doris") {
-    masked = maskDorisSqlForValidation(masked);
-  }
+  const rawEngine =
+    widget?.compute?.engine && widget.compute.engine !== "auto"
+      ? widget.compute.engine
+      : defaultEngine && defaultEngine !== "auto"
+      ? defaultEngine
+      : /::\s*[a-zA-Z_]|READ_JSON_AUTO|READ_PARQUET|READ_CSV|STRFTIME|DATE_TRUNC|FILTER\s*\(\s*WHERE/i.test(sql)
+      ? "duckdb"
+      : "spark";
+  const engine =
+    rawEngine === DATA_SOURCE_TYPES.DORIS || rawEngine === "doris"
+      ? "doris"
+      : rawEngine === "duckdb"
+      ? "duckdb"
+      : "spark";
 
   let parseError = null;
   try {
-    const errors = parser.validate(masked);
-    if (Array.isArray(errors) && errors.length > 0) {
+    const res = validateSql(sql, engine);
+    const errors = res?.errors || [];
+    if (errors.length > 0) {
       parseError = `${errors[0].message} (line ${errors[0].startLine})`;
     }
   } catch (err) {
@@ -313,7 +306,33 @@ export function buildDashboardLineageGraph(dashboardModel, catalog = {}) {
 
   widgets.forEach((widget) => {
     if (!widget || widget.type === "markdown") return;
-    const parsed = parseWidgetLineage(widget);
+    if (widget.type === "form" && widget.formConfig?.mode !== "sql_action") return;
+    if (widget.type === "file_upload") {
+      const targetTbl = String(widget.fileUploadConfig?.targetTable || "").trim();
+      if (!targetTbl) return;
+      const tblKey = targetTbl.toLowerCase();
+      const tblNodeId = `table:${tblKey}`;
+      if (!nodesMap.has(tblNodeId)) {
+        const dashDb = String(widget.compute?.database || dashboardModel?.compute?.database || "").toLowerCase();
+        const isKnown =
+          (dashDb && knownTables.has(`${dashDb}.${tblKey}`)) ||
+          Array.from(knownTables).some((kt) => kt.endsWith(`.${tblKey}`));
+        nodesMap.set(tblNodeId, {
+          id: tblNodeId,
+          layer: 0,
+          kind: "table",
+          title: targetTbl,
+          subtitle: isKnown ? "Catalog Table (Upload Target)" : "Upload Target Table",
+          verified: isKnown,
+        });
+      }
+      return;
+    }
+    const parsed = parseWidgetLineage(
+      widget,
+      dashboardModel?.compute?.database || "",
+      dashboardModel?.compute?.engine || ""
+    );
     const widgetNodeId = `widget:${widget.id}`;
 
     nodesMap.set(widgetNodeId, {

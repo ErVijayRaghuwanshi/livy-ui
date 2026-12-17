@@ -110,7 +110,7 @@ export async function runAgentConversation({
   const activeDatabase =
     activeHost?.database ||
     schemaContext?.databases?.[0] ||
-    (isDuckDB ? "main" : isDoris ? "" : "default");
+    (isDuckDB ? "default" : isDoris ? "" : "default");
   // Lean supervisor prompt with engine, active DB, file, and online/offline status (~150 tokens)
   const systemPrompt = buildSupervisorPrompt({
     activeEngine,

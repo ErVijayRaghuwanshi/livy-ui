@@ -19,306 +19,895 @@
       "title": "Livy UI Core Team Size",
       "type": "kpi",
       "sql": "SELECT 1 AS contributors, 'Solo Maintainer (vs 250-5000+)' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "contributors", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "contributors",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "contributors", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "contributors",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "contributors": 1, "delta": "Solo Maintainer (vs 250-5000+)" }],
+        "rows": [
+          {
+            "contributors": 1,
+            "delta": "Solo Maintainer (vs 250-5000+)"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Livy UI Core Team Size."
     },
     {
       "id": "cmp-kpi-releases",
       "title": "Major Milestones in 2026",
       "type": "kpi",
       "sql": "WITH r AS (\n  SELECT 7 AS releases, 'v1.0 -> v5.0 in 10 months' AS delta, 1 AS seq\n  UNION ALL SELECT 5, 'v3.1', 2\n  UNION ALL SELECT 3, 'v2.0', 3\n  UNION ALL SELECT 1, 'v1.0', 4\n)\nSELECT releases, delta FROM r ORDER BY seq ASC",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "releases", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "releases",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "releases", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "releases",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "releases": 7, "delta": "v1.0 -> v5.0 in 10 months" },
-          { "releases": 5, "delta": "v3.1" },
-          { "releases": 3, "delta": "v2.0" },
-          { "releases": 1, "delta": "v1.0" }
+          {
+            "releases": 7,
+            "delta": "v1.0 -> v5.0 in 10 months"
+          },
+          {
+            "releases": 5,
+            "delta": "v3.1"
+          },
+          {
+            "releases": 3,
+            "delta": "v2.0"
+          },
+          {
+            "releases": 1,
+            "delta": "v1.0"
+          }
         ],
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Major Milestones in 2026."
     },
     {
       "id": "cmp-kpi-backend",
       "title": "Required Backend Servers",
       "type": "kpi",
       "sql": "SELECT 0 AS backend_servers, '100% Browser-Native PWA' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "backend_servers", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "backend_servers",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "backend_servers", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "backend_servers",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "backend_servers": 0, "delta": "100% Browser-Native PWA" }],
+        "rows": [
+          {
+            "backend_servers": 0,
+            "delta": "100% Browser-Native PWA"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Required Backend Servers."
     },
     {
       "id": "cmp-grade-velocity",
       "title": "Solo Delivery Velocity Score",
       "type": "grade_gauge",
       "sql": "SELECT 96.5 AS velocity_score",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "velocity_score", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "velocity_score",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
-        "fields": [{ "name": "velocity_score", "type": "double" }],
-        "rows": [{ "velocity_score": 96.5 }],
+        "fields": [
+          {
+            "name": "velocity_score",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "velocity_score": 96.5
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Grade_gauge visualization of Solo Delivery Velocity Score."
     },
     {
       "id": "cmp-radar-capabilities",
       "title": "Capability Matrix (Livy UI vs Hue vs Zeppelin vs Databricks)",
       "type": "radar",
       "sql": "WITH cap AS (\n  SELECT 'Zero-Backend Setup' AS dimension, 98 AS livy_ui, 30 AS apache_hue, 40 AS apache_zeppelin, 75 AS databricks\n  UNION ALL SELECT 'Local / Browser AI', 96, 20, 15, 88\n  UNION ALL SELECT 'Spark + Doris Dual', 95, 45, 55, 60\n  UNION ALL SELECT 'BI & Data Lineage', 92, 35, 60, 95\n  UNION ALL SELECT 'Offline / PWA', 97, 10, 10, 15\n  UNION ALL SELECT 'Release Agility', 98, 45, 40, 85\n)\nSELECT dimension, livy_ui, apache_hue, apache_zeppelin, databricks FROM cap",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "dimension", "yFields": ["livy_ui", "apache_hue", "apache_zeppelin", "databricks"] },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dimension",
+        "yFields": [
+          "livy_ui",
+          "apache_hue",
+          "apache_zeppelin",
+          "databricks"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "dimension", "type": "string" },
-          { "name": "livy_ui", "type": "int" },
-          { "name": "apache_hue", "type": "int" },
-          { "name": "apache_zeppelin", "type": "int" },
-          { "name": "databricks", "type": "int" }
+          {
+            "name": "dimension",
+            "type": "string"
+          },
+          {
+            "name": "livy_ui",
+            "type": "int"
+          },
+          {
+            "name": "apache_hue",
+            "type": "int"
+          },
+          {
+            "name": "apache_zeppelin",
+            "type": "int"
+          },
+          {
+            "name": "databricks",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "dimension": "Zero-Backend Setup", "livy_ui": 98, "apache_hue": 30, "apache_zeppelin": 40, "databricks": 75 },
-          { "dimension": "Local / Browser AI", "livy_ui": 96, "apache_hue": 20, "apache_zeppelin": 15, "databricks": 88 },
-          { "dimension": "Spark + Doris Dual", "livy_ui": 95, "apache_hue": 45, "apache_zeppelin": 55, "databricks": 60 },
-          { "dimension": "BI & Data Lineage", "livy_ui": 92, "apache_hue": 35, "apache_zeppelin": 60, "databricks": 95 },
-          { "dimension": "Offline / PWA", "livy_ui": 97, "apache_hue": 10, "apache_zeppelin": 10, "databricks": 15 },
-          { "dimension": "Release Agility", "livy_ui": 98, "apache_hue": 45, "apache_zeppelin": 40, "databricks": 85 }
+          {
+            "dimension": "Zero-Backend Setup",
+            "livy_ui": 98,
+            "apache_hue": 30,
+            "apache_zeppelin": 40,
+            "databricks": 75
+          },
+          {
+            "dimension": "Local / Browser AI",
+            "livy_ui": 96,
+            "apache_hue": 20,
+            "apache_zeppelin": 15,
+            "databricks": 88
+          },
+          {
+            "dimension": "Spark + Doris Dual",
+            "livy_ui": 95,
+            "apache_hue": 45,
+            "apache_zeppelin": 55,
+            "databricks": 60
+          },
+          {
+            "dimension": "BI & Data Lineage",
+            "livy_ui": 92,
+            "apache_hue": 35,
+            "apache_zeppelin": 60,
+            "databricks": 95
+          },
+          {
+            "dimension": "Offline / PWA",
+            "livy_ui": 97,
+            "apache_hue": 10,
+            "apache_zeppelin": 10,
+            "databricks": 15
+          },
+          {
+            "dimension": "Release Agility",
+            "livy_ui": 98,
+            "apache_hue": 45,
+            "apache_zeppelin": 40,
+            "databricks": 85
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radar visualization of Capability Matrix (Livy UI vs Hue vs Zeppelin vs Databricks)."
     },
     {
       "id": "cmp-line-velocity",
       "title": "Cumulative Major Capabilities Shipped (Months from v1.0)",
       "type": "line",
       "sql": "WITH vel AS (\n  SELECT 'Month 01' AS elapsed, 2 AS livy_ui, 1 AS apache_hue, 1 AS apache_zeppelin, 2 AS databricks\n  UNION ALL SELECT 'Month 03', 4, 2, 2, 4\n  UNION ALL SELECT 'Month 06', 8, 3, 3, 7\n  UNION ALL SELECT 'Month 09', 14, 4, 4, 10\n  UNION ALL SELECT 'Month 10', 18, 4, 5, 11\n)\nSELECT elapsed, livy_ui, apache_hue, apache_zeppelin, databricks FROM vel",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "elapsed", "yFields": ["livy_ui", "apache_hue", "apache_zeppelin", "databricks"] },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "elapsed",
+        "yFields": [
+          "livy_ui",
+          "apache_hue",
+          "apache_zeppelin",
+          "databricks"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "elapsed", "type": "string" },
-          { "name": "livy_ui", "type": "int" },
-          { "name": "apache_hue", "type": "int" },
-          { "name": "apache_zeppelin", "type": "int" },
-          { "name": "databricks", "type": "int" }
+          {
+            "name": "elapsed",
+            "type": "string"
+          },
+          {
+            "name": "livy_ui",
+            "type": "int"
+          },
+          {
+            "name": "apache_hue",
+            "type": "int"
+          },
+          {
+            "name": "apache_zeppelin",
+            "type": "int"
+          },
+          {
+            "name": "databricks",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "elapsed": "Month 01", "livy_ui": 2, "apache_hue": 1, "apache_zeppelin": 1, "databricks": 2 },
-          { "elapsed": "Month 03", "livy_ui": 4, "apache_hue": 2, "apache_zeppelin": 2, "databricks": 4 },
-          { "elapsed": "Month 06", "livy_ui": 8, "apache_hue": 3, "apache_zeppelin": 3, "databricks": 7 },
-          { "elapsed": "Month 09", "livy_ui": 14, "apache_hue": 4, "apache_zeppelin": 4, "databricks": 10 },
-          { "elapsed": "Month 10", "livy_ui": 18, "apache_hue": 4, "apache_zeppelin": 5, "databricks": 11 }
+          {
+            "elapsed": "Month 01",
+            "livy_ui": 2,
+            "apache_hue": 1,
+            "apache_zeppelin": 1,
+            "databricks": 2
+          },
+          {
+            "elapsed": "Month 03",
+            "livy_ui": 4,
+            "apache_hue": 2,
+            "apache_zeppelin": 2,
+            "databricks": 4
+          },
+          {
+            "elapsed": "Month 06",
+            "livy_ui": 8,
+            "apache_hue": 3,
+            "apache_zeppelin": 3,
+            "databricks": 7
+          },
+          {
+            "elapsed": "Month 09",
+            "livy_ui": 14,
+            "apache_hue": 4,
+            "apache_zeppelin": 4,
+            "databricks": 10
+          },
+          {
+            "elapsed": "Month 10",
+            "livy_ui": 18,
+            "apache_hue": 4,
+            "apache_zeppelin": 5,
+            "databricks": 11
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Line visualization of Cumulative Major Capabilities Shipped (Months from v1.0)."
     },
     {
       "id": "cmp-bubble-community",
       "title": "Years Active vs Contributors (Bubble = Feature Breadth)",
       "type": "bubble",
       "sql": "WITH b AS (\n  SELECT 0.9 AS years_active, 1 AS contributors, 95 AS feature_score, 'Livy UI (Solo)' AS tool\n  UNION ALL SELECT 14.0, 260, 72, 'Apache Hue'\n  UNION ALL SELECT 11.0, 410, 75, 'Apache Zeppelin'\n  UNION ALL SELECT 10.0, 1100, 88, 'Apache Superset'\n  UNION ALL SELECT 15.0, 350, 82, 'DBeaver'\n  UNION ALL SELECT 13.0, 2500, 98, 'Databricks SQL'\n)\nSELECT years_active, contributors, feature_score, tool FROM b",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "years_active", "yFields": ["contributors"], "valueField": "feature_score", "labelField": "tool" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "years_active",
+        "yFields": [
+          "contributors"
+        ],
+        "valueField": "feature_score",
+        "labelField": "tool"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "years_active", "type": "double" },
-          { "name": "contributors", "type": "int" },
-          { "name": "feature_score", "type": "int" },
-          { "name": "tool", "type": "string" }
+          {
+            "name": "years_active",
+            "type": "double"
+          },
+          {
+            "name": "contributors",
+            "type": "int"
+          },
+          {
+            "name": "feature_score",
+            "type": "int"
+          },
+          {
+            "name": "tool",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "years_active": 0.9, "contributors": 1, "feature_score": 95, "tool": "Livy UI (Solo)" },
-          { "years_active": 14.0, "contributors": 260, "feature_score": 72, "tool": "Apache Hue" },
-          { "years_active": 11.0, "contributors": 410, "feature_score": 75, "tool": "Apache Zeppelin" },
-          { "years_active": 10.0, "contributors": 1100, "feature_score": 88, "tool": "Apache Superset" },
-          { "years_active": 15.0, "contributors": 350, "feature_score": 82, "tool": "DBeaver" },
-          { "years_active": 13.0, "contributors": 2500, "feature_score": 98, "tool": "Databricks SQL" }
+          {
+            "years_active": 0.9,
+            "contributors": 1,
+            "feature_score": 95,
+            "tool": "Livy UI (Solo)"
+          },
+          {
+            "years_active": 14,
+            "contributors": 260,
+            "feature_score": 72,
+            "tool": "Apache Hue"
+          },
+          {
+            "years_active": 11,
+            "contributors": 410,
+            "feature_score": 75,
+            "tool": "Apache Zeppelin"
+          },
+          {
+            "years_active": 10,
+            "contributors": 1100,
+            "feature_score": 88,
+            "tool": "Apache Superset"
+          },
+          {
+            "years_active": 15,
+            "contributors": 350,
+            "feature_score": 82,
+            "tool": "DBeaver"
+          },
+          {
+            "years_active": 13,
+            "contributors": 2500,
+            "feature_score": 98,
+            "tool": "Databricks SQL"
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Bubble visualization of Years Active vs Contributors (Bubble = Feature Breadth)."
     },
     {
       "id": "cmp-hbar-setup",
       "title": "Time-to-First-Query Setup Effort (Minutes, Lower = Better)",
       "type": "horizontal_bar",
       "sql": "WITH s AS (\n  SELECT 'Livy UI (Browser PWA)' AS tool, 1 AS setup_mins\n  UNION ALL SELECT 'DBeaver (Desktop)', 10\n  UNION ALL SELECT 'Databricks SQL (Cloud)', 15\n  UNION ALL SELECT 'Apache Zeppelin (Server)', 35\n  UNION ALL SELECT 'Apache Superset (Stack)', 45\n  UNION ALL SELECT 'Apache Hue (Django+DB)', 60\n)\nSELECT tool, setup_mins FROM s ORDER BY setup_mins ASC",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "tool", "yFields": ["setup_mins"] },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "tool",
+        "yFields": [
+          "setup_mins"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "tool", "type": "string" },
-          { "name": "setup_mins", "type": "int" }
+          {
+            "name": "tool",
+            "type": "string"
+          },
+          {
+            "name": "setup_mins",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "tool": "Livy UI (Browser PWA)", "setup_mins": 1 },
-          { "tool": "DBeaver (Desktop)", "setup_mins": 10 },
-          { "tool": "Databricks SQL (Cloud)", "setup_mins": 15 },
-          { "tool": "Apache Zeppelin (Server)", "setup_mins": 35 },
-          { "tool": "Apache Superset (Stack)", "setup_mins": 45 },
-          { "tool": "Apache Hue (Django+DB)", "setup_mins": 60 }
+          {
+            "tool": "Livy UI (Browser PWA)",
+            "setup_mins": 1
+          },
+          {
+            "tool": "DBeaver (Desktop)",
+            "setup_mins": 10
+          },
+          {
+            "tool": "Databricks SQL (Cloud)",
+            "setup_mins": 15
+          },
+          {
+            "tool": "Apache Zeppelin (Server)",
+            "setup_mins": 35
+          },
+          {
+            "tool": "Apache Superset (Stack)",
+            "setup_mins": 45
+          },
+          {
+            "tool": "Apache Hue (Django+DB)",
+            "setup_mins": 60
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Horizontal_bar visualization of Time-to-First-Query Setup Effort (Minutes, Lower = Better)."
     },
     {
       "id": "cmp-tree-timeline",
       "title": "Livy UI Solo Evolution Tree (Feb -> Dec 2026)",
       "type": "tree",
       "sql": "WITH ev AS (\n  SELECT 'Q1-Q2 2026 (Foundation)' AS phase, 'v1.0.0 (Feb)' AS ver, 'Zero-Backend Livy Spark UI' AS feature, 10 AS weight\n  UNION ALL SELECT 'Q1-Q2 2026 (Foundation)', 'v1.4.7 (Jul)', 'Offline PWA & Compute Presets', 12\n  UNION ALL SELECT 'Q3 2026 (IDE & Sidecar)', 'v2.0.0 (Sep)', 'VS Code Settings & Static SQL Validator', 18\n  UNION ALL SELECT 'Q4 2026 (Dual-Engine & AI)', 'v3.0.0 (Nov)', 'Apache Spark + Apache Doris Dual Engine', 22\n  UNION ALL SELECT 'Q4 2026 (Dual-Engine & AI)', 'v3.1.0 (Nov)', 'Multi-Provider AI Copilot & DeepAgents', 26\n  UNION ALL SELECT 'Q4 2026 (Dual-Engine & AI)', 'v4.0.0 (Nov)', 'Browser Vector Memory & Embeddings', 28\n  UNION ALL SELECT 'Q4 2026 (BI Milestone)', 'v5.0.0 (Dec)', '22+ BI Widgets, Geo Maps & SQL Lineage', 35\n)\nSELECT phase, ver, feature, weight FROM ev",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Livy UI", "orient": "LR", "edgeShape": "polyline" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Livy UI",
+        "orient": "LR",
+        "edgeShape": "polyline"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "phase", "type": "string" },
-          { "name": "ver", "type": "string" },
-          { "name": "feature", "type": "string" },
-          { "name": "weight", "type": "int" }
+          {
+            "name": "phase",
+            "type": "string"
+          },
+          {
+            "name": "ver",
+            "type": "string"
+          },
+          {
+            "name": "feature",
+            "type": "string"
+          },
+          {
+            "name": "weight",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "phase": "Q1-Q2 2026 (Foundation)", "ver": "v1.0.0 (Feb)", "feature": "Zero-Backend Livy Spark UI", "weight": 10 },
-          { "phase": "Q1-Q2 2026 (Foundation)", "ver": "v1.4.7 (Jul)", "feature": "Offline PWA & Compute Presets", "weight": 12 },
-          { "phase": "Q3 2026 (IDE & Sidecar)", "ver": "v2.0.0 (Sep)", "feature": "VS Code Settings & Static SQL Validator", "weight": 18 },
-          { "phase": "Q4 2026 (Dual-Engine & AI)", "ver": "v3.0.0 (Nov)", "feature": "Apache Spark + Apache Doris Dual Engine", "weight": 22 },
-          { "phase": "Q4 2026 (Dual-Engine & AI)", "ver": "v3.1.0 (Nov)", "feature": "Multi-Provider AI Copilot & DeepAgents", "weight": 26 },
-          { "phase": "Q4 2026 (Dual-Engine & AI)", "ver": "v4.0.0 (Nov)", "feature": "Browser Vector Memory & Embeddings", "weight": 28 },
-          { "phase": "Q4 2026 (BI Milestone)", "ver": "v5.0.0 (Dec)", "feature": "22+ BI Widgets, Geo Maps & SQL Lineage", "weight": 35 }
+          {
+            "phase": "Q1-Q2 2026 (Foundation)",
+            "ver": "v1.0.0 (Feb)",
+            "feature": "Zero-Backend Livy Spark UI",
+            "weight": 10
+          },
+          {
+            "phase": "Q1-Q2 2026 (Foundation)",
+            "ver": "v1.4.7 (Jul)",
+            "feature": "Offline PWA & Compute Presets",
+            "weight": 12
+          },
+          {
+            "phase": "Q3 2026 (IDE & Sidecar)",
+            "ver": "v2.0.0 (Sep)",
+            "feature": "VS Code Settings & Static SQL Validator",
+            "weight": 18
+          },
+          {
+            "phase": "Q4 2026 (Dual-Engine & AI)",
+            "ver": "v3.0.0 (Nov)",
+            "feature": "Apache Spark + Apache Doris Dual Engine",
+            "weight": 22
+          },
+          {
+            "phase": "Q4 2026 (Dual-Engine & AI)",
+            "ver": "v3.1.0 (Nov)",
+            "feature": "Multi-Provider AI Copilot & DeepAgents",
+            "weight": 26
+          },
+          {
+            "phase": "Q4 2026 (Dual-Engine & AI)",
+            "ver": "v4.0.0 (Nov)",
+            "feature": "Browser Vector Memory & Embeddings",
+            "weight": 28
+          },
+          {
+            "phase": "Q4 2026 (BI Milestone)",
+            "ver": "v5.0.0 (Dec)",
+            "feature": "22+ BI Widgets, Geo Maps & SQL Lineage",
+            "weight": 35
+          }
         ],
         "rowCount": 7,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Tree visualization of Livy UI Solo Evolution Tree (Feb -> Dec 2026)."
     },
     {
       "id": "cmp-sankey-arch",
       "title": "Architecture Overhead: Legacy Stacks vs Livy UI",
       "type": "sankey",
       "sql": "WITH arch AS (\n  SELECT 'Browser Client' AS src, 'Livy UI (Direct REST)' AS tgt, 100 AS hop_weight\n  UNION ALL SELECT 'Livy UI (Direct REST)', 'Spark / Doris Engine', 100\n  UNION ALL SELECT 'Legacy Web UI', 'App Server (Django/JVM)' , 100\n  UNION ALL SELECT 'App Server (Django/JVM)', 'Metadata DB (Postgres/MySQL)', 60\n  UNION ALL SELECT 'App Server (Django/JVM)', 'Interpreter / Proxy', 40\n  UNION ALL SELECT 'Interpreter / Proxy', 'Spark / Doris Engine', 100\n)\nSELECT src, tgt, hop_weight FROM arch",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "src", "yField": "tgt", "valueField": "hop_weight" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "src",
+        "yField": "tgt",
+        "valueField": "hop_weight"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "src", "type": "string" },
-          { "name": "tgt", "type": "string" },
-          { "name": "hop_weight", "type": "int" }
+          {
+            "name": "src",
+            "type": "string"
+          },
+          {
+            "name": "tgt",
+            "type": "string"
+          },
+          {
+            "name": "hop_weight",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "src": "Browser Client", "tgt": "Livy UI (Direct REST)", "hop_weight": 100 },
-          { "src": "Livy UI (Direct REST)", "tgt": "Spark / Doris Engine", "hop_weight": 100 },
-          { "src": "Legacy Web UI", "tgt": "App Server (Django/JVM)", "hop_weight": 100 },
-          { "src": "App Server (Django/JVM)", "tgt": "Metadata DB (Postgres/MySQL)", "hop_weight": 60 },
-          { "src": "App Server (Django/JVM)", "tgt": "Interpreter / Proxy", "hop_weight": 40 },
-          { "src": "Interpreter / Proxy", "tgt": "Spark / Doris Engine", "hop_weight": 100 }
+          {
+            "src": "Browser Client",
+            "tgt": "Livy UI (Direct REST)",
+            "hop_weight": 100
+          },
+          {
+            "src": "Livy UI (Direct REST)",
+            "tgt": "Spark / Doris Engine",
+            "hop_weight": 100
+          },
+          {
+            "src": "Legacy Web UI",
+            "tgt": "App Server (Django/JVM)",
+            "hop_weight": 100
+          },
+          {
+            "src": "App Server (Django/JVM)",
+            "tgt": "Metadata DB (Postgres/MySQL)",
+            "hop_weight": 60
+          },
+          {
+            "src": "App Server (Django/JVM)",
+            "tgt": "Interpreter / Proxy",
+            "hop_weight": 40
+          },
+          {
+            "src": "Interpreter / Proxy",
+            "tgt": "Spark / Doris Engine",
+            "hop_weight": 100
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Sankey visualization of Architecture Overhead: Legacy Stacks vs Livy UI."
     },
     {
       "id": "cmp-table-matrix",
       "title": "Detailed Tool-by-Tool Comparison Matrix",
       "type": "table",
       "sql": "WITH m AS (\n  SELECT 'Livy UI v5.0' AS tool, 'Solo Maintainer' AS model, '1' AS team_size, 'Zero-Backend Browser PWA' AS architecture, 'Spark (Livy) + Apache Doris' AS engines, 'Local Ollama, Gemini, OpenAI + Vector Memory' AS ai_copilot, '22+ Widgets, Geo Maps & SQL Lineage' AS bi_dashboards, '1 min' AS setup_time\n  UNION ALL SELECT 'Apache Hue', 'Apache Community', '260+', 'Django Server + Metadata DB', 'Hive, Impala, Spark, Trino', 'Limited / External', 'Basic Charting', '60 min'\n  UNION ALL SELECT 'Apache Zeppelin', 'Apache Community', '410+', 'JVM Server + Interpreters', 'Spark, Flink, JDBC, Python', 'None Native', 'Notebook Inline Charts', '35 min'\n  UNION ALL SELECT 'Databricks SQL', 'Enterprise SaaS', '2500+', 'Managed Cloud Control Plane', 'Databricks Photon / Spark', 'Databricks Assistant (Cloud)', 'Full Lakeview BI & Lineage', '15 min (Cloud)'\n  UNION ALL SELECT 'Apache Superset', 'Apache + Preset', '1100+', 'Python Flask + Celery + Redis + DB', 'SQLAlchemy (50+ DBs)', 'External / Plugin', 'Enterprise BI (No SQL IDE Focus)', '45 min'\n  UNION ALL SELECT 'DBeaver', 'Company + OSS', '350+', 'Desktop Eclipse/Java App', 'JDBC (80+ DBs)', 'Cloud AI Add-on', 'None (Query Tool Only)', '10 min'\n)\nSELECT tool, model, team_size, architecture, engines, ai_copilot, bi_dashboards, setup_time\nFROM m\nWHERE '{{focus_tool}}' = 'ALL' OR tool = '{{focus_tool}}'\nLIMIT {{limit}}",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
       "mapping": {},
-      "layout": { "w": 7, "h": 7, "colSpan": 2, "rowSpan": 2 },
+      "layout": {
+        "w": 7,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
       "cachedResult": {
         "fields": [
-          { "name": "tool", "type": "string" },
-          { "name": "model", "type": "string" },
-          { "name": "team_size", "type": "string" },
-          { "name": "architecture", "type": "string" },
-          { "name": "engines", "type": "string" },
-          { "name": "ai_copilot", "type": "string" },
-          { "name": "bi_dashboards", "type": "string" },
-          { "name": "setup_time", "type": "string" }
+          {
+            "name": "tool",
+            "type": "string"
+          },
+          {
+            "name": "model",
+            "type": "string"
+          },
+          {
+            "name": "team_size",
+            "type": "string"
+          },
+          {
+            "name": "architecture",
+            "type": "string"
+          },
+          {
+            "name": "engines",
+            "type": "string"
+          },
+          {
+            "name": "ai_copilot",
+            "type": "string"
+          },
+          {
+            "name": "bi_dashboards",
+            "type": "string"
+          },
+          {
+            "name": "setup_time",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "tool": "Livy UI v5.0", "model": "Solo Maintainer", "team_size": "1", "architecture": "Zero-Backend Browser PWA", "engines": "Spark (Livy) + Apache Doris", "ai_copilot": "Local Ollama, Gemini, OpenAI + Vector Memory", "bi_dashboards": "22+ Widgets, Geo Maps & SQL Lineage", "setup_time": "1 min" },
-          { "tool": "Apache Hue", "model": "Apache Community", "team_size": "260+", "architecture": "Django Server + Metadata DB", "engines": "Hive, Impala, Spark, Trino", "ai_copilot": "Limited / External", "bi_dashboards": "Basic Charting", "setup_time": "60 min" },
-          { "tool": "Apache Zeppelin", "model": "Apache Community", "team_size": "410+", "architecture": "JVM Server + Interpreters", "engines": "Spark, Flink, JDBC, Python", "ai_copilot": "None Native", "bi_dashboards": "Notebook Inline Charts", "setup_time": "35 min" },
-          { "tool": "Databricks SQL", "model": "Enterprise SaaS", "team_size": "2500+", "architecture": "Managed Cloud Control Plane", "engines": "Databricks Photon / Spark", "ai_copilot": "Databricks Assistant (Cloud)", "bi_dashboards": "Full Lakeview BI & Lineage", "setup_time": "15 min (Cloud)" },
-          { "tool": "Apache Superset", "model": "Apache + Preset", "team_size": "1100+", "architecture": "Python Flask + Celery + Redis + DB", "engines": "SQLAlchemy (50+ DBs)", "ai_copilot": "External / Plugin", "bi_dashboards": "Enterprise BI (No SQL IDE Focus)", "setup_time": "45 min" },
-          { "tool": "DBeaver", "model": "Company + OSS", "team_size": "350+", "architecture": "Desktop Eclipse/Java App", "engines": "JDBC (80+ DBs)", "ai_copilot": "Cloud AI Add-on", "bi_dashboards": "None (Query Tool Only)", "setup_time": "10 min" }
+          {
+            "tool": "Livy UI v5.0",
+            "model": "Solo Maintainer",
+            "team_size": "1",
+            "architecture": "Zero-Backend Browser PWA",
+            "engines": "Spark (Livy) + Apache Doris",
+            "ai_copilot": "Local Ollama, Gemini, OpenAI + Vector Memory",
+            "bi_dashboards": "22+ Widgets, Geo Maps & SQL Lineage",
+            "setup_time": "1 min"
+          },
+          {
+            "tool": "Apache Hue",
+            "model": "Apache Community",
+            "team_size": "260+",
+            "architecture": "Django Server + Metadata DB",
+            "engines": "Hive, Impala, Spark, Trino",
+            "ai_copilot": "Limited / External",
+            "bi_dashboards": "Basic Charting",
+            "setup_time": "60 min"
+          },
+          {
+            "tool": "Apache Zeppelin",
+            "model": "Apache Community",
+            "team_size": "410+",
+            "architecture": "JVM Server + Interpreters",
+            "engines": "Spark, Flink, JDBC, Python",
+            "ai_copilot": "None Native",
+            "bi_dashboards": "Notebook Inline Charts",
+            "setup_time": "35 min"
+          },
+          {
+            "tool": "Databricks SQL",
+            "model": "Enterprise SaaS",
+            "team_size": "2500+",
+            "architecture": "Managed Cloud Control Plane",
+            "engines": "Databricks Photon / Spark",
+            "ai_copilot": "Databricks Assistant (Cloud)",
+            "bi_dashboards": "Full Lakeview BI & Lineage",
+            "setup_time": "15 min (Cloud)"
+          },
+          {
+            "tool": "Apache Superset",
+            "model": "Apache + Preset",
+            "team_size": "1100+",
+            "architecture": "Python Flask + Celery + Redis + DB",
+            "engines": "SQLAlchemy (50+ DBs)",
+            "ai_copilot": "External / Plugin",
+            "bi_dashboards": "Enterprise BI (No SQL IDE Focus)",
+            "setup_time": "45 min"
+          },
+          {
+            "tool": "DBeaver",
+            "model": "Company + OSS",
+            "team_size": "350+",
+            "architecture": "Desktop Eclipse/Java App",
+            "engines": "JDBC (80+ DBs)",
+            "ai_copilot": "Cloud AI Add-on",
+            "bi_dashboards": "None (Query Tool Only)",
+            "setup_time": "10 min"
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Detailed tabular breakdown for Detailed Tool-by-Tool Comparison Matrix."
     },
     {
       "id": "cmp-table-timeline",
       "title": "Livy UI Solo Release Timeline (2026)",
       "type": "table",
       "sql": "WITH tl AS (\n  SELECT 'v5.0.0' AS version, 'Dec 2026' AS released, 'SQL BI Dashboards & Lineage' AS milestone, '22+ ECharts widgets, Tree/Gauge/Calendar, Geo Maps, Parameters & Data Lineage' AS highlights\n  UNION ALL SELECT 'v4.0.0', 'Nov 2026', 'Browser Vector Memory', 'IndexedDB + BM25 memory, opt-in semantic embeddings, Ollama thinking control'\n  UNION ALL SELECT 'v3.1.0', 'Nov 2026', 'AI Copilot & Workspaces', 'Ollama/Gemini/OpenAI Copilot, DeepAgents subagents, File System Access API'\n  UNION ALL SELECT 'v3.0.0', 'Nov 2026', 'Dual-Engine Workbench', 'Apache Spark Livy + stateless Apache Doris FE HTTP query execution'\n  UNION ALL SELECT 'v2.0.0', 'Sep 2026', 'VS Code Settings & Validator', 'Two-way GUI/JSON settings, dt-sql-parser validation, livy-next sidecar'\n  UNION ALL SELECT 'v1.4.7', 'Jul 2026', 'PWA Offline & Presets', 'Installable PWA service worker, cluster health checks, compute presets'\n  UNION ALL SELECT 'v1.0.0', 'Feb 2026', 'Initial Release', 'Zero-backend Apache Livy Spark SQL editor with Monaco & Schema Explorer'\n)\nSELECT version, released, milestone, highlights FROM tl",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
       "mapping": {},
-      "layout": { "w": 5, "h": 7, "colSpan": 2, "rowSpan": 2 },
+      "layout": {
+        "w": 5,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
       "cachedResult": {
         "fields": [
-          { "name": "version", "type": "string" },
-          { "name": "released", "type": "string" },
-          { "name": "milestone", "type": "string" },
-          { "name": "highlights", "type": "string" }
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "released",
+            "type": "string"
+          },
+          {
+            "name": "milestone",
+            "type": "string"
+          },
+          {
+            "name": "highlights",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "version": "v5.0.0", "released": "Dec 2026", "milestone": "SQL BI Dashboards & Lineage", "highlights": "22+ ECharts widgets, Tree/Gauge/Calendar, Geo Maps, Parameters & Data Lineage" },
-          { "version": "v4.0.0", "released": "Nov 2026", "milestone": "Browser Vector Memory", "highlights": "IndexedDB + BM25 memory, opt-in semantic embeddings, Ollama thinking control" },
-          { "version": "v3.1.0", "released": "Nov 2026", "milestone": "AI Copilot & Workspaces", "highlights": "Ollama/Gemini/OpenAI Copilot, DeepAgents subagents, File System Access API" },
-          { "version": "v3.0.0", "released": "Nov 2026", "milestone": "Dual-Engine Workbench", "highlights": "Apache Spark Livy + stateless Apache Doris FE HTTP query execution" },
-          { "version": "v2.0.0", "released": "Sep 2026", "milestone": "VS Code Settings & Validator", "highlights": "Two-way GUI/JSON settings, dt-sql-parser validation, livy-next sidecar" },
-          { "version": "v1.4.7", "released": "Jul 2026", "milestone": "PWA Offline & Presets", "highlights": "Installable PWA service worker, cluster health checks, compute presets" },
-          { "version": "v1.0.0", "released": "Feb 2026", "milestone": "Initial Release", "highlights": "Zero-backend Apache Livy Spark SQL editor with Monaco & Schema Explorer" }
+          {
+            "version": "v5.0.0",
+            "released": "Dec 2026",
+            "milestone": "SQL BI Dashboards & Lineage",
+            "highlights": "22+ ECharts widgets, Tree/Gauge/Calendar, Geo Maps, Parameters & Data Lineage"
+          },
+          {
+            "version": "v4.0.0",
+            "released": "Nov 2026",
+            "milestone": "Browser Vector Memory",
+            "highlights": "IndexedDB + BM25 memory, opt-in semantic embeddings, Ollama thinking control"
+          },
+          {
+            "version": "v3.1.0",
+            "released": "Nov 2026",
+            "milestone": "AI Copilot & Workspaces",
+            "highlights": "Ollama/Gemini/OpenAI Copilot, DeepAgents subagents, File System Access API"
+          },
+          {
+            "version": "v3.0.0",
+            "released": "Nov 2026",
+            "milestone": "Dual-Engine Workbench",
+            "highlights": "Apache Spark Livy + stateless Apache Doris FE HTTP query execution"
+          },
+          {
+            "version": "v2.0.0",
+            "released": "Sep 2026",
+            "milestone": "VS Code Settings & Validator",
+            "highlights": "Two-way GUI/JSON settings, dt-sql-parser validation, livy-next sidecar"
+          },
+          {
+            "version": "v1.4.7",
+            "released": "Jul 2026",
+            "milestone": "PWA Offline & Presets",
+            "highlights": "Installable PWA service worker, cluster health checks, compute presets"
+          },
+          {
+            "version": "v1.0.0",
+            "released": "Feb 2026",
+            "milestone": "Initial Release",
+            "highlights": "Zero-backend Apache Livy Spark SQL editor with Monaco & Schema Explorer"
+          }
         ],
         "rowCount": 7,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Detailed tabular breakdown for Livy UI Solo Release Timeline (2026)."
     }
   ]
 }

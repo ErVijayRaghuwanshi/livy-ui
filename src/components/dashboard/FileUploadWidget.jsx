@@ -28,6 +28,7 @@ function formatBytes(bytes = 0) {
  */
 export default function FileUploadWidget({
   widget,
+  dashboardCompute = null,
   onUpdateParameters,
   onRunAll,
 }) {
@@ -39,6 +40,8 @@ export default function FileUploadWidget({
   const autoRun = cfg.autoRunDashboard !== false;
   const targetTable = (cfg.targetTable || "").trim();
   const targetParam = (cfg.targetParam || "").trim();
+  const uploadMode = cfg.uploadMode === "merge" ? "merge" : "replace";
+  const mergeKey = (cfg.mergeKey || "").trim();
   const helperText =
     cfg.helperText ||
     "Drop an Excel (.xlsx), CSV, Parquet, or JSON file here to load into DuckDB.";
@@ -80,15 +83,22 @@ export default function FileUploadWidget({
     setUploading(true);
     try {
       const resolvedTable = targetTable || sanitizeDuckDBIdentifier(file.name);
-      const duckdbHost = resolveHostForEngine("duckdb", hosts, activeHost);
-      const storageMode = duckdbHost?.duckdbConfig?.storageMode || "memory";
-      const dbName = duckdbHost?.duckdbConfig?.dbName || "livy_local.duckdb";
+      const targetDatabase =
+        (widget?.compute?.database || "").trim() ||
+        (dashboardCompute?.database || "").trim() ||
+        "dashboard";
+      const duckdbHost = resolveHostForEngine("duckdb", hosts, activeHost?.id || null);
+      const storageMode = duckdbHost?.storageMode || "memory";
+      const dbName = duckdbHost?.dbName || "livy_local.duckdb";
       const meta = await mountDataFileInDuckDB({
         name: file.name,
         file,
         tableName: resolvedTable,
+        database: targetDatabase,
         registerTable: true,
         persist: true,
+        uploadMode,
+        mergeKey,
         storageMode,
         dbName,
       });
@@ -171,7 +181,7 @@ export default function FileUploadWidget({
             <p className="text-[11px] text-(--color-text-muted) mt-0.5 max-w-md">{helperText}</p>
             {targetTable && (
               <span className="mt-1.5 px-2 py-0.5 rounded-md bg-(--color-bg-tertiary) border border-(--color-border) text-[10px] font-mono text-(--color-text-secondary)">
-                Target table: {targetTable}
+                Target: {targetTable} • {uploadMode === "merge" && mergeKey ? `Merge by "${mergeKey}"` : "Replace"}
               </span>
             )}
           </>

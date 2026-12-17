@@ -8,7 +8,7 @@
     "engine": "duckdb",
     "overrideWidgets": true,
     "hostId": null,
-    "database": ""
+    "database": "dashboard"
   },
   "timeRange": {
     "preset": "all",
@@ -27,28 +27,19 @@
       "type": "markdown",
       "sql": "",
       "markdown": "### Live Remote JSON via DuckDB-WASM `httpfs`\n- **Endpoint**: `https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}` (CORS-enabled REST API, 1,454 total quotes).\n- **Tip**: If `httpfs` is not yet loaded in your current DuckDB session, run `INSTALL httpfs; LOAD httpfs;` once in SQL Studio, then use the **Pagination & Filter Controls** below to page through the API live.",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {},
       "layout": {
         "colSpan": 4,
         "w": 12,
         "h": 2
-      }
+      },
+      "description": "Overview and guidance notes for DuckDB httpfs Remote JSON Showcase."
     },
     {
       "id": "httpfs-pagination-form",
       "title": "Pagination & Filter Controls",
       "type": "form",
       "sql": "",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "formConfig": {
         "mode": "parameters",
         "submitLabel": "Fetch Page",
@@ -92,18 +83,14 @@
         "colSpan": 4,
         "w": 12,
         "h": 2
-      }
+      },
+      "description": "Interactive parameter controls for Pagination & Filter Controls (DuckDB httpfs Live API & Pagination)."
     },
     {
       "id": "httpfs-stat-total",
       "title": "Total API Quotes",
       "type": "stat",
       "sql": "SELECT CAST(total AS BIGINT) AS total_quotes FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "valueField": "total_quotes",
         "valueSize": "xl",
@@ -129,18 +116,14 @@
           }
         ],
         "rowCount": 1
-      }
+      },
+      "description": "Stat visualization of Total API Quotes."
     },
     {
       "id": "httpfs-stat-page-count",
       "title": "Quotes Loaded (Page)",
       "type": "stat",
       "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT COUNT(*) AS page_count FROM filtered",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "valueField": "page_count",
         "valueSize": "xl",
@@ -166,18 +149,14 @@
           }
         ],
         "rowCount": 1
-      }
+      },
+      "description": "Stat visualization of Quotes Loaded (Page)."
     },
     {
       "id": "httpfs-stat-authors",
       "title": "Unique Authors (Page)",
       "type": "stat",
       "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT COUNT(DISTINCT author) AS unique_authors FROM filtered",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "valueField": "unique_authors",
         "valueSize": "xl",
@@ -203,18 +182,14 @@
           }
         ],
         "rowCount": 1
-      }
+      },
+      "description": "Stat visualization of Unique Authors (Page)."
     },
     {
       "id": "httpfs-stat-skip",
       "title": "Current Offset (Skip)",
       "type": "stat",
       "sql": "SELECT CAST(skip AS BIGINT) AS current_skip FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "valueField": "current_skip",
         "valueSize": "xl",
@@ -240,18 +215,14 @@
           }
         ],
         "rowCount": 1
-      }
+      },
+      "description": "Stat visualization of Current Offset (Skip)."
     },
     {
       "id": "httpfs-hbar-authors",
       "title": "Top Authors in Current Page",
       "type": "horizontal_bar",
       "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT author, COUNT(*) AS quotes\nFROM filtered\nGROUP BY author\nORDER BY quotes DESC, author ASC\nLIMIT 10",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "xField": "author",
         "yFields": [
@@ -317,18 +288,14 @@
           }
         ],
         "rowCount": 10
-      }
+      },
+      "description": "Horizontal_bar visualization of Top Authors in Current Page."
     },
     {
       "id": "httpfs-bar-lengths",
       "title": "Quote Length Distribution",
       "type": "bar",
       "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT CASE\n         WHEN LENGTH(quote) < 60 THEN 'Short (< 60)'\n         WHEN LENGTH(quote) <= 120 THEN 'Medium (60 - 120)'\n         ELSE 'Long (> 120)'\n       END AS length_bucket,\n       COUNT(*) AS quotes\nFROM filtered\nGROUP BY length_bucket\nORDER BY quotes DESC",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "xField": "length_bucket",
         "yFields": [
@@ -366,18 +333,14 @@
           }
         ],
         "rowCount": 3
-      }
+      },
+      "description": "Bar visualization of Quote Length Distribution."
     },
     {
       "id": "httpfs-table-quotes",
       "title": "Paginated Quotes Feed",
       "type": "table",
       "sql": "WITH raw AS (\n  SELECT total, skip, \"limit\" AS page_limit, UNNEST(quotes) AS q\n  FROM read_json_auto('https://dummyjson.com/quotes?limit={{limit}}&skip={{skip}}')\n),\nfiltered AS (\n  SELECT\n    total,\n    skip,\n    page_limit,\n    CAST(q.id AS BIGINT) AS id,\n    CAST(q.author AS VARCHAR) AS author,\n    CAST(q.quote AS VARCHAR) AS quote\n  FROM raw\n  WHERE ('{{author_filter}}' = 'ALL' OR '{{author_filter}}' = '' OR CAST(q.author AS VARCHAR) ILIKE '%{{author_filter}}%')\n)\nSELECT id, author, quote, CAST(LENGTH(quote) AS BIGINT) AS char_length\nFROM filtered\nORDER BY id",
-      "compute": {
-        "engine": "duckdb",
-        "hostId": null,
-        "database": ""
-      },
       "mapping": {
         "wrapText": true,
         "columnWidths": {
@@ -593,7 +556,8 @@
           }
         ],
         "rowCount": 30
-      }
+      },
+      "description": "Detailed tabular breakdown for Paginated Quotes Feed."
     }
   ]
 }

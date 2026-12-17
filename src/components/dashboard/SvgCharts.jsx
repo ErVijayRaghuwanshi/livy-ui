@@ -281,7 +281,14 @@ export function BarChart({ data, mapping = {}, stacked = false, zoomPaused = fal
           top: 12,
           left: 44,
           right: useDualAxis ? 44 : 12,
-          bottom: yKeys.length > 1 ? 42 : 28,
+          bottom:
+            yKeys.length > 1
+              ? categories.length > 8
+                ? 58
+                : 42
+              : categories.length > 8
+              ? 44
+              : 28,
         },
         dataZoom:
           items.length > 6
@@ -674,14 +681,14 @@ export function GradeGaugeChart({ data, mapping = {} }) {
               },
             },
             title: {
-              offsetCenter: [0, "-6%"],
+              offsetCenter: [0, "4%"],
               fontSize: 10,
               color: tokens.textMuted,
             },
             detail: {
               fontSize: 16,
               fontWeight: 600,
-              offsetCenter: [0, "-28%"],
+              offsetCenter: [0, "-22%"],
               valueAnimation: true,
               formatter: (v) => `${Number(v.toFixed(2))}${suffix}`,
               color: "inherit",
@@ -1253,7 +1260,7 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
   );
 }
 
-export function SankeyFlowChart({ data, mapping = {}, onSelectFilter }) {
+export function SankeyFlowChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
   const rows = data?.rows || [];
   const fields = data?.fields || [];
   const srcKey = mapping.xField || fields[0]?.name || "";
@@ -1328,6 +1335,7 @@ export function SankeyFlowChart({ data, mapping = {}, onSelectFilter }) {
   return (
     <EChartBox
       getOption={getOption}
+      zoomPaused={zoomPaused}
       onPointClick={
         onSelectFilter && srcKey
           ? (params) => {
@@ -1409,7 +1417,7 @@ export function TreemapChartView({ data, mapping = {}, onSelectFilter }) {
   );
 }
 
-export function TreeChartView({ data, mapping = {}, radial = false, onSelectFilter }) {
+export function TreeChartView({ data, mapping = {}, radial = false, zoomPaused = false, onSelectFilter }) {
   const rows = data?.rows || [];
   const fields = data?.fields || [];
 
@@ -1616,6 +1624,7 @@ export function TreeChartView({ data, mapping = {}, radial = false, onSelectFilt
   return (
     <EChartBox
       getOption={getOption}
+      zoomPaused={zoomPaused}
       onPointClick={
         onSelectFilter && fields[0]?.name
           ? (params) => {

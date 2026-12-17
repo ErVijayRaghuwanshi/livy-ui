@@ -19,256 +19,680 @@
       "title": "Monthly GMV (USD)",
       "type": "kpi",
       "sql": "WITH gmv AS (\n  SELECT 2845000 AS gmv_usd, '+18.4% MoM' AS delta, 1 AS seq\n  UNION ALL SELECT 2710000, '+15.2%', 2\n  UNION ALL SELECT 2590000, '+13.1%', 3\n  UNION ALL SELECT 2440000, '+11.8%', 4\n  UNION ALL SELECT 2310000, '+9.6%', 5\n)\nSELECT gmv_usd, delta FROM gmv ORDER BY seq ASC",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "gmv_usd", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "gmv_usd",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "gmv_usd", "type": "bigint" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "gmv_usd",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "gmv_usd": 2845000, "delta": "+18.4% MoM" },
-          { "gmv_usd": 2710000, "delta": "+15.2%" },
-          { "gmv_usd": 2590000, "delta": "+13.1%" },
-          { "gmv_usd": 2440000, "delta": "+11.8%" },
-          { "gmv_usd": 2310000, "delta": "+9.6%" }
+          {
+            "gmv_usd": 2845000,
+            "delta": "+18.4% MoM"
+          },
+          {
+            "gmv_usd": 2710000,
+            "delta": "+15.2%"
+          },
+          {
+            "gmv_usd": 2590000,
+            "delta": "+13.1%"
+          },
+          {
+            "gmv_usd": 2440000,
+            "delta": "+11.8%"
+          },
+          {
+            "gmv_usd": 2310000,
+            "delta": "+9.6%"
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Monthly GMV (USD)."
     },
     {
       "id": "ecom-kpi-orders",
       "title": "Completed Orders",
       "type": "kpi",
       "sql": "WITH ord AS (\n  SELECT 42680 AS orders, '+12.1% vs prior 30d' AS delta, 1 AS seq\n  UNION ALL SELECT 41200, '+10.4%', 2\n  UNION ALL SELECT 39800, '+9.2%', 3\n  UNION ALL SELECT 38100, '+8.0%', 4\n)\nSELECT orders, delta FROM ord ORDER BY seq ASC",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "orders", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "orders",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "orders", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "orders",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "orders": 42680, "delta": "+12.1% vs prior 30d" },
-          { "orders": 41200, "delta": "+10.4%" },
-          { "orders": 39800, "delta": "+9.2%" },
-          { "orders": 38100, "delta": "+8.0%" }
+          {
+            "orders": 42680,
+            "delta": "+12.1% vs prior 30d"
+          },
+          {
+            "orders": 41200,
+            "delta": "+10.4%"
+          },
+          {
+            "orders": 39800,
+            "delta": "+9.2%"
+          },
+          {
+            "orders": 38100,
+            "delta": "+8.0%"
+          }
         ],
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Completed Orders."
     },
     {
       "id": "ecom-grade-checkout",
       "title": "Checkout Success Grade",
       "type": "grade_gauge",
       "sql": "SELECT 88.6 AS checkout_success_pct",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "checkout_success_pct", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "checkout_success_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
-        "fields": [{ "name": "checkout_success_pct", "type": "double" }],
-        "rows": [{ "checkout_success_pct": 88.6 }],
+        "fields": [
+          {
+            "name": "checkout_success_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "checkout_success_pct": 88.6
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Grade_gauge visualization of Checkout Success Grade."
     },
     {
       "id": "ecom-ring-targets",
       "title": "Quarterly OKR Attainment",
       "type": "ring_gauge",
       "sql": "WITH okr AS (\n  SELECT 'Revenue' AS metric, 92.4 AS pct\n  UNION ALL SELECT 'Retention', 86.1\n  UNION ALL SELECT 'Conversion', 74.8\n)\nSELECT metric, pct FROM okr",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "metric", "yFields": ["pct"] },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "metric",
+        "yFields": [
+          "pct"
+        ]
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "metric", "type": "string" },
-          { "name": "pct", "type": "double" }
+          {
+            "name": "metric",
+            "type": "string"
+          },
+          {
+            "name": "pct",
+            "type": "double"
+          }
         ],
         "rows": [
-          { "metric": "Revenue", "pct": 92.4 },
-          { "metric": "Retention", "pct": 86.1 },
-          { "metric": "Conversion", "pct": 74.8 }
+          {
+            "metric": "Revenue",
+            "pct": 92.4
+          },
+          {
+            "metric": "Retention",
+            "pct": 86.1
+          },
+          {
+            "metric": "Conversion",
+            "pct": 74.8
+          }
         ],
         "rowCount": 3,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Ring_gauge visualization of Quarterly OKR Attainment."
     },
     {
       "id": "ecom-area-revenue",
       "title": "Daily Revenue vs Ad Spend (USD)",
       "type": "area",
       "sql": "WITH rev AS (\n  SELECT '2026-12-01' AS dt, 84000 AS gross_revenue, 19500 AS ad_spend\n  UNION ALL SELECT '2026-12-03', 89500, 20200\n  UNION ALL SELECT '2026-12-05', 93200, 21400\n  UNION ALL SELECT '2026-12-07', 98400, 22100\n  UNION ALL SELECT '2026-12-09', 104200, 23000\n  UNION ALL SELECT '2026-12-11', 112800, 24600\n  UNION ALL SELECT '2026-12-13', 118500, 25100\n)\nSELECT dt, gross_revenue, ad_spend FROM rev LIMIT {{limit}}",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "dt", "yFields": ["gross_revenue", "ad_spend"] },
-      "layout": { "w": 8, "h": 5, "colSpan": 3, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dt",
+        "yFields": [
+          "gross_revenue",
+          "ad_spend"
+        ]
+      },
+      "layout": {
+        "w": 8,
+        "h": 5,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "dt", "type": "string" },
-          { "name": "gross_revenue", "type": "int" },
-          { "name": "ad_spend", "type": "int" }
+          {
+            "name": "dt",
+            "type": "string"
+          },
+          {
+            "name": "gross_revenue",
+            "type": "int"
+          },
+          {
+            "name": "ad_spend",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "dt": "2026-12-01", "gross_revenue": 84000, "ad_spend": 19500 },
-          { "dt": "2026-12-03", "gross_revenue": 89500, "ad_spend": 20200 },
-          { "dt": "2026-12-05", "gross_revenue": 93200, "ad_spend": 21400 },
-          { "dt": "2026-12-07", "gross_revenue": 98400, "ad_spend": 22100 },
-          { "dt": "2026-12-09", "gross_revenue": 104200, "ad_spend": 23000 },
-          { "dt": "2026-12-11", "gross_revenue": 112800, "ad_spend": 24600 },
-          { "dt": "2026-12-13", "gross_revenue": 118500, "ad_spend": 25100 }
+          {
+            "dt": "2026-12-01",
+            "gross_revenue": 84000,
+            "ad_spend": 19500
+          },
+          {
+            "dt": "2026-12-03",
+            "gross_revenue": 89500,
+            "ad_spend": 20200
+          },
+          {
+            "dt": "2026-12-05",
+            "gross_revenue": 93200,
+            "ad_spend": 21400
+          },
+          {
+            "dt": "2026-12-07",
+            "gross_revenue": 98400,
+            "ad_spend": 22100
+          },
+          {
+            "dt": "2026-12-09",
+            "gross_revenue": 104200,
+            "ad_spend": 23000
+          },
+          {
+            "dt": "2026-12-11",
+            "gross_revenue": 112800,
+            "ad_spend": 24600
+          },
+          {
+            "dt": "2026-12-13",
+            "gross_revenue": 118500,
+            "ad_spend": 25100
+          }
         ],
         "rowCount": 7,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Area visualization of Daily Revenue vs Ad Spend (USD)."
     },
     {
       "id": "ecom-funnel-checkout",
       "title": "Purchase Conversion Funnel",
       "type": "funnel",
       "sql": "WITH f AS (\n  SELECT '1. Product Views' AS stage, 320000 AS users\n  UNION ALL SELECT '2. Add to Cart', 96400\n  UNION ALL SELECT '3. Checkout Started', 54200\n  UNION ALL SELECT '4. Payment Authorized', 44100\n  UNION ALL SELECT '5. Repeat Buyers', 18900\n)\nSELECT stage, users FROM f",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "stage", "yFields": ["users"] },
-      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "stage",
+        "yFields": [
+          "users"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "stage", "type": "string" },
-          { "name": "users", "type": "int" }
+          {
+            "name": "stage",
+            "type": "string"
+          },
+          {
+            "name": "users",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "stage": "1. Product Views", "users": 320000 },
-          { "stage": "2. Add to Cart", "users": 96400 },
-          { "stage": "3. Checkout Started", "users": 54200 },
-          { "stage": "4. Payment Authorized", "users": 44100 },
-          { "stage": "5. Repeat Buyers", "users": 18900 }
+          {
+            "stage": "1. Product Views",
+            "users": 320000
+          },
+          {
+            "stage": "2. Add to Cart",
+            "users": 96400
+          },
+          {
+            "stage": "3. Checkout Started",
+            "users": 54200
+          },
+          {
+            "stage": "4. Payment Authorized",
+            "users": 44100
+          },
+          {
+            "stage": "5. Repeat Buyers",
+            "users": 18900
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Funnel visualization of Purchase Conversion Funnel."
     },
     {
       "id": "ecom-treemap-categories",
       "title": "Revenue by Product Category",
       "type": "treemap",
       "sql": "WITH cats AS (\n  SELECT 'Cloud Compute' AS category, 920000 AS revenue\n  UNION ALL SELECT 'Electronics', 680000\n  UNION ALL SELECT 'Home & Smart IoT', 495000\n  UNION ALL SELECT 'Apparel', 390000\n  UNION ALL SELECT 'Accessories', 215000\n  UNION ALL SELECT 'Digital Goods', 145000\n)\nSELECT category, revenue FROM cats",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "category", "yFields": ["revenue"] },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "revenue"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "category", "type": "string" },
-          { "name": "revenue", "type": "int" }
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "revenue",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "category": "Cloud Compute", "revenue": 920000 },
-          { "category": "Electronics", "revenue": 680000 },
-          { "category": "Home & Smart IoT", "revenue": 495000 },
-          { "category": "Apparel", "revenue": 390000 },
-          { "category": "Accessories", "revenue": 215000 },
-          { "category": "Digital Goods", "revenue": 145000 }
+          {
+            "category": "Cloud Compute",
+            "revenue": 920000
+          },
+          {
+            "category": "Electronics",
+            "revenue": 680000
+          },
+          {
+            "category": "Home & Smart IoT",
+            "revenue": 495000
+          },
+          {
+            "category": "Apparel",
+            "revenue": 390000
+          },
+          {
+            "category": "Accessories",
+            "revenue": 215000
+          },
+          {
+            "category": "Digital Goods",
+            "revenue": 145000
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Treemap visualization of Revenue by Product Category."
     },
     {
       "id": "ecom-bubble-cohorts",
       "title": "Channel ROI (CAC vs LTV, Bubble = GMV)",
       "type": "bubble",
       "sql": "WITH ch AS (\n  SELECT 42 AS cac_usd, 380 AS ltv_usd, 980 AS gmv_k, 'Organic Search' AS channel\n  UNION ALL SELECT 78, 410, 740, 'Paid Search'\n  UNION ALL SELECT 55, 340, 520, 'Social Ads'\n  UNION ALL SELECT 24, 460, 410, 'Referral'\n  UNION ALL SELECT 18, 390, 195, 'Email Lifecycle'\n)\nSELECT cac_usd, ltv_usd, gmv_k, channel FROM ch",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "cac_usd", "yFields": ["ltv_usd"], "valueField": "gmv_k", "labelField": "channel" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "cac_usd",
+        "yFields": [
+          "ltv_usd"
+        ],
+        "valueField": "gmv_k",
+        "labelField": "channel"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "cac_usd", "type": "int" },
-          { "name": "ltv_usd", "type": "int" },
-          { "name": "gmv_k", "type": "int" },
-          { "name": "channel", "type": "string" }
+          {
+            "name": "cac_usd",
+            "type": "int"
+          },
+          {
+            "name": "ltv_usd",
+            "type": "int"
+          },
+          {
+            "name": "gmv_k",
+            "type": "int"
+          },
+          {
+            "name": "channel",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "cac_usd": 42, "ltv_usd": 380, "gmv_k": 980, "channel": "Organic Search" },
-          { "cac_usd": 78, "ltv_usd": 410, "gmv_k": 740, "channel": "Paid Search" },
-          { "cac_usd": 55, "ltv_usd": 340, "gmv_k": 520, "channel": "Social Ads" },
-          { "cac_usd": 24, "ltv_usd": 460, "gmv_k": 410, "channel": "Referral" },
-          { "cac_usd": 18, "ltv_usd": 390, "gmv_k": 195, "channel": "Email Lifecycle" }
+          {
+            "cac_usd": 42,
+            "ltv_usd": 380,
+            "gmv_k": 980,
+            "channel": "Organic Search"
+          },
+          {
+            "cac_usd": 78,
+            "ltv_usd": 410,
+            "gmv_k": 740,
+            "channel": "Paid Search"
+          },
+          {
+            "cac_usd": 55,
+            "ltv_usd": 340,
+            "gmv_k": 520,
+            "channel": "Social Ads"
+          },
+          {
+            "cac_usd": 24,
+            "ltv_usd": 460,
+            "gmv_k": 410,
+            "channel": "Referral"
+          },
+          {
+            "cac_usd": 18,
+            "ltv_usd": 390,
+            "gmv_k": 195,
+            "channel": "Email Lifecycle"
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Bubble visualization of Channel ROI (CAC vs LTV, Bubble = GMV)."
     },
     {
       "id": "ecom-table-skus",
       "title": "Top Performing SKUs",
       "type": "table",
       "sql": "WITH skus AS (\n  SELECT 'SKU-101' AS sku, 'Pro Analytics Seat' AS product, 'Cloud Compute' AS category, 4820 AS units, 482000 AS revenue_usd, 4.9 AS rating\n  UNION ALL SELECT 'SKU-204', 'Smart Edge Hub v3', 'Home & Smart IoT', 3190, 382800, 4.8\n  UNION ALL SELECT 'SKU-309', 'Noise-Canceling Headset', 'Electronics', 2740, 356200, 4.7\n  UNION ALL SELECT 'SKU-412', 'UltraWide Monitor 34', 'Electronics', 890, 320400, 4.9\n  UNION ALL SELECT 'SKU-518', 'Mechanical Keyboard Pro', 'Accessories', 1950, 214500, 4.8\n)\nSELECT sku, product, category, units, revenue_usd, rating FROM skus LIMIT {{limit}}",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
       "mapping": {},
-      "layout": { "w": 8, "h": 6, "colSpan": 3, "rowSpan": 1 },
+      "layout": {
+        "w": 8,
+        "h": 6,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "sku", "type": "string" },
-          { "name": "product", "type": "string" },
-          { "name": "category", "type": "string" },
-          { "name": "units", "type": "int" },
-          { "name": "revenue_usd", "type": "int" },
-          { "name": "rating", "type": "double" }
+          {
+            "name": "sku",
+            "type": "string"
+          },
+          {
+            "name": "product",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "units",
+            "type": "int"
+          },
+          {
+            "name": "revenue_usd",
+            "type": "int"
+          },
+          {
+            "name": "rating",
+            "type": "double"
+          }
         ],
         "rows": [
-          { "sku": "SKU-101", "product": "Pro Analytics Seat", "category": "Cloud Compute", "units": 4820, "revenue_usd": 482000, "rating": 4.9 },
-          { "sku": "SKU-204", "product": "Smart Edge Hub v3", "category": "Home & Smart IoT", "units": 3190, "revenue_usd": 382800, "rating": 4.8 },
-          { "sku": "SKU-309", "product": "Noise-Canceling Headset", "category": "Electronics", "units": 2740, "revenue_usd": 356200, "rating": 4.7 },
-          { "sku": "SKU-412", "product": "UltraWide Monitor 34", "category": "Electronics", "units": 890, "revenue_usd": 320400, "rating": 4.9 },
-          { "sku": "SKU-518", "product": "Mechanical Keyboard Pro", "category": "Accessories", "units": 1950, "revenue_usd": 214500, "rating": 4.8 }
+          {
+            "sku": "SKU-101",
+            "product": "Pro Analytics Seat",
+            "category": "Cloud Compute",
+            "units": 4820,
+            "revenue_usd": 482000,
+            "rating": 4.9
+          },
+          {
+            "sku": "SKU-204",
+            "product": "Smart Edge Hub v3",
+            "category": "Home & Smart IoT",
+            "units": 3190,
+            "revenue_usd": 382800,
+            "rating": 4.8
+          },
+          {
+            "sku": "SKU-309",
+            "product": "Noise-Canceling Headset",
+            "category": "Electronics",
+            "units": 2740,
+            "revenue_usd": 356200,
+            "rating": 4.7
+          },
+          {
+            "sku": "SKU-412",
+            "product": "UltraWide Monitor 34",
+            "category": "Electronics",
+            "units": 890,
+            "revenue_usd": 320400,
+            "rating": 4.9
+          },
+          {
+            "sku": "SKU-518",
+            "product": "Mechanical Keyboard Pro",
+            "category": "Accessories",
+            "units": 1950,
+            "revenue_usd": 214500,
+            "rating": 4.8
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Detailed tabular breakdown for Top Performing SKUs."
     },
     {
       "id": "ecom-calendar-orders",
       "title": "December Daily Order Calendar",
       "type": "calendar",
       "sql": "WITH cal AS (\n  SELECT '2026-12-01' AS dt, 1120 AS orders\n  UNION ALL SELECT '2026-12-02', 1240\n  UNION ALL SELECT '2026-12-03', 1310\n  UNION ALL SELECT '2026-12-04', 1490\n  UNION ALL SELECT '2026-12-05', 1680\n  UNION ALL SELECT '2026-12-06', 1520\n  UNION ALL SELECT '2026-12-07', 1390\n  UNION ALL SELECT '2026-12-08', 1460\n  UNION ALL SELECT '2026-12-09', 1590\n  UNION ALL SELECT '2026-12-10', 1720\n  UNION ALL SELECT '2026-12-11', 1890\n  UNION ALL SELECT '2026-12-12', 1940\n  UNION ALL SELECT '2026-12-13', 1810\n)\nSELECT dt, orders FROM cal",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "dt", "valueField": "orders" },
-      "layout": { "w": 4, "h": 6, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dt",
+        "valueField": "orders"
+      },
+      "layout": {
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "dt", "type": "string" },
-          { "name": "orders", "type": "int" }
+          {
+            "name": "dt",
+            "type": "string"
+          },
+          {
+            "name": "orders",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "dt": "2026-12-01", "orders": 1120 },
-          { "dt": "2026-12-02", "orders": 1240 },
-          { "dt": "2026-12-03", "orders": 1310 },
-          { "dt": "2026-12-04", "orders": 1490 },
-          { "dt": "2026-12-05", "orders": 1680 },
-          { "dt": "2026-12-06", "orders": 1520 },
-          { "dt": "2026-12-07", "orders": 1390 },
-          { "dt": "2026-12-08", "orders": 1460 },
-          { "dt": "2026-12-09", "orders": 1590 },
-          { "dt": "2026-12-10", "orders": 1720 },
-          { "dt": "2026-12-11", "orders": 1890 },
-          { "dt": "2026-12-12", "orders": 1940 },
-          { "dt": "2026-12-13", "orders": 1810 }
+          {
+            "dt": "2026-12-01",
+            "orders": 1120
+          },
+          {
+            "dt": "2026-12-02",
+            "orders": 1240
+          },
+          {
+            "dt": "2026-12-03",
+            "orders": 1310
+          },
+          {
+            "dt": "2026-12-04",
+            "orders": 1490
+          },
+          {
+            "dt": "2026-12-05",
+            "orders": 1680
+          },
+          {
+            "dt": "2026-12-06",
+            "orders": 1520
+          },
+          {
+            "dt": "2026-12-07",
+            "orders": 1390
+          },
+          {
+            "dt": "2026-12-08",
+            "orders": 1460
+          },
+          {
+            "dt": "2026-12-09",
+            "orders": 1590
+          },
+          {
+            "dt": "2026-12-10",
+            "orders": 1720
+          },
+          {
+            "dt": "2026-12-11",
+            "orders": 1890
+          },
+          {
+            "dt": "2026-12-12",
+            "orders": 1940
+          },
+          {
+            "dt": "2026-12-13",
+            "orders": 1810
+          }
         ],
         "rowCount": 13,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Calendar visualization of December Daily Order Calendar."
     }
   ]
 }

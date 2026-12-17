@@ -36,7 +36,7 @@ export const DEFAULT_DUCKDB_HOST = {
   name: "DuckDB (In-Browser)",
   storageMode: "memory", // "memory" | "opfs"
   dbName: "livy_local.duckdb",
-  database: "main",
+  database: "default",
 };
 
 export const SESSION_KIND = "sql";

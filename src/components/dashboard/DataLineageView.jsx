@@ -11,9 +11,17 @@ import {
   Layers,
   LayoutDashboard,
   ExternalLink,
+  Copy,
+  Check,
+  WrapText,
 } from "lucide-react";
+import Editor from "@monaco-editor/react";
 import { buildDashboardLineageGraph } from "../../utils/lineageParser";
 import { useSchema } from "../../context/SchemaContext";
+import {
+  ensureStandaloneSqlProviders,
+  setSqlDialectOverride,
+} from "../../utils/sqlLanguageProviders";
 
 function computeConnectedSet(selectedId, edges) {
   if (!selectedId) return new Set();
@@ -65,6 +73,7 @@ export default function DataLineageView({
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [zoom, setZoom] = useState(1);
+  const [sqlWordWrap, setSqlWordWrap] = useState(false);
 
   const canvasRef = useRef(null);
   const dragRef = useRef({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0, moved: false });
@@ -127,6 +136,20 @@ export default function DataLineageView({
   );
 
   const selectedNode = selectedNodeId ? positioned.coords.get(selectedNodeId) : null;
+
+  useEffect(() => {
+    const dashEngine = dashboardModel?.compute?.engine;
+    const sub = String(selectedNode?.subtitle || "").toLowerCase();
+    const dialect = sub.includes("duckdb")
+      ? "duckdb"
+      : sub.includes("doris")
+      ? "doris"
+      : dashEngine && dashEngine !== "auto"
+      ? dashEngine
+      : "duckdb";
+    setSqlDialectOverride(dialect);
+    return () => setSqlDialectOverride(null);
+  }, [selectedNode, dashboardModel?.compute?.engine]);
   const queryLower = searchTerm.trim().toLowerCase();
 
   const handlePointerDown = (e) => {
@@ -451,12 +474,80 @@ export default function DataLineageView({
               )}
 
               <div>
-                <div className="font-medium text-(--color-text-secondary) mb-1">
-                  SQL / Definition
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-medium text-(--color-text-secondary)">
+                    SQL / Definition
+                  </span>
+                  {selectedNode.sql && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSqlWordWrap((v) => !v)}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] cursor-pointer transition-colors ${
+                          sqlWordWrap
+                            ? "bg-(--color-accent)/15 border-(--color-accent)/40 text-(--color-accent)"
+                            : "bg-(--color-bg-primary) border-(--color-border) text-(--color-text-secondary) hover:bg-(--color-bg-tertiary)"
+                        }`}
+                        title={sqlWordWrap ? "Disable word wrap (enable horizontal scroll)" : "Enable word wrap"}
+                      >
+                        <WrapText size={10} />
+                        Wrap
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(selectedNode.sql);
+                        }}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-[10px] text-(--color-text-secondary) cursor-pointer"
+                        title="Copy SQL"
+                      >
+                        <Copy size={10} />
+                        Copy
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <pre className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-[11px] whitespace-pre-wrap break-words max-h-40 overflow-y-auto text-(--color-text-primary)">
-                  {selectedNode.sql || "—"}
-                </pre>
+                {selectedNode.sql ? (
+                  <div className="h-44 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)">
+                    <Editor
+                      height="100%"
+                      language="sql"
+                      theme={
+                        typeof document !== "undefined" &&
+                        document.documentElement.classList.contains("light")
+                          ? "light"
+                          : "vs-dark"
+                      }
+                      value={selectedNode.sql}
+                      onMount={(_editor, monaco) => {
+                        ensureStandaloneSqlProviders(monaco);
+                      }}
+                      options={{
+                        readOnly: true,
+                        minimap: { enabled: false },
+                        fontSize: 11,
+                        lineNumbers: "on",
+                        lineNumbersMinChars: 3,
+                        wordWrap: sqlWordWrap ? "on" : "off",
+                        scrollbar: {
+                          horizontal: "auto",
+                          vertical: "auto",
+                          horizontalScrollbarSize: 8,
+                          verticalScrollbarSize: 8,
+                        },
+                        folding: true,
+                        scrollBeyondLastLine: false,
+                        automaticLayout: true,
+                        renderLineHighlight: "none",
+                        overviewRulerLanes: 0,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-[11px] text-(--color-text-muted)">
+                    —
+                  </div>
+                )}
               </div>
 
               <div>

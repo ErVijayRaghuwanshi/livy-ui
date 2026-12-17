@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Activity, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Copy, AlignLeft, CheckCircle2 } from "lucide-react";
+import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { useSqlFiles } from "../../context/SqlFilesContext";
@@ -13,11 +13,10 @@ import {
   isNonSqlWidget,
 } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery, removeParameterFromSql } from "../../utils/dashboardRunner";
-import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
+import { getGlobalDashboardSettings, parseRefreshPresets } from "../../utils/dashboardSettings";
 import WidgetCard from "./WidgetCard";
 import WidgetEditorModal from "./WidgetEditorModal";
 import DataLineageView from "./DataLineageView";
-import OperationalOverview from "./OperationalOverview";
 import DashboardSettingsView from "./DashboardSettingsView";
 import TimeRangePicker from "./TimeRangePicker";
 
@@ -26,7 +25,10 @@ export default function DashboardView({
   dashboards = [],
   sidebarOpen = true,
   onOpenSidebar,
+  isLeftBarHidden = false,
+  onToggleLeftBar,
   onSelectDashboard,
+  onCloseDashboard,
   onOpenInSqlEditor,
 }) {
   const { updateContent } = useSqlFiles();
@@ -43,8 +45,8 @@ export default function DashboardView({
     return () => window.removeEventListener("livy-dashboard-settings-changed", onSettingsChanged);
   }, []);
   const [isEditMode, setIsEditMode] = useState(false);
+  const editSnapshotRef = useRef(null);
   const [showJsonSource, setShowJsonSource] = useState(false);
-  const [refreshSec, setRefreshSec] = useState(0);
   const [runtimeByWidget, setRuntimeByWidget] = useState({});
   const [editingWidget, setEditingWidget] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -72,6 +74,14 @@ export default function DashboardView({
   const { model, error: parseError } = useMemo(
     () => parseDashboardContent(file?.content),
     [file?.content]
+  );
+
+  const [refreshSec, setRefreshSec] = useState(
+    () => Number(model.refreshIntervalSec ?? globalSettings.defaultRefreshIntervalSec ?? 0) || 0
+  );
+  const refreshPresets = useMemo(
+    () => parseRefreshPresets(globalSettings.refreshIntervalPresets),
+    [globalSettings.refreshIntervalPresets]
   );
 
   const [titleDraft, setTitleDraft] = useState(model.title);
@@ -225,6 +235,7 @@ export default function DashboardView({
     queryVersionRef.current = 0;
     fetchedVersionRef.current = {};
     prevWidgetSigMapRef.current = {};
+    autoRanKeyRef.current = null;
   }, [file?.id]);
 
   useEffect(() => {
@@ -234,8 +245,11 @@ export default function DashboardView({
       dashEngine && dashEngine !== "auto"
         ? dashEngine
         : activeHost?.type || activeHost?.engine || "spark";
+    const hasDuckdbWidgets = (model.widgets || []).some(
+      (w) => !isNonSqlWidget(w) && w.compute?.engine === "duckdb"
+    );
     const isReady =
-      effectiveEngine === "duckdb"
+      effectiveEngine === "duckdb" || hasDuckdbWidgets
         ? true
         : effectiveEngine === "doris"
         ? isServerReachable !== false
@@ -561,42 +575,35 @@ export default function DashboardView({
               <PanelLeftOpen size={14} />
             </button>
           )}
-          {!sidebarOpen && dashboards.length > 1 && onSelectDashboard && (
-            <select
-              value={file?.id || ""}
-              onChange={(e) => onSelectDashboard(e.target.value)}
-              className="px-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-xs max-w-[150px] shrink-0"
-              title="Switch Dashboard"
+          {isEditMode ? (
+            <input
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur();
+                }
+              }}
+              title="Click to rename dashboard"
+              className="min-w-[180px] flex-1 max-w-xl text-[15px] font-semibold text-(--color-text-primary) bg-transparent border border-transparent hover:border-(--color-border) focus:border-(--color-accent) rounded px-1.5 -ml-1.5 py-0.5 outline-none truncate"
+            />
+          ) : (
+            <h1
+              title={model.description ? `${model.title} — ${model.description}` : model.title}
+              className="min-w-0 text-[15px] font-semibold text-(--color-text-primary) truncate"
             >
-              {dashboards.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name.replace(/\.dashboard\.json$/i, "")}
-                </option>
-              ))}
-            </select>
+              {titleDraft}
+            </h1>
           )}
-          <input
-            value={titleDraft}
-            readOnly={!isEditMode}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={commitTitle}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur();
-              }
-            }}
-            title={
-              isEditMode
-                ? "Click to rename dashboard"
-                : model.description || model.title
-            }
-            className={`min-w-0 w-auto max-w-sm text-[15px] font-semibold text-(--color-text-primary) bg-transparent border border-transparent rounded px-1.5 -ml-1.5 py-0.5 outline-none truncate ${
-              isEditMode
-                ? "hover:border-(--color-border) focus:border-(--color-accent)"
-                : "cursor-default"
-            }`}
-          />
-          {lastRefreshedAt && (
+          {refreshProgress ? (
+            <span
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-(--color-accent) shrink-0"
+              title={`Refreshing panel ${refreshProgress.done + 1} of ${refreshProgress.total}`}
+            >
+              {refreshProgress.done + 1}/{refreshProgress.total}
+            </span>
+          ) : lastRefreshedAt ? (
             <span
               className="hidden sm:inline-flex items-center gap-1 text-[11px] text-(--color-text-muted) shrink-0"
               title={`Last refreshed at ${lastRefreshedAt}`}
@@ -604,64 +611,11 @@ export default function DashboardView({
               <span className="w-1.5 h-1.5 rounded-full bg-(--color-success)" />
               {lastRefreshedAt}
             </span>
-          )}
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Segmented View Switcher */}
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-secondary) border border-(--color-border)">
-            <button
-              type="button"
-              onClick={() => setSubTab("bi")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                subTab === "bi"
-                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
-                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-              }`}
-            >
-              <LayoutGrid size={12} />
-              Canvas
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("lineage")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                subTab === "lineage"
-                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
-                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-              }`}
-            >
-              <GitBranch size={12} />
-              Lineage
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("ops")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                subTab === "ops"
-                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
-                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-              }`}
-            >
-              <Activity size={12} />
-              Ops
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("settings")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                subTab === "settings"
-                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
-                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-              }`}
-              title="Dashboard & Global Settings"
-            >
-              <Settings size={12} />
-              Settings
-            </button>
-          </div>
-
-          {/* Compute Selector + Grafana-style Time Range Picker + Split Refresh */}
+          {/* Compute Selector + Grafana-style Time Range Picker + Compact Split Refresh */}
           {subTab === "bi" && !showJsonSource && (
             <>
               <select
@@ -678,10 +632,10 @@ export default function DashboardView({
                   commitModel({ ...model, compute: nextCompute });
                   runAllWidgets(null, nextCompute);
                 }}
-                className="px-2 py-1 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-xs outline-none cursor-pointer hover:border-(--color-accent)/60"
+                className="px-1.5 py-1 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-[11px] outline-none cursor-pointer hover:border-(--color-accent)/60"
                 title="Dashboard Default Compute Engine (used for Auto widgets)"
               >
-                <option value="auto">Auto (Global)</option>
+                <option value="auto">Auto</option>
                 <option value="spark">⚡ Spark</option>
                 <option value="doris">🐬 Doris</option>
                 <option value="duckdb">🦆 DuckDB</option>
@@ -694,20 +648,19 @@ export default function DashboardView({
                   runAllWidgets(nextRange);
                 }}
               />
-              <div className="inline-flex items-center rounded-lg border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden text-xs">
+              <div className="inline-flex items-center rounded-lg border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden text-[11px]">
                 <button
                   type="button"
                   onClick={() => runAllWidgets()}
                   disabled={Boolean(refreshProgress)}
-                  className="flex items-center gap-1.5 px-2.5 py-1 text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer disabled:opacity-60 border-r border-(--color-border)"
-                  title="Refresh all panels"
+                  className="flex items-center justify-center p-1.5 text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer disabled:opacity-60 border-r border-(--color-border)"
+                  title={
+                    refreshProgress
+                      ? `Refreshing ${refreshProgress.done + 1}/${refreshProgress.total}`
+                      : "Refresh all panels"
+                  }
                 >
-                  <RefreshCw size={12} className={refreshProgress ? "animate-spin" : ""} />
-                  <span>
-                    {refreshProgress
-                      ? `${refreshProgress.done + 1}/${refreshProgress.total}`
-                      : "Refresh"}
-                  </span>
+                  <RefreshCw size={13} className={refreshProgress ? "animate-spin" : ""} />
                 </button>
                 <select
                   value={refreshSec}
@@ -716,100 +669,223 @@ export default function DashboardView({
                     setRefreshSec(sec);
                     commitModel({ ...model, refreshIntervalSec: sec });
                   }}
-                  className="px-1.5 py-1 bg-transparent text-(--color-text-secondary) hover:text-(--color-text-primary) outline-none cursor-pointer"
+                  className="px-1 py-1 bg-transparent text-(--color-text-secondary) hover:text-(--color-text-primary) outline-none cursor-pointer"
                   title="Auto-refresh interval"
                 >
                   <option value={0}>Off</option>
-                  <option value={15}>15s</option>
-                  <option value={30}>30s</option>
-                  <option value={60}>1m</option>
-                  <option value={300}>5m</option>
+                  {refreshPresets.map((p) => (
+                    <option key={p.sec} value={p.sec}>
+                      {p.label}
+                    </option>
+                  ))}
+                  {refreshSec > 0 && !refreshPresets.some((p) => p.sec === refreshSec) && (
+                    <option value={refreshSec}>{refreshSec}s</option>
+                  )}
                 </select>
               </div>
             </>
           )}
 
-          {isEditMode && subTab === "bi" && !showJsonSource && (
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-xs">
-              <button
-                type="button"
-                onClick={() => commitModel({ ...model, layoutMode: "grid" })}
-                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
-                  layoutMode === "grid"
-                    ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
-                    : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-                }`}
-                title="12-column free-style Grid layout"
-              >
-                Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => commitModel({ ...model, layoutMode: "auto" })}
-                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
-                  layoutMode === "auto"
-                    ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
-                    : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-                }`}
-                title="Responsive Auto-flow layout"
-              >
-                Auto
-              </button>
-            </div>
-          )}
-
-          {isEditMode && subTab === "bi" && !showJsonSource && (
+          {/* Compact Icon-based View Switcher (anchored after Refresh so switching to Lineage/Settings stays stable) */}
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-secondary) border border-(--color-border)">
             <button
               type="button"
-              onClick={() => {
-                setEditingWidget(null);
-                setIsEditorOpen(true);
-              }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+              onClick={() => setSubTab("bi")}
+              className={`flex items-center justify-center p-1.5 rounded-md cursor-pointer transition-colors ${
+                subTab === "bi"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Canvas"
             >
-              <Plus size={13} />
-              Add
+              <LayoutGrid size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("lineage")}
+              className={`flex items-center justify-center p-1.5 rounded-md cursor-pointer transition-colors ${
+                subTab === "lineage"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Data Lineage"
+            >
+              <GitBranch size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("settings")}
+              className={`flex items-center justify-center p-1.5 rounded-md cursor-pointer transition-colors ${
+                subTab === "settings"
+                  ? "bg-(--color-bg-elevated) text-(--color-text-primary) shadow-xs"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Dashboard & Global Settings"
+            >
+              <Settings size={13} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const exitingEdit = isEditMode;
+              if (!exitingEdit) {
+                editSnapshotRef.current = file?.content ?? null;
+              }
+              setIsEditMode((v) => !v);
+              if (exitingEdit) {
+                editSnapshotRef.current = null;
+                setShowJsonSource(false);
+                if (paramsDirty) runAllWidgets();
+              }
+            }}
+            className={`inline-flex items-center justify-center p-1.5 rounded-lg border cursor-pointer transition-colors ${
+              isEditMode
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
+                : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+            }`}
+            title={isEditMode ? "Done editing" : "Edit dashboard (add, drag, resize panels)"}
+          >
+            {isEditMode ? <Check size={13} /> : <Pencil size={13} />}
+          </button>
+
+          {onToggleLeftBar && (
+            <button
+              type="button"
+              onClick={onToggleLeftBar}
+              className={`inline-flex items-center justify-center p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                isLeftBarHidden
+                  ? "bg-(--color-accent)/15 border-(--color-accent)/40 text-(--color-accent)"
+                  : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
+              }`}
+              title={isLeftBarHidden ? "Exit full-width focus mode (show left navigation bar)" : "Full-width focus mode (hide left navigation bar)"}
+            >
+              {isLeftBarHidden ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
           )}
 
-          {isEditMode && (
+          {onCloseDashboard && (
+            <button
+              type="button"
+              onClick={onCloseDashboard}
+              className="inline-flex items-center justify-center p-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer transition-colors"
+              title="Close dashboard & return to Welcome screen"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Dedicated Edit Mode Sub-bar (keeps top toolbar fixed with zero shifting) */}
+      {isEditMode && (
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-1.5 border-b border-(--color-border) bg-(--color-bg-secondary)/60 text-xs">
+          <div className="flex items-center gap-2 text-(--color-text-secondary)">
+            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+              <Pencil size={11} />
+              Edit Mode
+            </span>
+            <span className="hidden sm:inline text-(--color-text-muted)">
+              Drag, resize, or edit panels. Click the title above to rename.
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {subTab === "bi" && !showJsonSource && (
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border)">
+                <button
+                  type="button"
+                  onClick={() => commitModel({ ...model, layoutMode: "grid" })}
+                  className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                    layoutMode === "grid"
+                      ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
+                      : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                  }`}
+                  title="12-column free-style Grid layout"
+                >
+                  Grid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => commitModel({ ...model, layoutMode: "auto" })}
+                  className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                    layoutMode === "auto"
+                      ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium"
+                      : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+                  }`}
+                  title="Responsive Auto-flow layout"
+                >
+                  Auto
+                </button>
+              </div>
+            )}
+
+            {subTab === "bi" && !showJsonSource && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingWidget(null);
+                  setIsEditorOpen(true);
+                }}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-(--color-accent) text-white font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+              >
+                <Plus size={12} />
+                Add Panel
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowJsonSource((v) => !v)}
-              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer ${
                 showJsonSource
                   ? "bg-(--color-bg-elevated) border-(--color-accent) text-(--color-text-primary)"
-                  : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary)"
+                  : "bg-(--color-bg-primary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
               }`}
               title="Toggle raw dashboard JSON"
             >
               <Code2 size={12} />
               JSON
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              const exitingEdit = isEditMode;
-              setIsEditMode((v) => !v);
-              if (exitingEdit) {
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  editSnapshotRef.current !== null &&
+                  file?.id &&
+                  editSnapshotRef.current !== file?.content
+                ) {
+                  updateContent(file.id, editSnapshotRef.current);
+                }
+                editSnapshotRef.current = null;
+                setIsEditMode(false);
+                setShowJsonSource(false);
+                setParamsDirty(false);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-secondary) hover:text-(--color-error) hover:border-(--color-error)/40 font-medium cursor-pointer transition-colors"
+              title="Discard all edits made in this edit session"
+            >
+              <RotateCcw size={12} />
+              Discard
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                editSnapshotRef.current = null;
+                setIsEditMode(false);
                 setShowJsonSource(false);
                 if (paramsDirty) runAllWidgets();
-              }
-            }}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
-              isEditMode
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
-                : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
-            }`}
-            title={isEditMode ? "Finish editing layout" : "Edit dashboard (add, drag, resize panels)"}
-          >
-            {isEditMode ? <Check size={12} /> : <Pencil size={11} />}
-            {isEditMode ? "Done" : "Edit"}
-          </button>
+              }}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-medium hover:bg-emerald-500/25 cursor-pointer"
+            >
+              <Check size={12} />
+              Done
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Scrollable Dashboard Content */}
       <div className="flex flex-col flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 space-y-3">
@@ -905,11 +981,6 @@ export default function DashboardView({
               setIsEditorOpen(true);
             }
           }}
-        />
-      ) : subTab === "ops" ? (
-        <OperationalOverview
-          widgets={model.widgets}
-          runtimeByWidget={runtimeByWidget}
         />
       ) : subTab === "settings" ? (
         <DashboardSettingsView
@@ -1097,6 +1168,7 @@ export default function DashboardView({
                   setSubTab("lineage");
                 }}
                 parameters={paramValues}
+                dashboardCompute={model?.compute}
                 onUpdateParameters={handleBatchParamChange}
                 onExecuteWidgetSql={handleExecuteWidgetSql}
                 onRunAll={runAllWidgets}
@@ -1136,6 +1208,7 @@ export default function DashboardView({
                 setSubTab("lineage");
               }}
               parameters={paramValues}
+              dashboardCompute={model?.compute}
               onUpdateParameters={handleBatchParamChange}
               onExecuteWidgetSql={handleExecuteWidgetSql}
               onRunAll={runAllWidgets}

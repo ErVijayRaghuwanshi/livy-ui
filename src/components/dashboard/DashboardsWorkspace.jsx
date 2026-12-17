@@ -19,6 +19,8 @@ export default function DashboardsWorkspace({
   selectedDashboardId,
   onSelectDashboard,
   onOpenInSqlEditor,
+  isLeftBarHidden = false,
+  onToggleLeftBar,
 }) {
   const { files, addFile, removeFile, renameFile } = useSqlFiles();
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -30,6 +32,7 @@ export default function DashboardsWorkspace({
     }
   });
   const [search, setSearch] = useState("");
+  const [showWelcome, setShowWelcome] = useState(false);
 
   useEffect(() => {
     try {
@@ -54,22 +57,29 @@ export default function DashboardsWorkspace({
   }, [dashboards, search]);
 
   const activeDashboard = useMemo(() => {
+    if (showWelcome) return null;
     if (selectedDashboardId) {
       const found = dashboards.find((d) => d.id === selectedDashboardId);
       if (found) return found;
     }
     return dashboards[0] || null;
-  }, [dashboards, selectedDashboardId]);
+  }, [dashboards, selectedDashboardId, showWelcome]);
 
   useEffect(() => {
-    if (activeDashboard && activeDashboard.id !== selectedDashboardId) {
+    if (!showWelcome && activeDashboard && activeDashboard.id !== selectedDashboardId) {
       onSelectDashboard?.(activeDashboard.id);
     }
-  }, [activeDashboard, selectedDashboardId, onSelectDashboard]);
+  }, [activeDashboard, selectedDashboardId, onSelectDashboard, showWelcome]);
+
+  const handleSelectDashboard = (id) => {
+    setShowWelcome(false);
+    onSelectDashboard?.(id);
+  };
 
   const handleCreate = async () => {
     const created = await addFile({ fileType: "dashboard", open: false });
     if (created?.id) {
+      setShowWelcome(false);
       onSelectDashboard?.(created.id);
     }
   };
@@ -296,7 +306,7 @@ export default function DashboardsWorkspace({
               );
             })}
 
-            {filteredDashboards.length === 0 && (
+            {filteredDashboards.length === 0 && search.trim() !== "" && (
               <div className="text-center py-6 px-2 text-xs text-(--color-text-muted)">
                 No dashboards match "{search}".
               </div>
@@ -314,29 +324,140 @@ export default function DashboardsWorkspace({
             dashboards={dashboards}
             sidebarOpen={sidebarOpen}
             onOpenSidebar={() => setSidebarOpen(true)}
-            onSelectDashboard={onSelectDashboard}
+            isLeftBarHidden={isLeftBarHidden}
+            onToggleLeftBar={() => {
+              if (!isLeftBarHidden && sidebarOpen) {
+                setSidebarOpen(false);
+              }
+              onToggleLeftBar?.();
+            }}
+            onSelectDashboard={handleSelectDashboard}
             onCreateDashboard={handleCreate}
+            onCloseDashboard={() => setShowWelcome(true)}
             onOpenInSqlEditor={onOpenInSqlEditor}
           />
         ) : (
-          <div className="flex flex-col items-center justify-center flex-1 p-6 text-center space-y-3">
-            <LayoutDashboard size={36} className="text-indigo-400/70" />
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-(--color-text-primary)">
-                No Dashboards Yet
-              </h2>
-              <p className="text-xs text-(--color-text-muted) max-w-sm">
-                Create a dedicated BI dashboard with Spark &amp; Doris SQL widgets, cross-filtering, and AST data lineage.
-              </p>
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-6 sm:p-10">
+            <div className="max-w-4xl w-full mx-auto space-y-6 my-auto">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-(--color-border)">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
+                    <LayoutDashboard size={24} />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-semibold text-(--color-text-primary)">
+                      Dashboards &amp; Visual Analytics
+                    </h2>
+                    <p className="text-xs text-(--color-text-muted) max-w-lg">
+                      Build interactive BI dashboards powered by DuckDB-WASM, Apache Doris, or Spark SQL with drag-and-drop file uploads, cross-filtering, and AST lineage.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {isLeftBarHidden && onToggleLeftBar && (
+                    <button
+                      type="button"
+                      onClick={onToggleLeftBar}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
+                      title="Show left navigation bar"
+                    >
+                      <PanelLeftOpen size={13} />
+                      Show Left Bar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
+                  >
+                    <Upload size={13} />
+                    Import JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreate}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    New Dashboard
+                  </button>
+                </div>
+              </div>
+
+              {dashboards.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-(--color-text-muted)">
+                    Your Dashboards ({dashboards.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {dashboards.map((d) => {
+                      let title = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
+                      let desc = "";
+                      let widgetCount = 0;
+                      let engine = "auto";
+                      try {
+                        const parsed = JSON.parse(d.content || "{}");
+                        if (parsed.title) title = parsed.title;
+                        if (parsed.description) desc = parsed.description;
+                        if (Array.isArray(parsed.widgets)) widgetCount = parsed.widgets.length;
+                        if (parsed.compute?.engine) engine = parsed.compute.engine;
+                      } catch {}
+                      return (
+                        <div
+                          key={d.id}
+                          onClick={() => handleSelectDashboard(d.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              handleSelectDashboard(d.id);
+                            }
+                          }}
+                          className="group flex flex-col justify-between p-3.5 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) hover:border-(--color-accent)/60 hover:bg-(--color-bg-tertiary)/40 transition-colors cursor-pointer text-left space-y-2.5"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-(--color-text-primary) truncate">
+                                {title}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeFile(d.id);
+                                }}
+                                title="Delete Dashboard"
+                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-(--color-error)/15 text-(--color-text-muted) hover:text-(--color-error) cursor-pointer transition-opacity"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                            {desc && (
+                              <p className="text-[11px] text-(--color-text-muted) line-clamp-2">
+                                {desc}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] font-mono text-(--color-text-muted) pt-1 border-t border-(--color-border)/50">
+                            <span>{widgetCount} widgets</span>
+                            <span className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) uppercase">
+                              {engine}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-10 px-6 rounded-xl border border-dashed border-(--color-border) bg-(--color-bg-secondary)/50 text-center space-y-3">
+                  <p className="text-xs text-(--color-text-muted) max-w-md">
+                    No dashboards yet. Create a blank dashboard or import a <code className="font-mono">.dashboard.json</code> file from the <code className="font-mono">dashboards/</code> folder.
+                  </p>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={handleCreate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
-            >
-              <Plus size={14} />
-              Create First Dashboard
-            </button>
           </div>
         )}
       </div>

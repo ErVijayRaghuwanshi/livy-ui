@@ -43,7 +43,7 @@ export default function ActivityBar({
         <button
           onClick={() => handleTabClick("files")}
           className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            !sidebarCollapsed && activeTab === "files"
+            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "files"
               ? "text-white"
               : "text-[#858585] hover:text-white"
           }`}
@@ -59,7 +59,7 @@ export default function ActivityBar({
         <button
           onClick={() => handleTabClick("search")}
           className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            !sidebarCollapsed && activeTab === "search"
+            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "search"
               ? "text-white"
               : "text-[#858585] hover:text-white"
           }`}
@@ -75,7 +75,7 @@ export default function ActivityBar({
         <button
           onClick={() => handleTabClick("schema")}
           className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            !sidebarCollapsed && activeTab === "schema"
+            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "schema"
               ? "text-white"
               : "text-[#858585] hover:text-white"
           }`}
@@ -91,7 +91,7 @@ export default function ActivityBar({
         <button
           onClick={() => handleTabClick("compute")}
           className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            !sidebarCollapsed && activeTab === "compute"
+            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute"
               ? "text-white"
               : "text-[#858585] hover:text-white"
           }`}

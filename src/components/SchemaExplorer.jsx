@@ -330,11 +330,12 @@ const SchemaExplorer = forwardRef(function SchemaExplorer({ onInsertAtCursor, re
     try {
 
       if (isDuckDB) {
-        const safeDb = String(db || "main").replace(/"/g, '""');
+        const safeDb = String(db || "default").replace(/"/g, '""');
         const safeTable = String(table || "").replace(/"/g, '""');
         await executeDuckDBQuery({
           sql: `DROP TABLE IF EXISTS "${safeDb}"."${safeTable}"`,
-          config: activeHost?.duckdbConfig || {},
+          storageMode: activeHost?.storageMode || "memory",
+          dbName: activeHost?.dbName || "livy_local.duckdb",
         });
         const mounted = listMountedDuckDBFiles();
         for (const m of mounted) {

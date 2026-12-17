@@ -34,7 +34,7 @@ export default function ContextPicker({ onSelect, onClose, searchFilter = "" }) 
   }, []);
 
   const activeDatabase = isDuckDB
-    ? (activeHost?.database || databases?.[0] || "main")
+    ? (activeHost?.database || databases?.[0] || "default")
     : isDoris
     ? (activeHost?.database || databases?.[0] || "")
     : (activeHost?.database || databases?.[0] || "default");

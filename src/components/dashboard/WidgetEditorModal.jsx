@@ -1,11 +1,16 @@
 import { useState, useEffect } from "react";
 import { X, Play, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { WIDGET_TYPES, inferWidgetMapping } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
 import { useLivy } from "../../context/LivyContext";
 import { listInstalledMaps } from "../../utils/geoMapRegistry";
 import GeoMapManagerModal from "./GeoMapManagerModal";
+import {
+  ensureStandaloneSqlProviders,
+  setSqlDialectOverride,
+} from "../../utils/sqlLanguageProviders";
 
 export default function WidgetEditorModal({
   isOpen,
@@ -18,10 +23,24 @@ export default function WidgetEditorModal({
   const { hosts, activeHost, sessionId, sessionState } = useLivy();
 
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [type, setType] = useState("bar");
   const [sql, setSql] = useState("");
   const [markdown, setMarkdown] = useState("");
   const [engine, setEngine] = useState("auto");
+
+  useEffect(() => {
+    if (!isOpen) {
+      setSqlDialectOverride(null);
+      return;
+    }
+    const resolved =
+      engine && engine !== "auto"
+        ? engine
+        : activeHost?.type || activeHost?.engine || "duckdb";
+    setSqlDialectOverride(resolved);
+    return () => setSqlDialectOverride(null);
+  }, [isOpen, engine, activeHost?.type, activeHost?.engine]);
   const [database, setDatabase] = useState("");
   const [colSpan, setColSpan] = useState(2);
   const [xField, setXField] = useState("");
@@ -70,6 +89,8 @@ export default function WidgetEditorModal({
   );
   const [uploadHelperText, setUploadHelperText] = useState("");
   const [uploadAutoRun, setUploadAutoRun] = useState(true);
+  const [uploadMode, setUploadMode] = useState("replace");
+  const [uploadMergeKey, setUploadMergeKey] = useState("");
 
   const [previewResult, setPreviewResult] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -78,6 +99,7 @@ export default function WidgetEditorModal({
   useEffect(() => {
     if (!isOpen) return;
     setTitle(widget?.title || "New Widget");
+    setDescription(widget?.description || "");
     setType(widget?.type || "bar");
     setSql(widget?.sql || "SELECT 1 AS category, 100 AS value");
     setMarkdown(widget?.markdown || "### Notes\nWrite markdown here.");
@@ -151,6 +173,8 @@ export default function WidgetEditorModal({
     );
     setUploadHelperText(uc.helperText || "");
     setUploadAutoRun(uc.autoRunDashboard !== false);
+    setUploadMode(uc.uploadMode === "merge" ? "merge" : "replace");
+    setUploadMergeKey(uc.mergeKey || "");
 
     setPreviewResult(widget?.cachedResult || null);
     setPreviewError(null);
@@ -222,6 +246,7 @@ export default function WidgetEditorModal({
       ...(widget || {}),
       id: widget?.id || uuidv4(),
       title: title.trim() || "Untitled Widget",
+      ...(description.trim() ? { description: description.trim() } : { description: undefined }),
       type,
       sql:
         type === "markdown" || type === "file_upload" || (type === "form" && formMode !== "sql_action")
@@ -265,6 +290,8 @@ export default function WidgetEditorModal({
                 ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db",
               helperText: uploadHelperText.trim(),
               autoRunDashboard: uploadAutoRun,
+              uploadMode,
+              mergeKey: uploadMergeKey.trim(),
             },
           }
         : {}),
@@ -376,6 +403,15 @@ export default function WidgetEditorModal({
                 required
               />
             </label>
+            <label className="sm:col-span-3 flex flex-col gap-1 text-(--color-text-secondary)">
+              Description (shown on hover over i icon)
+              <input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional widget description..."
+                className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+              />
+            </label>
             <label className="flex flex-col gap-1 text-(--color-text-secondary)">
               Widget Type
               <select
@@ -459,6 +495,29 @@ export default function WidgetEditorModal({
                     onChange={(e) => setUploadTargetParam(e.target.value)}
                     placeholder="e.g. uploaded_table"
                     className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Upload Mode
+                  <select
+                    value={uploadMode}
+                    onChange={(e) => setUploadMode(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="replace">Replace Table (Full Export)</option>
+                    <option value="merge">Merge by Key Column (Incremental / Daily)</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Merge Key Column (when Merge selected)
+                  <input
+                    value={uploadMergeKey}
+                    onChange={(e) => setUploadMergeKey(e.target.value)}
+                    placeholder="e.g. Swipe Date"
+                    disabled={uploadMode !== "merge"}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono disabled:opacity-50"
                   />
                 </label>
               </div>
@@ -617,16 +676,34 @@ export default function WidgetEditorModal({
               </div>
 
               {formMode === "sql_action" && (
-                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                  Action SQL (uses {"{{field_name}}"} parameters)
-                  <textarea
-                    rows={4}
-                    value={sql}
-                    onChange={(e) => setSql(e.target.value)}
-                    placeholder="INSERT INTO notes (note_date, text) VALUES ('{{note_date}}', '{{note_text}}')"
-                    className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
-                  />
-                </label>
+                <div className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  <span>Action SQL (uses {"{{field_name}}"} parameters)</span>
+                  <div className="h-32 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)">
+                    <Editor
+                      height="100%"
+                      language="sql"
+                      theme={
+                        typeof document !== "undefined" &&
+                        document.documentElement.classList.contains("light")
+                          ? "light"
+                          : "vs-dark"
+                      }
+                      value={sql}
+                      onChange={(val) => setSql(val ?? "")}
+                      options={{
+                        minimap: { enabled: false },
+                        fontSize: 12,
+                        lineNumbers: "on",
+                        lineNumbersMinChars: 3,
+                        wordWrap: "on",
+                        folding: true,
+                        scrollBeyondLastLine: false,
+                        automaticLayout: true,
+                        tabSize: 2,
+                      }}
+                    />
+                  </div>
+                </div>
               )}
             </div>
           ) : (
@@ -666,20 +743,47 @@ export default function WidgetEditorModal({
                   </button>
                   </div>
                 </div>
-                <textarea
-                  rows={5}
-                  value={sql}
-                  onChange={(e) => setSql(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                      e.preventDefault();
-                      handleRunPreview();
-                    }
-                  }}
+                <div
+                  className="h-44 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)"
                   title="Press ⌘+Enter / Ctrl+Enter to run preview"
-                  className="w-full p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
-                  required
-                />
+                >
+                  <Editor
+                    height="100%"
+                    language="sql"
+                    theme={
+                      typeof document !== "undefined" &&
+                      document.documentElement.classList.contains("light")
+                        ? "light"
+                        : "vs-dark"
+                    }
+                    value={sql}
+                    onChange={(val) => setSql(val ?? "")}
+                    onMount={(editor, monaco) => {
+                      ensureStandaloneSqlProviders(monaco);
+                      editor.addCommand(
+                        monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                        () => handleRunPreview()
+                      );
+                    }}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 12,
+                      lineNumbers: "on",
+                      lineNumbersMinChars: 3,
+                      wordWrap: "off",
+                      folding: true,
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      tabSize: 2,
+                      scrollbar: {
+                        horizontal: "auto",
+                        vertical: "auto",
+                        horizontalScrollbarSize: 8,
+                        verticalScrollbarSize: 8,
+                      },
+                    }}
+                  />
+                </div>
               </div>
 
               {previewError && (

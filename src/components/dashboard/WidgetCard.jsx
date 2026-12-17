@@ -90,6 +90,7 @@ export default function WidgetCard({
   onOpenInSqlEditor,
   onVisibilityChange,
   parameters = {},
+  dashboardCompute = null,
   onUpdateParameters,
   onExecuteWidgetSql,
   onRunAll,
@@ -259,6 +260,7 @@ export default function WidgetCard({
       return (
         <FileUploadWidget
           widget={widget}
+          dashboardCompute={dashboardCompute}
           onUpdateParameters={onUpdateParameters}
           onRunAll={onRunAll}
         />
@@ -424,6 +426,7 @@ export default function WidgetCard({
           <SankeyFlowChart
             data={data}
             mapping={widget.mapping}
+            zoomPaused={effectiveZoomPaused}
             onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
           />
         );
@@ -442,6 +445,7 @@ export default function WidgetCard({
             data={data}
             mapping={widget.mapping}
             radial={widget.type === "radial_tree"}
+            zoomPaused={effectiveZoomPaused}
             onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
           />
         );
@@ -493,6 +497,11 @@ export default function WidgetCard({
       onMouseDown={() => {
         if (zoomPaused && !isMaximizedView && !zoomActive) {
           setZoomActive(true);
+        }
+      }}
+      onMouseLeave={() => {
+        if (zoomActive && !isMaximizedView) {
+          setZoomActive(false);
         }
       }}
       style={
@@ -618,34 +627,59 @@ export default function WidgetCard({
             </button>
           )}
 
-          {showInfoIcon && data?.executionTimeMs !== undefined && !isNonSqlWidget(widget) && (
+          {showInfoIcon && (
             <div className="relative group/info">
               <button
                 type="button"
-                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) opacity-50 group-hover:opacity-100 hover:text-(--color-text-primary) transition-all cursor-default"
+                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) opacity-75 group-hover:opacity-100 hover:text-(--color-text-primary) transition-all cursor-default"
                 aria-label="Panel info"
               >
                 <Info size={12} />
               </button>
-              <div className="pointer-events-none opacity-0 group-hover/info:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-1 z-40 w-44 rounded-lg border border-(--color-border) bg-(--color-bg-primary) shadow-xl p-2 text-[11px] space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-(--color-text-muted)">Engine</span>
-                  <span className="font-mono font-medium text-(--color-text-primary)">{engineLabel.toUpperCase()}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-(--color-text-muted)">Rows</span>
-                  <span className="font-mono text-(--color-text-primary)">{data.rowCount ?? data.rows?.length ?? 0}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-(--color-text-muted)">Latency</span>
-                  <span className="font-mono text-(--color-success)">{data.executionTimeMs}ms</span>
-                </div>
-                {data.updatedAt && (
-                  <div className="flex items-center justify-between pt-0.5 border-t border-(--color-border)/60">
-                    <span className="text-(--color-text-muted)">Updated</span>
-                    <span className="font-mono text-(--color-text-secondary)">
-                      {new Date(data.updatedAt).toLocaleTimeString()}
-                    </span>
+              <div className="pointer-events-none opacity-0 group-hover/info:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-1 z-50 w-56 rounded-lg border border-(--color-border) bg-(--color-bg-primary) shadow-xl p-2.5 text-[11px] space-y-1.5">
+                {widget.description ? (
+                  <p
+                    className={`text-(--color-text-secondary) leading-snug ${
+                      data?.executionTimeMs !== undefined && !isNonSqlWidget(widget)
+                        ? "pb-1.5 border-b border-(--color-border)/60"
+                        : ""
+                    }`}
+                  >
+                    {widget.description}
+                  </p>
+                ) : (
+                  <p
+                    className={`text-(--color-text-muted) italic leading-snug ${
+                      data?.executionTimeMs !== undefined && !isNonSqlWidget(widget)
+                        ? "pb-1.5 border-b border-(--color-border)/60"
+                        : ""
+                    }`}
+                  >
+                    No description added yet. Edit widget to add one.
+                  </p>
+                )}
+                {data?.executionTimeMs !== undefined && !isNonSqlWidget(widget) && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-muted)">Engine</span>
+                      <span className="font-mono font-medium text-(--color-text-primary)">{engineLabel.toUpperCase()}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-muted)">Rows</span>
+                      <span className="font-mono text-(--color-text-primary)">{data.rowCount ?? data.rows?.length ?? 0}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-(--color-text-muted)">Latency</span>
+                      <span className="font-mono text-(--color-success)">{data.executionTimeMs}ms</span>
+                    </div>
+                    {data.updatedAt && (
+                      <div className="flex items-center justify-between pt-0.5 border-t border-(--color-border)/60">
+                        <span className="text-(--color-text-muted)">Updated</span>
+                        <span className="font-mono text-(--color-text-secondary)">
+                          {new Date(data.updatedAt).toLocaleTimeString()}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

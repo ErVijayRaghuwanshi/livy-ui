@@ -38,6 +38,11 @@ export function resolveTimeRangeBounds(timeRange = {}) {
       rawFrom.getTime() <= rawTo.getTime() ? [rawFrom, rawTo] : [rawTo, rawFrom];
     const shortFrom = toSqlTimestamp(safeFrom).slice(0, 16);
     const shortTo = toSqlTimestamp(safeTo).slice(0, 16);
+    const sameDay = shortFrom.slice(0, 10) === shortTo.slice(0, 10);
+    const isFullDay =
+      sameDay &&
+      shortFrom.endsWith("00:00") &&
+      shortTo.endsWith("23:59");
     return {
       isAll: false,
       preset: "custom",
@@ -51,7 +56,9 @@ export function resolveTimeRangeBounds(timeRange = {}) {
       toEpochMs: safeTo.getTime(),
       fromIso: safeFrom.toISOString(),
       toIso: safeTo.toISOString(),
-      label: `${shortFrom} → ${shortTo}`,
+      label: isFullDay
+        ? `${shortFrom.slice(0, 10)} (Day)`
+        : `${shortFrom} → ${shortTo}`,
     };
   }
 

@@ -282,7 +282,7 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
         ? {
             storageMode: newDuckStorageMode,
             dbName: newDuckDbName.trim() || "livy_local.duckdb",
-            database: "main",
+            database: "default",
           }
         : { url: trimmedUrl }),
     };

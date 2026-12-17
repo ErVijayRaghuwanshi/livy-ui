@@ -207,7 +207,10 @@ export async function runDashboardWidgetQuery({
     const res = await duckdbApi.executeDuckDBQuery({
       storageMode: targetHost?.storageMode || "memory",
       dbName: targetHost?.dbName || "livy_local.duckdb",
-      database: widget?.compute?.database || targetHost?.database || "",
+      database:
+        (widget?.compute?.database || "").trim() ||
+        (dashboardCompute?.database || "").trim() ||
+        "dashboard",
       sql,
       signal,
     });

@@ -93,8 +93,27 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem("livy-workspace-mode", workspaceMode);
+      window.dispatchEvent(
+        new CustomEvent("livy-workspace-context-changed", {
+          detail: { workspaceMode, selectedDashboardId },
+        })
+      );
     } catch {}
-  }, [workspaceMode]);
+  }, [workspaceMode, selectedDashboardId]);
+
+  const [hideLeftBarInDashboard, setHideLeftBarInDashboard] = useState(() => {
+    try {
+      return localStorage.getItem("livy-dashboard-hide-leftbar") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("livy-dashboard-hide-leftbar", String(hideLeftBarInDashboard));
+    } catch {}
+  }, [hideLeftBarInDashboard]);
 
   useEffect(() => {
     if (activeFile && isDashboardFile(activeFile)) {
@@ -795,6 +814,9 @@ export default function App() {
         onClose={() => setShowWorkspaceModal(false)}
       />
       <TitleBar
+        hideCommandPalette={workspaceMode === "dashboards"}
+        selectedDashboardId={selectedDashboardId}
+        onSelectDashboard={setSelectedDashboardId}
         onOpenCommandPalette={() => {
           setCommandPaletteInitialQuery("");
           setShowCommandPalette(true);
@@ -819,36 +841,38 @@ export default function App() {
       />
 
       <div className={`flex flex-1 min-h-0 bg-(--color-bg-workbench) ${isSidebarDragging || isAiDragging ? "select-none" : ""}`}>
-        {/* Activity Bar on the far left */}
-        <ActivityBar
-          activeTab={activeSidebarTab}
-          setActiveTab={setActiveSidebarTab}
-          sidebarCollapsed={sidebarCollapsed}
-          setSidebarCollapsed={(valOrUpdater) => {
-            setSidebarCollapsed((prev) => {
-              const next = typeof valOrUpdater === "function" ? valOrUpdater(prev) : valOrUpdater;
-              if (!next && isCompact) {
-                setIsAiPanelOpen(false);
-              }
-              return next;
-            });
-          }}
-          isSettingsOpen={isSettingsOpen}
-          onOpenSettings={() => handleOpenSettings("commonlyUsed")}
-          onOpenWorkspaceModal={() => setShowWorkspaceModal(true)}
-          isAiPanelOpen={isAiPanelOpen}
-          workspaceMode={workspaceMode}
-          onChangeWorkspaceMode={setWorkspaceMode}
-          onToggleAiPanel={() => {
-            setIsAiPanelOpen((p) => {
-              const next = !p;
-              if (next && isCompact) {
-                setSidebarCollapsed(true);
-              }
-              return next;
-            });
-          }}
-        />
+        {/* Activity Bar on the far left (hidden when user enables Hide Left Bar in Dashboards) */}
+        {!(workspaceMode === "dashboards" && hideLeftBarInDashboard) && (
+          <ActivityBar
+            activeTab={activeSidebarTab}
+            setActiveTab={setActiveSidebarTab}
+            sidebarCollapsed={sidebarCollapsed}
+            setSidebarCollapsed={(valOrUpdater) => {
+              setSidebarCollapsed((prev) => {
+                const next = typeof valOrUpdater === "function" ? valOrUpdater(prev) : valOrUpdater;
+                if (!next && isCompact) {
+                  setIsAiPanelOpen(false);
+                }
+                return next;
+              });
+            }}
+            isSettingsOpen={isSettingsOpen}
+            onOpenSettings={() => handleOpenSettings("commonlyUsed")}
+            onOpenWorkspaceModal={() => setShowWorkspaceModal(true)}
+            isAiPanelOpen={isAiPanelOpen}
+            workspaceMode={workspaceMode}
+            onChangeWorkspaceMode={setWorkspaceMode}
+            onToggleAiPanel={() => {
+              setIsAiPanelOpen((p) => {
+                const next = !p;
+                if (next && isCompact) {
+                  setSidebarCollapsed(true);
+                }
+                return next;
+              });
+            }}
+          />
+        )}
 
         {/* Floating Workspace Islands Container */}
         <div className="flex flex-1 min-h-0 min-w-0 p-[2px] gap-0 overflow-hidden">
@@ -856,6 +880,8 @@ export default function App() {
             <DashboardsWorkspace
               selectedDashboardId={selectedDashboardId}
               onSelectDashboard={setSelectedDashboardId}
+              isLeftBarHidden={hideLeftBarInDashboard}
+              onToggleLeftBar={() => setHideLeftBarInDashboard((v) => !v)}
               onOpenInSqlEditor={async (sql, title) => {
                 await addFile({
                   name: `${(title || "widget").replace(/[^a-zA-Z0-9_-]/g, "_")}.sql`,
@@ -1163,8 +1189,10 @@ export default function App() {
               );
             })()}
           </div>
+            </>
+          )}
 
-          {/* Right-Side AI Copilot Panel: Slide-over overlay drawer on phone/tablet (< 1024px), inline on desktop */}
+          {/* Right-Side AI Copilot Panel: Available in both SQL and Dashboards modes */}
           {isAiPanelOpen && (
             isCompact ? (
               <div
@@ -1213,8 +1241,6 @@ export default function App() {
                 </div>
               </>
             )
-          )}
-            </>
           )}
         </div>
       </div>

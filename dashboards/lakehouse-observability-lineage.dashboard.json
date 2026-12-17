@@ -19,235 +19,640 @@
       "title": "Queries / Day",
       "type": "kpi",
       "sql": "SELECT 1842500 AS queries_day, '+14.2% vs 7d' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "queries_day", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "queries_day",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "queries_day", "type": "bigint" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "queries_day",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "queries_day": 1842500, "delta": "+14.2% vs 7d" }],
+        "rows": [
+          {
+            "queries_day": 1842500,
+            "delta": "+14.2% vs 7d"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Queries / Day."
     },
     {
       "id": "lh-kpi-p95",
       "title": "Doris P95 Latency (ms)",
       "type": "kpi",
       "sql": "SELECT 118 AS p95_ms, '-19ms vs prior' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "p95_ms", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "p95_ms",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "p95_ms", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "p95_ms",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "p95_ms": 118, "delta": "-19ms vs prior" }],
+        "rows": [
+          {
+            "p95_ms": 118,
+            "delta": "-19ms vs prior"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Doris P95 Latency (ms)."
     },
     {
       "id": "lh-gauge-cache",
       "title": "Query Cache Hit Rate",
       "type": "gauge",
       "sql": "SELECT 82.4 AS cache_hit_pct",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "cache_hit_pct", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "cache_hit_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
-        "fields": [{ "name": "cache_hit_pct", "type": "double" }],
-        "rows": [{ "cache_hit_pct": 82.4 }],
+        "fields": [
+          {
+            "name": "cache_hit_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "cache_hit_pct": 82.4
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Gauge visualization of Query Cache Hit Rate."
     },
     {
       "id": "lh-grade-health",
       "title": "Cluster Health Score",
       "type": "grade_gauge",
       "sql": "SELECT 94.8 AS health_score",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "health_score", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "health_score",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
-        "fields": [{ "name": "health_score", "type": "double" }],
-        "rows": [{ "health_score": 94.8 }],
+        "fields": [
+          {
+            "name": "health_score",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "health_score": 94.8
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Grade_gauge visualization of Cluster Health Score."
     },
     {
       "id": "lh-radar-engines",
       "title": "Engine Scorecard (Doris vs Spark)",
       "type": "radar",
       "sql": "WITH scores AS (\n  SELECT 'Latency' AS dimension, 95 AS doris_score, 68 AS spark_score\n  UNION ALL SELECT 'Concurrency', 92, 74\n  UNION ALL SELECT 'ETL Scale', 78, 96\n  UNION ALL SELECT 'Cost Eff.', 89, 82\n  UNION ALL SELECT 'Freshness', 94, 79\n)\nSELECT dimension, doris_score, spark_score FROM scores",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "dimension", "yFields": ["doris_score", "spark_score"] },
-      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dimension",
+        "yFields": [
+          "doris_score",
+          "spark_score"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "dimension", "type": "string" },
-          { "name": "doris_score", "type": "int" },
-          { "name": "spark_score", "type": "int" }
+          {
+            "name": "dimension",
+            "type": "string"
+          },
+          {
+            "name": "doris_score",
+            "type": "int"
+          },
+          {
+            "name": "spark_score",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "dimension": "Latency", "doris_score": 95, "spark_score": 68 },
-          { "dimension": "Concurrency", "doris_score": 92, "spark_score": 74 },
-          { "dimension": "ETL Scale", "doris_score": 78, "spark_score": 96 },
-          { "dimension": "Cost Eff.", "doris_score": 89, "spark_score": 82 },
-          { "dimension": "Freshness", "doris_score": 94, "spark_score": 79 }
+          {
+            "dimension": "Latency",
+            "doris_score": 95,
+            "spark_score": 68
+          },
+          {
+            "dimension": "Concurrency",
+            "doris_score": 92,
+            "spark_score": 74
+          },
+          {
+            "dimension": "ETL Scale",
+            "doris_score": 78,
+            "spark_score": 96
+          },
+          {
+            "dimension": "Cost Eff.",
+            "doris_score": 89,
+            "spark_score": 82
+          },
+          {
+            "dimension": "Freshness",
+            "doris_score": 94,
+            "spark_score": 79
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radar visualization of Engine Scorecard (Doris vs Spark)."
     },
     {
       "id": "lh-sankey-pipeline",
       "title": "Ingestion -> Compute -> Serving Flow (TB/day)",
       "type": "sankey",
       "sql": "WITH pipe AS (\n  SELECT 'Kafka CDC' AS src, 'Spark Bronze' AS tgt, 420 AS tb\n  UNION ALL SELECT 'S3 Logs', 'Spark Bronze', 310\n  UNION ALL SELECT 'Spark Bronze', 'Iceberg Silver', 610\n  UNION ALL SELECT 'Spark Bronze', 'Doris Real-Time', 120\n  UNION ALL SELECT 'Iceberg Silver', 'Doris Real-Time', 410\n  UNION ALL SELECT 'Iceberg Silver', 'ML Feature Store', 200\n  UNION ALL SELECT 'Doris Real-Time', 'BI Dashboards', 450\n  UNION ALL SELECT 'Doris Real-Time', 'Customer APIs', 80\n)\nSELECT src, tgt, tb FROM pipe",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "src", "yField": "tgt", "valueField": "tb" },
-      "layout": { "w": 8, "h": 5, "colSpan": 3, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "src",
+        "yField": "tgt",
+        "valueField": "tb"
+      },
+      "layout": {
+        "w": 8,
+        "h": 5,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "src", "type": "string" },
-          { "name": "tgt", "type": "string" },
-          { "name": "tb", "type": "int" }
+          {
+            "name": "src",
+            "type": "string"
+          },
+          {
+            "name": "tgt",
+            "type": "string"
+          },
+          {
+            "name": "tb",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "src": "Kafka CDC", "tgt": "Spark Bronze", "tb": 420 },
-          { "src": "S3 Logs", "tgt": "Spark Bronze", "tb": 310 },
-          { "src": "Spark Bronze", "tgt": "Iceberg Silver", "tb": 610 },
-          { "src": "Spark Bronze", "tgt": "Doris Real-Time", "tb": 120 },
-          { "src": "Iceberg Silver", "tgt": "Doris Real-Time", "tb": 410 },
-          { "src": "Iceberg Silver", "tgt": "ML Feature Store", "tb": 200 },
-          { "src": "Doris Real-Time", "tgt": "BI Dashboards", "tb": 450 },
-          { "src": "Doris Real-Time", "tgt": "Customer APIs", "tb": 80 }
+          {
+            "src": "Kafka CDC",
+            "tgt": "Spark Bronze",
+            "tb": 420
+          },
+          {
+            "src": "S3 Logs",
+            "tgt": "Spark Bronze",
+            "tb": 310
+          },
+          {
+            "src": "Spark Bronze",
+            "tgt": "Iceberg Silver",
+            "tb": 610
+          },
+          {
+            "src": "Spark Bronze",
+            "tgt": "Doris Real-Time",
+            "tb": 120
+          },
+          {
+            "src": "Iceberg Silver",
+            "tgt": "Doris Real-Time",
+            "tb": 410
+          },
+          {
+            "src": "Iceberg Silver",
+            "tgt": "ML Feature Store",
+            "tb": 200
+          },
+          {
+            "src": "Doris Real-Time",
+            "tgt": "BI Dashboards",
+            "tb": 450
+          },
+          {
+            "src": "Doris Real-Time",
+            "tgt": "Customer APIs",
+            "tb": 80
+          }
         ],
         "rowCount": 8,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Sankey visualization of Ingestion -> Compute -> Serving Flow (TB/day)."
     },
     {
       "id": "lh-tree-catalog",
       "title": "Lakehouse Catalog Hierarchy (Tree)",
       "type": "tree",
       "sql": "WITH cat AS (\n  SELECT 'doris_internal' AS catalog_name, 'demo_db' AS db_name, 'cdr' AS table_name, 5357 AS rows_k\n  UNION ALL SELECT 'doris_internal', 'demo_db', 'users', 140\n  UNION ALL SELECT 'doris_internal', 'demo_db', 'event_logs', 980\n  UNION ALL SELECT 'doris_internal', 'telecom_geo_lab', 'fact_cdr', 30000\n  UNION ALL SELECT 'doris_internal', 'telecom_geo_lab', 'fact_ipdr', 70000\n  UNION ALL SELECT 'iceberg_catalog', 'silver', 'clean_events', 42000\n  UNION ALL SELECT 'iceberg_catalog', 'gold', 'daily_kpi_mart', 850\n)\nSELECT catalog_name, db_name, table_name, rows_k FROM cat",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Lakehouse", "orient": "LR", "edgeShape": "polyline" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Lakehouse",
+        "orient": "LR",
+        "edgeShape": "polyline"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "catalog_name", "type": "string" },
-          { "name": "db_name", "type": "string" },
-          { "name": "table_name", "type": "string" },
-          { "name": "rows_k", "type": "int" }
+          {
+            "name": "catalog_name",
+            "type": "string"
+          },
+          {
+            "name": "db_name",
+            "type": "string"
+          },
+          {
+            "name": "table_name",
+            "type": "string"
+          },
+          {
+            "name": "rows_k",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "catalog_name": "doris_internal", "db_name": "demo_db", "table_name": "cdr", "rows_k": 5357 },
-          { "catalog_name": "doris_internal", "db_name": "demo_db", "table_name": "users", "rows_k": 140 },
-          { "catalog_name": "doris_internal", "db_name": "demo_db", "table_name": "event_logs", "rows_k": 980 },
-          { "catalog_name": "doris_internal", "db_name": "telecom_geo_lab", "table_name": "fact_cdr", "rows_k": 30000 },
-          { "catalog_name": "doris_internal", "db_name": "telecom_geo_lab", "table_name": "fact_ipdr", "rows_k": 70000 },
-          { "catalog_name": "iceberg_catalog", "db_name": "silver", "table_name": "clean_events", "rows_k": 42000 },
-          { "catalog_name": "iceberg_catalog", "db_name": "gold", "table_name": "daily_kpi_mart", "rows_k": 850 }
+          {
+            "catalog_name": "doris_internal",
+            "db_name": "demo_db",
+            "table_name": "cdr",
+            "rows_k": 5357
+          },
+          {
+            "catalog_name": "doris_internal",
+            "db_name": "demo_db",
+            "table_name": "users",
+            "rows_k": 140
+          },
+          {
+            "catalog_name": "doris_internal",
+            "db_name": "demo_db",
+            "table_name": "event_logs",
+            "rows_k": 980
+          },
+          {
+            "catalog_name": "doris_internal",
+            "db_name": "telecom_geo_lab",
+            "table_name": "fact_cdr",
+            "rows_k": 30000
+          },
+          {
+            "catalog_name": "doris_internal",
+            "db_name": "telecom_geo_lab",
+            "table_name": "fact_ipdr",
+            "rows_k": 70000
+          },
+          {
+            "catalog_name": "iceberg_catalog",
+            "db_name": "silver",
+            "table_name": "clean_events",
+            "rows_k": 42000
+          },
+          {
+            "catalog_name": "iceberg_catalog",
+            "db_name": "gold",
+            "table_name": "daily_kpi_mart",
+            "rows_k": 850
+          }
         ],
         "rowCount": 7,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Tree visualization of Lakehouse Catalog Hierarchy (Tree)."
     },
     {
       "id": "lh-radial-tree-clusters",
       "title": "Cluster -> Queue -> Job Radial Tree",
       "type": "radial_tree",
       "sql": "WITH jobs AS (\n  SELECT 'Doris-Prod' AS cluster, 'high_prio' AS queue, 'bi_dashboards' AS job, 450 AS qps\n  UNION ALL SELECT 'Doris-Prod', 'high_prio', 'api_lookup', 310\n  UNION ALL SELECT 'Doris-Prod', 'etl_batch', 'mv_refresh', 95\n  UNION ALL SELECT 'Spark-Livy', 'streaming', 'kafka_cdr_ingest', 180\n  UNION ALL SELECT 'Spark-Livy', 'streaming', 'ipdr_enrich', 140\n  UNION ALL SELECT 'Spark-Livy', 'ad_hoc', 'ml_training', 45\n)\nSELECT cluster, queue, job, qps FROM jobs",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Compute" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Compute"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "cluster", "type": "string" },
-          { "name": "queue", "type": "string" },
-          { "name": "job", "type": "string" },
-          { "name": "qps", "type": "int" }
+          {
+            "name": "cluster",
+            "type": "string"
+          },
+          {
+            "name": "queue",
+            "type": "string"
+          },
+          {
+            "name": "job",
+            "type": "string"
+          },
+          {
+            "name": "qps",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "cluster": "Doris-Prod", "queue": "high_prio", "job": "bi_dashboards", "qps": 450 },
-          { "cluster": "Doris-Prod", "queue": "high_prio", "job": "api_lookup", "qps": 310 },
-          { "cluster": "Doris-Prod", "queue": "etl_batch", "job": "mv_refresh", "qps": 95 },
-          { "cluster": "Spark-Livy", "queue": "streaming", "job": "kafka_cdr_ingest", "qps": 180 },
-          { "cluster": "Spark-Livy", "queue": "streaming", "job": "ipdr_enrich", "qps": 140 },
-          { "cluster": "Spark-Livy", "queue": "ad_hoc", "job": "ml_training", "qps": 45 }
+          {
+            "cluster": "Doris-Prod",
+            "queue": "high_prio",
+            "job": "bi_dashboards",
+            "qps": 450
+          },
+          {
+            "cluster": "Doris-Prod",
+            "queue": "high_prio",
+            "job": "api_lookup",
+            "qps": 310
+          },
+          {
+            "cluster": "Doris-Prod",
+            "queue": "etl_batch",
+            "job": "mv_refresh",
+            "qps": 95
+          },
+          {
+            "cluster": "Spark-Livy",
+            "queue": "streaming",
+            "job": "kafka_cdr_ingest",
+            "qps": 180
+          },
+          {
+            "cluster": "Spark-Livy",
+            "queue": "streaming",
+            "job": "ipdr_enrich",
+            "qps": 140
+          },
+          {
+            "cluster": "Spark-Livy",
+            "queue": "ad_hoc",
+            "job": "ml_training",
+            "qps": 45
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radial_tree visualization of Cluster -> Queue -> Job Radial Tree."
     },
     {
       "id": "lh-graph-lineage",
       "title": "Table Dependency Network Graph",
       "type": "graph",
       "sql": "WITH deps AS (\n  SELECT 'raw_cdr' AS src, 'stg_cdr' AS tgt, 120 AS weight\n  UNION ALL SELECT 'dim_tower', 'mart_cdr_geo', 80\n  UNION ALL SELECT 'stg_cdr', 'mart_cdr_geo', 140\n  UNION ALL SELECT 'stg_cdr', 'mart_sla_daily', 95\n  UNION ALL SELECT 'mart_cdr_geo', 'exec_dashboard', 110\n  UNION ALL SELECT 'mart_sla_daily', 'exec_dashboard', 105\n)\nSELECT src, tgt, weight FROM deps",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "src", "yField": "tgt", "valueField": "weight" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "src",
+        "yField": "tgt",
+        "valueField": "weight"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "src", "type": "string" },
-          { "name": "tgt", "type": "string" },
-          { "name": "weight", "type": "int" }
+          {
+            "name": "src",
+            "type": "string"
+          },
+          {
+            "name": "tgt",
+            "type": "string"
+          },
+          {
+            "name": "weight",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "src": "raw_cdr", "tgt": "stg_cdr", "weight": 120 },
-          { "src": "dim_tower", "tgt": "mart_cdr_geo", "weight": 80 },
-          { "src": "stg_cdr", "tgt": "mart_cdr_geo", "weight": 140 },
-          { "src": "stg_cdr", "tgt": "mart_sla_daily", "weight": 95 },
-          { "src": "mart_cdr_geo", "tgt": "exec_dashboard", "weight": 110 },
-          { "src": "mart_sla_daily", "tgt": "exec_dashboard", "weight": 105 }
+          {
+            "src": "raw_cdr",
+            "tgt": "stg_cdr",
+            "weight": 120
+          },
+          {
+            "src": "dim_tower",
+            "tgt": "mart_cdr_geo",
+            "weight": 80
+          },
+          {
+            "src": "stg_cdr",
+            "tgt": "mart_cdr_geo",
+            "weight": 140
+          },
+          {
+            "src": "stg_cdr",
+            "tgt": "mart_sla_daily",
+            "weight": 95
+          },
+          {
+            "src": "mart_cdr_geo",
+            "tgt": "exec_dashboard",
+            "weight": 110
+          },
+          {
+            "src": "mart_sla_daily",
+            "tgt": "exec_dashboard",
+            "weight": 105
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Graph visualization of Table Dependency Network Graph."
     },
     {
       "id": "lh-line-latency",
       "title": "Query Latency Trend (P50 vs P95 ms)",
       "type": "line",
       "sql": "WITH lat AS (\n  SELECT '08:00' AS hr, 34 AS p50_ms, 142 AS p95_ms\n  UNION ALL SELECT '10:00', 41, 165\n  UNION ALL SELECT '12:00', 38, 148\n  UNION ALL SELECT '14:00', 32, 124\n  UNION ALL SELECT '16:00', 29, 118\n)\nSELECT hr, p50_ms, p95_ms FROM lat",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "hr", "yFields": ["p50_ms", "p95_ms"] },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "hr",
+        "yFields": [
+          "p50_ms",
+          "p95_ms"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "hr", "type": "string" },
-          { "name": "p50_ms", "type": "int" },
-          { "name": "p95_ms", "type": "int" }
+          {
+            "name": "hr",
+            "type": "string"
+          },
+          {
+            "name": "p50_ms",
+            "type": "int"
+          },
+          {
+            "name": "p95_ms",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "hr": "08:00", "p50_ms": 34, "p95_ms": 142 },
-          { "hr": "10:00", "p50_ms": 41, "p95_ms": 165 },
-          { "hr": "12:00", "p50_ms": 38, "p95_ms": 148 },
-          { "hr": "14:00", "p50_ms": 32, "p95_ms": 124 },
-          { "hr": "16:00", "p50_ms": 29, "p95_ms": 118 }
+          {
+            "hr": "08:00",
+            "p50_ms": 34,
+            "p95_ms": 142
+          },
+          {
+            "hr": "10:00",
+            "p50_ms": 41,
+            "p95_ms": 165
+          },
+          {
+            "hr": "12:00",
+            "p50_ms": 38,
+            "p95_ms": 148
+          },
+          {
+            "hr": "14:00",
+            "p50_ms": 32,
+            "p95_ms": 124
+          },
+          {
+            "hr": "16:00",
+            "p50_ms": 29,
+            "p95_ms": 118
+          }
         ],
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Line visualization of Query Latency Trend (P50 vs P95 ms)."
     }
   ]
 }

@@ -69,7 +69,8 @@
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Annual Domestic Visits."
     },
     {
       "id": "in-kpi-fta",
@@ -124,7 +125,8 @@
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Foreign Tourist Arrivals (FTA)."
     },
     {
       "id": "in-kpi-sites",
@@ -167,7 +169,8 @@
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing States & Sites Tracked."
     },
     {
       "id": "in-grade-readiness",
@@ -206,7 +209,8 @@
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Grade_gauge visualization of National Tourism Readiness."
     },
     {
       "id": "in-area-monthly",
@@ -311,7 +315,8 @@
         "rowCount": 12,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Area visualization of Monthly Footfall Trend (Domestic M vs International K)."
     },
     {
       "id": "in-ring-circuits",
@@ -367,7 +372,8 @@
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Ring_gauge visualization of National Circuit Share (%)."
     },
     {
       "id": "in-geo-sites",
@@ -1051,7 +1057,8 @@
         "rowCount": 106,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Geographic visualization of Pan-India Tourist Destinations Map (106 Sites)."
     },
     {
       "id": "in-stacked-regions",
@@ -1126,7 +1133,8 @@
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Stacked_bar visualization of Domestic (M) vs International (K) by Indian Region."
     },
     {
       "id": "in-tree-regions",
@@ -1311,7 +1319,8 @@
         "rowCount": 23,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Tree visualization of India Region -> State -> Top Landmark (Tree)."
     },
     {
       "id": "in-radial-circuits",
@@ -1458,7 +1467,8 @@
         "rowCount": 17,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radial_tree visualization of Circuit -> State -> Iconic Site (Radial Tree)."
     },
     {
       "id": "in-sankey-airports",
@@ -1561,7 +1571,8 @@
         "rowCount": 12,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Sankey visualization of Major Airport Gateways -> Regional Circuits (K)."
     },
     {
       "id": "in-hbar-top15",
@@ -1661,7 +1672,8 @@
         "rowCount": 15,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Horizontal_bar visualization of Top 15 Most Visited Indian Destinations (K)."
     },
     {
       "id": "in-treemap-gdp",
@@ -1725,7 +1737,8 @@
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Treemap visualization of Tourism Revenue by Region (INR Cr)."
     },
     {
       "id": "in-radar-regions",
@@ -1805,7 +1818,8 @@
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radar visualization of Regional Readiness Scorecard."
     },
     {
       "id": "in-calendar-dec",
@@ -1899,7 +1913,8 @@
         "rowCount": 14,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Calendar visualization of December Peak Season Daily Arrivals (M)."
     },
     {
       "id": "in-bubble-economics",
@@ -1983,7 +1998,7 @@
           },
           {
             "avg_days": 4.5,
-            "spend_k": 19.0,
+            "spend_k": 19,
             "footfall_k": 740,
             "hub": "Andaman Islands"
           },
@@ -1997,7 +2012,8 @@
         "rowCount": 8,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Bubble visualization of Avg Stay (Days) vs Daily Spend (INR K, Bubble = Footfall)."
     },
     {
       "id": "in-pie-segments",
@@ -2057,7 +2073,8 @@
         "rowCount": 5,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Pie visualization of Travel Segment Distribution."
     },
     {
       "id": "in-table-directory",
@@ -2852,7 +2869,8 @@
         "rowCount": 93,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Detailed tabular breakdown for All-India Destinations Directory (Filter by {{region}}, {{circuit}}, {{state}})."
     }
   ]
 }

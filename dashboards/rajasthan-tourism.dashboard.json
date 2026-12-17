@@ -20,428 +20,1533 @@
       "title": "Annual Tourist Arrivals",
       "type": "kpi",
       "sql": "WITH f AS (\n  SELECT 24680000 AS total_arrivals, '+22.8% YoY' AS delta, 1 AS seq\n  UNION ALL SELECT 22450000, '+19.4%', 2\n  UNION ALL SELECT 20120000, '+16.2%', 3\n  UNION ALL SELECT 18450000, '+13.5%', 4\n)\nSELECT total_arrivals, delta FROM f ORDER BY seq ASC",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "total_arrivals", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "total_arrivals",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "total_arrivals", "type": "bigint" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "total_arrivals",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "total_arrivals": 24680000, "delta": "+22.8% YoY" },
-          { "total_arrivals": 22450000, "delta": "+19.4%" },
-          { "total_arrivals": 20120000, "delta": "+16.2%" },
-          { "total_arrivals": 18450000, "delta": "+13.5%" }
+          {
+            "total_arrivals": 24680000,
+            "delta": "+22.8% YoY"
+          },
+          {
+            "total_arrivals": 22450000,
+            "delta": "+19.4%"
+          },
+          {
+            "total_arrivals": 20120000,
+            "delta": "+16.2%"
+          },
+          {
+            "total_arrivals": 18450000,
+            "delta": "+13.5%"
+          }
         ],
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Annual Tourist Arrivals."
     },
     {
       "id": "rj-kpi-landmarks",
       "title": "Monuments & Sites Tracked",
       "type": "kpi",
       "sql": "SELECT 44 AS landmarks_tracked, '10 Royal Hubs' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "landmarks_tracked", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "landmarks_tracked",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "landmarks_tracked", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "landmarks_tracked",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "landmarks_tracked": 44, "delta": "10 Royal Hubs" }],
+        "rows": [
+          {
+            "landmarks_tracked": 44,
+            "delta": "10 Royal Hubs"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing Monuments & Sites Tracked."
     },
     {
       "id": "rj-kpi-foreign",
       "title": "International Arrivals",
       "type": "kpi",
       "sql": "SELECT 1920000 AS intl_arrivals, '+28.4% YoY' AS delta",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "intl_arrivals", "deltaField": "delta", "format": "number" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "intl_arrivals",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "intl_arrivals", "type": "int" },
-          { "name": "delta", "type": "string" }
+          {
+            "name": "intl_arrivals",
+            "type": "int"
+          },
+          {
+            "name": "delta",
+            "type": "string"
+          }
         ],
-        "rows": [{ "intl_arrivals": 1920000, "delta": "+28.4% YoY" }],
+        "rows": [
+          {
+            "intl_arrivals": 1920000,
+            "delta": "+28.4% YoY"
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Key metric summary showing International Arrivals."
     },
     {
       "id": "rj-grade-hospitality",
       "title": "Hospitality & Guide Grade",
       "type": "grade_gauge",
       "sql": "SELECT 93.6 AS hospitality_score",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "valueField": "hospitality_score", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "w": 3, "h": 3, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "hospitality_score",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
-        "fields": [{ "name": "hospitality_score", "type": "double" }],
-        "rows": [{ "hospitality_score": 93.6 }],
+        "fields": [
+          {
+            "name": "hospitality_score",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "hospitality_score": 93.6
+          }
+        ],
         "rowCount": 1,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Grade_gauge visualization of Hospitality & Guide Grade."
     },
     {
       "id": "rj-stacked-city-visitors",
       "title": "Domestic vs International by City Hub (K)",
       "type": "stacked_bar",
       "sql": "WITH c AS (\n  SELECT 'Jaipur (8 sites)' AS city, 5120 AS domestic_k, 690 AS foreign_k\n  UNION ALL SELECT 'Udaipur (6 sites)', 3420, 480\n  UNION ALL SELECT 'Jodhpur (5 sites)', 2760, 340\n  UNION ALL SELECT 'Ajmer-Pushkar (5 sites)', 2640, 145\n  UNION ALL SELECT 'Jaisalmer (6 sites)', 2080, 290\n  UNION ALL SELECT 'Mount Abu (4 sites)', 1540, 40\n  UNION ALL SELECT 'Bikaner (4 sites)', 1040, 95\n  UNION ALL SELECT 'Ranthambore', 920, 130\n)\nSELECT city, domestic_k, foreign_k FROM c",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "city", "yFields": ["domestic_k", "foreign_k"] },
-      "layout": { "w": 8, "h": 5, "colSpan": 3, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "city",
+        "yFields": [
+          "domestic_k",
+          "foreign_k"
+        ]
+      },
+      "layout": {
+        "w": 8,
+        "h": 5,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "city", "type": "string" },
-          { "name": "domestic_k", "type": "int" },
-          { "name": "foreign_k", "type": "int" }
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "domestic_k",
+            "type": "int"
+          },
+          {
+            "name": "foreign_k",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "city": "Jaipur (8 sites)", "domestic_k": 5120, "foreign_k": 690 },
-          { "city": "Udaipur (6 sites)", "domestic_k": 3420, "foreign_k": 480 },
-          { "city": "Jodhpur (5 sites)", "domestic_k": 2760, "foreign_k": 340 },
-          { "city": "Ajmer-Pushkar (5 sites)", "domestic_k": 2640, "foreign_k": 145 },
-          { "city": "Jaisalmer (6 sites)", "domestic_k": 2080, "foreign_k": 290 },
-          { "city": "Mount Abu (4 sites)", "domestic_k": 1540, "foreign_k": 40 },
-          { "city": "Bikaner (4 sites)", "domestic_k": 1040, "foreign_k": 95 },
-          { "city": "Ranthambore", "domestic_k": 920, "foreign_k": 130 }
+          {
+            "city": "Jaipur (8 sites)",
+            "domestic_k": 5120,
+            "foreign_k": 690
+          },
+          {
+            "city": "Udaipur (6 sites)",
+            "domestic_k": 3420,
+            "foreign_k": 480
+          },
+          {
+            "city": "Jodhpur (5 sites)",
+            "domestic_k": 2760,
+            "foreign_k": 340
+          },
+          {
+            "city": "Ajmer-Pushkar (5 sites)",
+            "domestic_k": 2640,
+            "foreign_k": 145
+          },
+          {
+            "city": "Jaisalmer (6 sites)",
+            "domestic_k": 2080,
+            "foreign_k": 290
+          },
+          {
+            "city": "Mount Abu (4 sites)",
+            "domestic_k": 1540,
+            "foreign_k": 40
+          },
+          {
+            "city": "Bikaner (4 sites)",
+            "domestic_k": 1040,
+            "foreign_k": 95
+          },
+          {
+            "city": "Ranthambore",
+            "domestic_k": 920,
+            "foreign_k": 130
+          }
         ],
         "rowCount": 8,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Stacked_bar visualization of Domestic vs International by City Hub (K)."
     },
     {
       "id": "rj-pie-experience",
       "title": "Visitor Share by Experience",
       "type": "pie",
       "sql": "WITH ex AS (\n  SELECT 'Forts & Palaces' AS experience, 52 AS share_pct\n  UNION ALL SELECT 'Desert & Dunes', 22\n  UNION ALL SELECT 'Spiritual & Fairs', 16\n  UNION ALL SELECT 'Wildlife & Lakes', 10\n)\nSELECT experience, share_pct FROM ex",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "experience", "yFields": ["share_pct"] },
-      "layout": { "w": 4, "h": 5, "colSpan": 1, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "experience",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "experience", "type": "string" },
-          { "name": "share_pct", "type": "int" }
+          {
+            "name": "experience",
+            "type": "string"
+          },
+          {
+            "name": "share_pct",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "experience": "Forts & Palaces", "share_pct": 52 },
-          { "experience": "Desert & Dunes", "share_pct": 22 },
-          { "experience": "Spiritual & Fairs", "share_pct": 16 },
-          { "experience": "Wildlife & Lakes", "share_pct": 10 }
+          {
+            "experience": "Forts & Palaces",
+            "share_pct": 52
+          },
+          {
+            "experience": "Desert & Dunes",
+            "share_pct": 22
+          },
+          {
+            "experience": "Spiritual & Fairs",
+            "share_pct": 16
+          },
+          {
+            "experience": "Wildlife & Lakes",
+            "share_pct": 10
+          }
         ],
         "rowCount": 4,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Pie visualization of Visitor Share by Experience."
     },
     {
       "id": "rj-geo-sites",
       "title": "Rajasthan Monuments & Attractions Map (44 Sites)",
       "type": "geo_map",
       "sql": "WITH sites AS (\n  SELECT 75.8513 AS lon, 26.9855 AS lat, 2980 AS footfall_k, 'Jaipur: Amber Fort (UNESCO)' AS site\n  UNION ALL SELECT 75.8267, 26.9239, 2510, 'Jaipur: Hawa Mahal'\n  UNION ALL SELECT 75.8236, 26.9258, 1980, 'Jaipur: City Palace'\n  UNION ALL SELECT 75.8246, 26.9248, 1460, 'Jaipur: Jantar Mantar (UNESCO)'\n  UNION ALL SELECT 75.8155, 26.9373, 1320, 'Jaipur: Nahargarh Fort'\n  UNION ALL SELECT 75.8456, 26.9851, 980, 'Jaipur: Jaigarh Fort'\n  UNION ALL SELECT 75.8462, 26.9531, 1640, 'Jaipur: Jal Mahal'\n  UNION ALL SELECT 75.8194, 26.9116, 1120, 'Jaipur: Albert Hall Museum'\n  UNION ALL SELECT 73.6835, 24.5764, 3560, 'Udaipur: City Palace'\n  UNION ALL SELECT 73.6790, 24.5720, 2840, 'Udaipur: Lake Pichola & Jag Mandir'\n  UNION ALL SELECT 73.6852, 24.6028, 1290, 'Udaipur: Saheliyon Ki Bari'\n  UNION ALL SELECT 73.6392, 24.5935, 960, 'Udaipur: Monsoon Palace (Sajjangarh)'\n  UNION ALL SELECT 73.6736, 24.6000, 1420, 'Udaipur: Fateh Sagar Lake'\n  UNION ALL SELECT 73.6805, 24.5795, 740, 'Udaipur: Bagore Ki Haveli'\n  UNION ALL SELECT 73.0186, 26.2980, 2890, 'Jodhpur: Mehrangarh Fort'\n  UNION ALL SELECT 73.0252, 26.3042, 1420, 'Jodhpur: Jaswant Thada'\n  UNION ALL SELECT 73.0468, 26.2809, 1180, 'Jodhpur: Umaid Bhawan Palace'\n  UNION ALL SELECT 73.0243, 26.2948, 1640, 'Jodhpur: Clock Tower & Sardar Market'\n  UNION ALL SELECT 73.0358, 26.3522, 680, 'Jodhpur: Mandore Gardens'\n  UNION ALL SELECT 70.9128, 26.9124, 1420, 'Jaisalmer: Sonar Quila (UNESCO)'\n  UNION ALL SELECT 70.9135, 26.9178, 940, 'Jaisalmer: Patwon Ki Haveli'\n  UNION ALL SELECT 70.5414, 26.8286, 980, 'Jaisalmer: Sam Sand Dunes'\n  UNION ALL SELECT 70.7850, 26.8710, 620, 'Jaisalmer: Kuldhara Village'\n  UNION ALL SELECT 70.9225, 26.9090, 810, 'Jaisalmer: Gadisar Lake'\n  UNION ALL SELECT 70.8850, 26.9560, 490, 'Jaisalmer: Bada Bagh Cenotaphs'\n  UNION ALL SELECT 73.3186, 28.0219, 995, 'Bikaner: Junagarh Fort'\n  UNION ALL SELECT 73.3413, 27.7916, 480, 'Bikaner: Karni Mata (Deshnok)'\n  UNION ALL SELECT 73.3320, 28.0370, 410, 'Bikaner: Lalgarh Palace'\n  UNION ALL SELECT 73.3560, 27.9920, 320, 'Bikaner: National Camel Farm'\n  UNION ALL SELECT 74.5511, 26.4897, 2080, 'Pushkar: Pushkar Lake & Ghats'\n  UNION ALL SELECT 74.5445, 26.4870, 1890, 'Pushkar: Brahma Temple'\n  UNION ALL SELECT 74.5270, 26.4830, 860, 'Pushkar: Savitri Mata Ropeway'\n  UNION ALL SELECT 74.6283, 26.4561, 2450, 'Ajmer: Ajmer Sharif Dargah'\n  UNION ALL SELECT 74.6260, 26.4605, 680, 'Ajmer: Adhai Din Ka Jhopra'\n  UNION ALL SELECT 72.7156, 24.5926, 1515, 'Mount Abu: Nakki Lake'\n  UNION ALL SELECT 72.7230, 24.6090, 1180, 'Mount Abu: Dilwara Jain Temples'\n  UNION ALL SELECT 72.7760, 24.6495, 740, 'Mount Abu: Guru Shikhar Peak'\n  UNION ALL SELECT 74.6450, 24.8878, 790, 'Chittorgarh: Vijay Stambh & Fort'\n  UNION ALL SELECT 74.6465, 24.8850, 560, 'Chittorgarh: Padmini Palace'\n  UNION ALL SELECT 73.5829, 25.1478, 840, 'Kumbhalgarh Fort (UNESCO)'\n  UNION ALL SELECT 73.4728, 25.1157, 510, 'Ranakpur Jain Temple'\n  UNION ALL SELECT 76.5026, 26.0173, 1050, 'Ranthambore Tiger Reserve'\n  UNION ALL SELECT 77.5232, 27.1593, 460, 'Keoladeo Bharatpur (UNESCO)'\n  UNION ALL SELECT 75.1489, 28.0537, 420, 'Mandawa Painted Havelis'\n)\nSELECT lon, lat, footfall_k, site FROM sites",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "lon", "yField": "lat", "valueField": "footfall_k", "labelField": "site" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "lon",
+        "yField": "lat",
+        "valueField": "footfall_k",
+        "labelField": "site"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "lon", "type": "double" },
-          { "name": "lat", "type": "double" },
-          { "name": "footfall_k", "type": "int" },
-          { "name": "site", "type": "string" }
+          {
+            "name": "lon",
+            "type": "double"
+          },
+          {
+            "name": "lat",
+            "type": "double"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          },
+          {
+            "name": "site",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "lon": 75.8513, "lat": 26.9855, "footfall_k": 2980, "site": "Jaipur: Amber Fort (UNESCO)" },
-          { "lon": 75.8267, "lat": 26.9239, "footfall_k": 2510, "site": "Jaipur: Hawa Mahal" },
-          { "lon": 75.8236, "lat": 26.9258, "footfall_k": 1980, "site": "Jaipur: City Palace" },
-          { "lon": 75.8246, "lat": 26.9248, "footfall_k": 1460, "site": "Jaipur: Jantar Mantar (UNESCO)" },
-          { "lon": 75.8155, "lat": 26.9373, "footfall_k": 1320, "site": "Jaipur: Nahargarh Fort" },
-          { "lon": 75.8456, "lat": 26.9851, "footfall_k": 980, "site": "Jaipur: Jaigarh Fort" },
-          { "lon": 75.8462, "lat": 26.9531, "footfall_k": 1640, "site": "Jaipur: Jal Mahal" },
-          { "lon": 75.8194, "lat": 26.9116, "footfall_k": 1120, "site": "Jaipur: Albert Hall Museum" },
-          { "lon": 73.6835, "lat": 24.5764, "footfall_k": 3560, "site": "Udaipur: City Palace" },
-          { "lon": 73.679, "lat": 24.572, "footfall_k": 2840, "site": "Udaipur: Lake Pichola & Jag Mandir" },
-          { "lon": 73.6852, "lat": 24.6028, "footfall_k": 1290, "site": "Udaipur: Saheliyon Ki Bari" },
-          { "lon": 73.6392, "lat": 24.5935, "footfall_k": 960, "site": "Udaipur: Monsoon Palace (Sajjangarh)" },
-          { "lon": 73.6736, "lat": 24.6, "footfall_k": 1420, "site": "Udaipur: Fateh Sagar Lake" },
-          { "lon": 73.6805, "lat": 24.5795, "footfall_k": 740, "site": "Udaipur: Bagore Ki Haveli" },
-          { "lon": 73.0186, "lat": 26.298, "footfall_k": 2890, "site": "Jodhpur: Mehrangarh Fort" },
-          { "lon": 73.0252, "lat": 26.3042, "footfall_k": 1420, "site": "Jodhpur: Jaswant Thada" },
-          { "lon": 73.0468, "lat": 26.2809, "footfall_k": 1180, "site": "Jodhpur: Umaid Bhawan Palace" },
-          { "lon": 73.0243, "lat": 26.2948, "footfall_k": 1640, "site": "Jodhpur: Clock Tower & Sardar Market" },
-          { "lon": 73.0358, "lat": 26.3522, "footfall_k": 680, "site": "Jodhpur: Mandore Gardens" },
-          { "lon": 70.9128, "lat": 26.9124, "footfall_k": 1420, "site": "Jaisalmer: Sonar Quila (UNESCO)" },
-          { "lon": 70.9135, "lat": 26.9178, "footfall_k": 940, "site": "Jaisalmer: Patwon Ki Haveli" },
-          { "lon": 70.5414, "lat": 26.8286, "footfall_k": 980, "site": "Jaisalmer: Sam Sand Dunes" },
-          { "lon": 70.785, "lat": 26.871, "footfall_k": 620, "site": "Jaisalmer: Kuldhara Village" },
-          { "lon": 70.9225, "lat": 26.909, "footfall_k": 810, "site": "Jaisalmer: Gadisar Lake" },
-          { "lon": 70.885, "lat": 26.956, "footfall_k": 490, "site": "Jaisalmer: Bada Bagh Cenotaphs" },
-          { "lon": 73.3186, "lat": 28.0219, "footfall_k": 995, "site": "Bikaner: Junagarh Fort" },
-          { "lon": 73.3413, "lat": 27.7916, "footfall_k": 480, "site": "Bikaner: Karni Mata (Deshnok)" },
-          { "lon": 73.332, "lat": 28.037, "footfall_k": 410, "site": "Bikaner: Lalgarh Palace" },
-          { "lon": 73.356, "lat": 27.992, "footfall_k": 320, "site": "Bikaner: National Camel Farm" },
-          { "lon": 74.5511, "lat": 26.4897, "footfall_k": 2080, "site": "Pushkar: Pushkar Lake & Ghats" },
-          { "lon": 74.5445, "lat": 26.487, "footfall_k": 1890, "site": "Pushkar: Brahma Temple" },
-          { "lon": 74.527, "lat": 26.483, "footfall_k": 860, "site": "Pushkar: Savitri Mata Ropeway" },
-          { "lon": 74.6283, "lat": 26.4561, "footfall_k": 2450, "site": "Ajmer: Ajmer Sharif Dargah" },
-          { "lon": 74.626, "lat": 26.4605, "footfall_k": 680, "site": "Ajmer: Adhai Din Ka Jhopra" },
-          { "lon": 72.7156, "lat": 24.5926, "footfall_k": 1515, "site": "Mount Abu: Nakki Lake" },
-          { "lon": 72.723, "lat": 24.609, "footfall_k": 1180, "site": "Mount Abu: Dilwara Jain Temples" },
-          { "lon": 72.776, "lat": 24.6495, "footfall_k": 740, "site": "Mount Abu: Guru Shikhar Peak" },
-          { "lon": 74.645, "lat": 24.8878, "footfall_k": 790, "site": "Chittorgarh: Vijay Stambh & Fort" },
-          { "lon": 74.6465, "lat": 24.885, "footfall_k": 560, "site": "Chittorgarh: Padmini Palace" },
-          { "lon": 73.5829, "lat": 25.1478, "footfall_k": 840, "site": "Kumbhalgarh Fort (UNESCO)" },
-          { "lon": 73.4728, "lat": 25.1157, "footfall_k": 510, "site": "Ranakpur Jain Temple" },
-          { "lon": 76.5026, "lat": 26.0173, "footfall_k": 1050, "site": "Ranthambore Tiger Reserve" },
-          { "lon": 77.5232, "lat": 27.1593, "footfall_k": 460, "site": "Keoladeo Bharatpur (UNESCO)" },
-          { "lon": 75.1489, "lat": 28.0537, "footfall_k": 420, "site": "Mandawa Painted Havelis" }
+          {
+            "lon": 75.8513,
+            "lat": 26.9855,
+            "footfall_k": 2980,
+            "site": "Jaipur: Amber Fort (UNESCO)"
+          },
+          {
+            "lon": 75.8267,
+            "lat": 26.9239,
+            "footfall_k": 2510,
+            "site": "Jaipur: Hawa Mahal"
+          },
+          {
+            "lon": 75.8236,
+            "lat": 26.9258,
+            "footfall_k": 1980,
+            "site": "Jaipur: City Palace"
+          },
+          {
+            "lon": 75.8246,
+            "lat": 26.9248,
+            "footfall_k": 1460,
+            "site": "Jaipur: Jantar Mantar (UNESCO)"
+          },
+          {
+            "lon": 75.8155,
+            "lat": 26.9373,
+            "footfall_k": 1320,
+            "site": "Jaipur: Nahargarh Fort"
+          },
+          {
+            "lon": 75.8456,
+            "lat": 26.9851,
+            "footfall_k": 980,
+            "site": "Jaipur: Jaigarh Fort"
+          },
+          {
+            "lon": 75.8462,
+            "lat": 26.9531,
+            "footfall_k": 1640,
+            "site": "Jaipur: Jal Mahal"
+          },
+          {
+            "lon": 75.8194,
+            "lat": 26.9116,
+            "footfall_k": 1120,
+            "site": "Jaipur: Albert Hall Museum"
+          },
+          {
+            "lon": 73.6835,
+            "lat": 24.5764,
+            "footfall_k": 3560,
+            "site": "Udaipur: City Palace"
+          },
+          {
+            "lon": 73.679,
+            "lat": 24.572,
+            "footfall_k": 2840,
+            "site": "Udaipur: Lake Pichola & Jag Mandir"
+          },
+          {
+            "lon": 73.6852,
+            "lat": 24.6028,
+            "footfall_k": 1290,
+            "site": "Udaipur: Saheliyon Ki Bari"
+          },
+          {
+            "lon": 73.6392,
+            "lat": 24.5935,
+            "footfall_k": 960,
+            "site": "Udaipur: Monsoon Palace (Sajjangarh)"
+          },
+          {
+            "lon": 73.6736,
+            "lat": 24.6,
+            "footfall_k": 1420,
+            "site": "Udaipur: Fateh Sagar Lake"
+          },
+          {
+            "lon": 73.6805,
+            "lat": 24.5795,
+            "footfall_k": 740,
+            "site": "Udaipur: Bagore Ki Haveli"
+          },
+          {
+            "lon": 73.0186,
+            "lat": 26.298,
+            "footfall_k": 2890,
+            "site": "Jodhpur: Mehrangarh Fort"
+          },
+          {
+            "lon": 73.0252,
+            "lat": 26.3042,
+            "footfall_k": 1420,
+            "site": "Jodhpur: Jaswant Thada"
+          },
+          {
+            "lon": 73.0468,
+            "lat": 26.2809,
+            "footfall_k": 1180,
+            "site": "Jodhpur: Umaid Bhawan Palace"
+          },
+          {
+            "lon": 73.0243,
+            "lat": 26.2948,
+            "footfall_k": 1640,
+            "site": "Jodhpur: Clock Tower & Sardar Market"
+          },
+          {
+            "lon": 73.0358,
+            "lat": 26.3522,
+            "footfall_k": 680,
+            "site": "Jodhpur: Mandore Gardens"
+          },
+          {
+            "lon": 70.9128,
+            "lat": 26.9124,
+            "footfall_k": 1420,
+            "site": "Jaisalmer: Sonar Quila (UNESCO)"
+          },
+          {
+            "lon": 70.9135,
+            "lat": 26.9178,
+            "footfall_k": 940,
+            "site": "Jaisalmer: Patwon Ki Haveli"
+          },
+          {
+            "lon": 70.5414,
+            "lat": 26.8286,
+            "footfall_k": 980,
+            "site": "Jaisalmer: Sam Sand Dunes"
+          },
+          {
+            "lon": 70.785,
+            "lat": 26.871,
+            "footfall_k": 620,
+            "site": "Jaisalmer: Kuldhara Village"
+          },
+          {
+            "lon": 70.9225,
+            "lat": 26.909,
+            "footfall_k": 810,
+            "site": "Jaisalmer: Gadisar Lake"
+          },
+          {
+            "lon": 70.885,
+            "lat": 26.956,
+            "footfall_k": 490,
+            "site": "Jaisalmer: Bada Bagh Cenotaphs"
+          },
+          {
+            "lon": 73.3186,
+            "lat": 28.0219,
+            "footfall_k": 995,
+            "site": "Bikaner: Junagarh Fort"
+          },
+          {
+            "lon": 73.3413,
+            "lat": 27.7916,
+            "footfall_k": 480,
+            "site": "Bikaner: Karni Mata (Deshnok)"
+          },
+          {
+            "lon": 73.332,
+            "lat": 28.037,
+            "footfall_k": 410,
+            "site": "Bikaner: Lalgarh Palace"
+          },
+          {
+            "lon": 73.356,
+            "lat": 27.992,
+            "footfall_k": 320,
+            "site": "Bikaner: National Camel Farm"
+          },
+          {
+            "lon": 74.5511,
+            "lat": 26.4897,
+            "footfall_k": 2080,
+            "site": "Pushkar: Pushkar Lake & Ghats"
+          },
+          {
+            "lon": 74.5445,
+            "lat": 26.487,
+            "footfall_k": 1890,
+            "site": "Pushkar: Brahma Temple"
+          },
+          {
+            "lon": 74.527,
+            "lat": 26.483,
+            "footfall_k": 860,
+            "site": "Pushkar: Savitri Mata Ropeway"
+          },
+          {
+            "lon": 74.6283,
+            "lat": 26.4561,
+            "footfall_k": 2450,
+            "site": "Ajmer: Ajmer Sharif Dargah"
+          },
+          {
+            "lon": 74.626,
+            "lat": 26.4605,
+            "footfall_k": 680,
+            "site": "Ajmer: Adhai Din Ka Jhopra"
+          },
+          {
+            "lon": 72.7156,
+            "lat": 24.5926,
+            "footfall_k": 1515,
+            "site": "Mount Abu: Nakki Lake"
+          },
+          {
+            "lon": 72.723,
+            "lat": 24.609,
+            "footfall_k": 1180,
+            "site": "Mount Abu: Dilwara Jain Temples"
+          },
+          {
+            "lon": 72.776,
+            "lat": 24.6495,
+            "footfall_k": 740,
+            "site": "Mount Abu: Guru Shikhar Peak"
+          },
+          {
+            "lon": 74.645,
+            "lat": 24.8878,
+            "footfall_k": 790,
+            "site": "Chittorgarh: Vijay Stambh & Fort"
+          },
+          {
+            "lon": 74.6465,
+            "lat": 24.885,
+            "footfall_k": 560,
+            "site": "Chittorgarh: Padmini Palace"
+          },
+          {
+            "lon": 73.5829,
+            "lat": 25.1478,
+            "footfall_k": 840,
+            "site": "Kumbhalgarh Fort (UNESCO)"
+          },
+          {
+            "lon": 73.4728,
+            "lat": 25.1157,
+            "footfall_k": 510,
+            "site": "Ranakpur Jain Temple"
+          },
+          {
+            "lon": 76.5026,
+            "lat": 26.0173,
+            "footfall_k": 1050,
+            "site": "Ranthambore Tiger Reserve"
+          },
+          {
+            "lon": 77.5232,
+            "lat": 27.1593,
+            "footfall_k": 460,
+            "site": "Keoladeo Bharatpur (UNESCO)"
+          },
+          {
+            "lon": 75.1489,
+            "lat": 28.0537,
+            "footfall_k": 420,
+            "site": "Mandawa Painted Havelis"
+          }
         ],
         "rowCount": 44,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Geographic visualization of Rajasthan Monuments & Attractions Map (44 Sites)."
     },
     {
       "id": "rj-sankey-corridors",
       "title": "Entry Hub -> Tourist Circuit Flow (K)",
       "type": "sankey",
       "sql": "WITH f AS (\n  SELECT 'Delhi Gateway' AS entry_hub, 'Jaipur' AS dest, 3600 AS visitors_k\n  UNION ALL SELECT 'Delhi Gateway', 'Ranthambore', 780\n  UNION ALL SELECT 'Delhi Gateway', 'Bharatpur', 390\n  UNION ALL SELECT 'Jaipur', 'Ajmer-Pushkar', 1420\n  UNION ALL SELECT 'Jaipur', 'Jodhpur', 1750\n  UNION ALL SELECT 'Jaipur', 'Mandawa', 360\n  UNION ALL SELECT 'Ahmedabad Gateway', 'Udaipur', 2140\n  UNION ALL SELECT 'Ahmedabad Gateway', 'Mount Abu', 1210\n  UNION ALL SELECT 'Jodhpur', 'Jaisalmer', 1680\n  UNION ALL SELECT 'Jodhpur', 'Bikaner', 620\n  UNION ALL SELECT 'Udaipur', 'Kumbhalgarh', 740\n  UNION ALL SELECT 'Udaipur', 'Chittorgarh', 690\n)\nSELECT entry_hub, dest, visitors_k FROM f",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "entry_hub", "yField": "dest", "valueField": "visitors_k" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "entry_hub",
+        "yField": "dest",
+        "valueField": "visitors_k"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "entry_hub", "type": "string" },
-          { "name": "dest", "type": "string" },
-          { "name": "visitors_k", "type": "int" }
+          {
+            "name": "entry_hub",
+            "type": "string"
+          },
+          {
+            "name": "dest",
+            "type": "string"
+          },
+          {
+            "name": "visitors_k",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "entry_hub": "Delhi Gateway", "dest": "Jaipur", "visitors_k": 3600 },
-          { "entry_hub": "Delhi Gateway", "dest": "Ranthambore", "visitors_k": 780 },
-          { "entry_hub": "Delhi Gateway", "dest": "Bharatpur", "visitors_k": 390 },
-          { "entry_hub": "Jaipur", "dest": "Ajmer-Pushkar", "visitors_k": 1420 },
-          { "entry_hub": "Jaipur", "dest": "Jodhpur", "visitors_k": 1750 },
-          { "entry_hub": "Jaipur", "dest": "Mandawa", "visitors_k": 360 },
-          { "entry_hub": "Ahmedabad Gateway", "dest": "Udaipur", "visitors_k": 2140 },
-          { "entry_hub": "Ahmedabad Gateway", "dest": "Mount Abu", "visitors_k": 1210 },
-          { "entry_hub": "Jodhpur", "dest": "Jaisalmer", "visitors_k": 1680 },
-          { "entry_hub": "Jodhpur", "dest": "Bikaner", "visitors_k": 620 },
-          { "entry_hub": "Udaipur", "dest": "Kumbhalgarh", "visitors_k": 740 },
-          { "entry_hub": "Udaipur", "dest": "Chittorgarh", "visitors_k": 690 }
+          {
+            "entry_hub": "Delhi Gateway",
+            "dest": "Jaipur",
+            "visitors_k": 3600
+          },
+          {
+            "entry_hub": "Delhi Gateway",
+            "dest": "Ranthambore",
+            "visitors_k": 780
+          },
+          {
+            "entry_hub": "Delhi Gateway",
+            "dest": "Bharatpur",
+            "visitors_k": 390
+          },
+          {
+            "entry_hub": "Jaipur",
+            "dest": "Ajmer-Pushkar",
+            "visitors_k": 1420
+          },
+          {
+            "entry_hub": "Jaipur",
+            "dest": "Jodhpur",
+            "visitors_k": 1750
+          },
+          {
+            "entry_hub": "Jaipur",
+            "dest": "Mandawa",
+            "visitors_k": 360
+          },
+          {
+            "entry_hub": "Ahmedabad Gateway",
+            "dest": "Udaipur",
+            "visitors_k": 2140
+          },
+          {
+            "entry_hub": "Ahmedabad Gateway",
+            "dest": "Mount Abu",
+            "visitors_k": 1210
+          },
+          {
+            "entry_hub": "Jodhpur",
+            "dest": "Jaisalmer",
+            "visitors_k": 1680
+          },
+          {
+            "entry_hub": "Jodhpur",
+            "dest": "Bikaner",
+            "visitors_k": 620
+          },
+          {
+            "entry_hub": "Udaipur",
+            "dest": "Kumbhalgarh",
+            "visitors_k": 740
+          },
+          {
+            "entry_hub": "Udaipur",
+            "dest": "Chittorgarh",
+            "visitors_k": 690
+          }
         ],
         "rowCount": 12,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Sankey visualization of Entry Hub -> Tourist Circuit Flow (K)."
     },
     {
       "id": "rj-radial-landmarks",
       "title": "City Hub -> Landmark Radial Tree",
       "type": "radial_tree",
       "sql": "WITH lm AS (\n  SELECT 'Jaipur' AS city, 'Amber Fort' AS landmark, 2980 AS visitors_k\n  UNION ALL SELECT 'Jaipur', 'Hawa Mahal', 2510\n  UNION ALL SELECT 'Jaipur', 'City Palace', 1980\n  UNION ALL SELECT 'Jaipur', 'Jal Mahal', 1640\n  UNION ALL SELECT 'Jaipur', 'Jantar Mantar', 1460\n  UNION ALL SELECT 'Jaipur', 'Nahargarh Fort', 1320\n  UNION ALL SELECT 'Udaipur', 'City Palace', 3560\n  UNION ALL SELECT 'Udaipur', 'Lake Pichola', 2840\n  UNION ALL SELECT 'Udaipur', 'Fateh Sagar', 1420\n  UNION ALL SELECT 'Udaipur', 'Saheliyon Ki Bari', 1290\n  UNION ALL SELECT 'Udaipur', 'Monsoon Palace', 960\n  UNION ALL SELECT 'Jodhpur', 'Mehrangarh Fort', 2890\n  UNION ALL SELECT 'Jodhpur', 'Clock Tower', 1640\n  UNION ALL SELECT 'Jodhpur', 'Jaswant Thada', 1420\n  UNION ALL SELECT 'Jodhpur', 'Umaid Bhawan', 1180\n  UNION ALL SELECT 'Jaisalmer', 'Sonar Quila', 1420\n  UNION ALL SELECT 'Jaisalmer', 'Sam Sand Dunes', 980\n  UNION ALL SELECT 'Jaisalmer', 'Patwon Ki Haveli', 940\n  UNION ALL SELECT 'Jaisalmer', 'Gadisar Lake', 810\n  UNION ALL SELECT 'Jaisalmer', 'Kuldhara', 620\n  UNION ALL SELECT 'Pushkar', 'Pushkar Lake', 2080\n  UNION ALL SELECT 'Pushkar', 'Brahma Temple', 1890\n  UNION ALL SELECT 'Mount Abu', 'Nakki Lake', 1515\n  UNION ALL SELECT 'Mount Abu', 'Dilwara Temples', 1180\n)\nSELECT city, landmark, visitors_k FROM lm WHERE '{{city}}' = 'ALL' OR city = '{{city}}'",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Rajasthan" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "rootName": "Rajasthan"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "city", "type": "string" },
-          { "name": "landmark", "type": "string" },
-          { "name": "visitors_k", "type": "int" }
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "landmark",
+            "type": "string"
+          },
+          {
+            "name": "visitors_k",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "city": "Jaipur", "landmark": "Amber Fort", "visitors_k": 2980 },
-          { "city": "Jaipur", "landmark": "Hawa Mahal", "visitors_k": 2510 },
-          { "city": "Jaipur", "landmark": "City Palace", "visitors_k": 1980 },
-          { "city": "Jaipur", "landmark": "Jal Mahal", "visitors_k": 1640 },
-          { "city": "Jaipur", "landmark": "Jantar Mantar", "visitors_k": 1460 },
-          { "city": "Jaipur", "landmark": "Nahargarh Fort", "visitors_k": 1320 },
-          { "city": "Udaipur", "landmark": "City Palace", "visitors_k": 3560 },
-          { "city": "Udaipur", "landmark": "Lake Pichola", "visitors_k": 2840 },
-          { "city": "Udaipur", "landmark": "Fateh Sagar", "visitors_k": 1420 },
-          { "city": "Udaipur", "landmark": "Saheliyon Ki Bari", "visitors_k": 1290 },
-          { "city": "Udaipur", "landmark": "Monsoon Palace", "visitors_k": 960 },
-          { "city": "Jodhpur", "landmark": "Mehrangarh Fort", "visitors_k": 2890 },
-          { "city": "Jodhpur", "landmark": "Clock Tower", "visitors_k": 1640 },
-          { "city": "Jodhpur", "landmark": "Jaswant Thada", "visitors_k": 1420 },
-          { "city": "Jodhpur", "landmark": "Umaid Bhawan", "visitors_k": 1180 },
-          { "city": "Jaisalmer", "landmark": "Sonar Quila", "visitors_k": 1420 },
-          { "city": "Jaisalmer", "landmark": "Sam Sand Dunes", "visitors_k": 980 },
-          { "city": "Jaisalmer", "landmark": "Patwon Ki Haveli", "visitors_k": 940 },
-          { "city": "Jaisalmer", "landmark": "Gadisar Lake", "visitors_k": 810 },
-          { "city": "Jaisalmer", "landmark": "Kuldhara", "visitors_k": 620 },
-          { "city": "Pushkar", "landmark": "Pushkar Lake", "visitors_k": 2080 },
-          { "city": "Pushkar", "landmark": "Brahma Temple", "visitors_k": 1890 },
-          { "city": "Mount Abu", "landmark": "Nakki Lake", "visitors_k": 1515 },
-          { "city": "Mount Abu", "landmark": "Dilwara Temples", "visitors_k": 1180 }
+          {
+            "city": "Jaipur",
+            "landmark": "Amber Fort",
+            "visitors_k": 2980
+          },
+          {
+            "city": "Jaipur",
+            "landmark": "Hawa Mahal",
+            "visitors_k": 2510
+          },
+          {
+            "city": "Jaipur",
+            "landmark": "City Palace",
+            "visitors_k": 1980
+          },
+          {
+            "city": "Jaipur",
+            "landmark": "Jal Mahal",
+            "visitors_k": 1640
+          },
+          {
+            "city": "Jaipur",
+            "landmark": "Jantar Mantar",
+            "visitors_k": 1460
+          },
+          {
+            "city": "Jaipur",
+            "landmark": "Nahargarh Fort",
+            "visitors_k": 1320
+          },
+          {
+            "city": "Udaipur",
+            "landmark": "City Palace",
+            "visitors_k": 3560
+          },
+          {
+            "city": "Udaipur",
+            "landmark": "Lake Pichola",
+            "visitors_k": 2840
+          },
+          {
+            "city": "Udaipur",
+            "landmark": "Fateh Sagar",
+            "visitors_k": 1420
+          },
+          {
+            "city": "Udaipur",
+            "landmark": "Saheliyon Ki Bari",
+            "visitors_k": 1290
+          },
+          {
+            "city": "Udaipur",
+            "landmark": "Monsoon Palace",
+            "visitors_k": 960
+          },
+          {
+            "city": "Jodhpur",
+            "landmark": "Mehrangarh Fort",
+            "visitors_k": 2890
+          },
+          {
+            "city": "Jodhpur",
+            "landmark": "Clock Tower",
+            "visitors_k": 1640
+          },
+          {
+            "city": "Jodhpur",
+            "landmark": "Jaswant Thada",
+            "visitors_k": 1420
+          },
+          {
+            "city": "Jodhpur",
+            "landmark": "Umaid Bhawan",
+            "visitors_k": 1180
+          },
+          {
+            "city": "Jaisalmer",
+            "landmark": "Sonar Quila",
+            "visitors_k": 1420
+          },
+          {
+            "city": "Jaisalmer",
+            "landmark": "Sam Sand Dunes",
+            "visitors_k": 980
+          },
+          {
+            "city": "Jaisalmer",
+            "landmark": "Patwon Ki Haveli",
+            "visitors_k": 940
+          },
+          {
+            "city": "Jaisalmer",
+            "landmark": "Gadisar Lake",
+            "visitors_k": 810
+          },
+          {
+            "city": "Jaisalmer",
+            "landmark": "Kuldhara",
+            "visitors_k": 620
+          },
+          {
+            "city": "Pushkar",
+            "landmark": "Pushkar Lake",
+            "visitors_k": 2080
+          },
+          {
+            "city": "Pushkar",
+            "landmark": "Brahma Temple",
+            "visitors_k": 1890
+          },
+          {
+            "city": "Mount Abu",
+            "landmark": "Nakki Lake",
+            "visitors_k": 1515
+          },
+          {
+            "city": "Mount Abu",
+            "landmark": "Dilwara Temples",
+            "visitors_k": 1180
+          }
         ],
         "rowCount": 24,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Radial_tree visualization of City Hub -> Landmark Radial Tree."
     },
     {
       "id": "rj-bubble-spend",
       "title": "Avg Stay (Days) vs Daily Spend (INR K, Bubble = Footfall)",
       "type": "bubble",
       "sql": "WITH b AS (\n  SELECT 2.8 AS avg_days, 14.5 AS spend_k, 5810 AS footfall_k, 'Jaipur' AS city\n  UNION ALL SELECT 3.2, 16.2, 3900, 'Udaipur'\n  UNION ALL SELECT 2.4, 11.8, 3100, 'Jodhpur'\n  UNION ALL SELECT 2.6, 13.4, 2370, 'Jaisalmer'\n  UNION ALL SELECT 1.7, 7.5, 2080, 'Pushkar'\n  UNION ALL SELECT 2.5, 18.0, 1050, 'Ranthambore'\n  UNION ALL SELECT 2.3, 10.4, 1580, 'Mount Abu'\n  UNION ALL SELECT 2.1, 9.6, 1135, 'Bikaner'\n)\nSELECT avg_days, spend_k, footfall_k, city FROM b",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "avg_days", "yFields": ["spend_k"], "valueField": "footfall_k", "labelField": "city" },
-      "layout": { "w": 6, "h": 6, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "avg_days",
+        "yFields": [
+          "spend_k"
+        ],
+        "valueField": "footfall_k",
+        "labelField": "city"
+      },
+      "layout": {
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "avg_days", "type": "double" },
-          { "name": "spend_k", "type": "double" },
-          { "name": "footfall_k", "type": "int" },
-          { "name": "city", "type": "string" }
+          {
+            "name": "avg_days",
+            "type": "double"
+          },
+          {
+            "name": "spend_k",
+            "type": "double"
+          },
+          {
+            "name": "footfall_k",
+            "type": "int"
+          },
+          {
+            "name": "city",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "avg_days": 2.8, "spend_k": 14.5, "footfall_k": 5810, "city": "Jaipur" },
-          { "avg_days": 3.2, "spend_k": 16.2, "footfall_k": 3900, "city": "Udaipur" },
-          { "avg_days": 2.4, "spend_k": 11.8, "footfall_k": 3100, "city": "Jodhpur" },
-          { "avg_days": 2.6, "spend_k": 13.4, "footfall_k": 2370, "city": "Jaisalmer" },
-          { "avg_days": 1.7, "spend_k": 7.5, "footfall_k": 2080, "city": "Pushkar" },
-          { "avg_days": 2.5, "spend_k": 18.0, "footfall_k": 1050, "city": "Ranthambore" },
-          { "avg_days": 2.3, "spend_k": 10.4, "footfall_k": 1580, "city": "Mount Abu" },
-          { "avg_days": 2.1, "spend_k": 9.6, "footfall_k": 1135, "city": "Bikaner" }
+          {
+            "avg_days": 2.8,
+            "spend_k": 14.5,
+            "footfall_k": 5810,
+            "city": "Jaipur"
+          },
+          {
+            "avg_days": 3.2,
+            "spend_k": 16.2,
+            "footfall_k": 3900,
+            "city": "Udaipur"
+          },
+          {
+            "avg_days": 2.4,
+            "spend_k": 11.8,
+            "footfall_k": 3100,
+            "city": "Jodhpur"
+          },
+          {
+            "avg_days": 2.6,
+            "spend_k": 13.4,
+            "footfall_k": 2370,
+            "city": "Jaisalmer"
+          },
+          {
+            "avg_days": 1.7,
+            "spend_k": 7.5,
+            "footfall_k": 2080,
+            "city": "Pushkar"
+          },
+          {
+            "avg_days": 2.5,
+            "spend_k": 18,
+            "footfall_k": 1050,
+            "city": "Ranthambore"
+          },
+          {
+            "avg_days": 2.3,
+            "spend_k": 10.4,
+            "footfall_k": 1580,
+            "city": "Mount Abu"
+          },
+          {
+            "avg_days": 2.1,
+            "spend_k": 9.6,
+            "footfall_k": 1135,
+            "city": "Bikaner"
+          }
         ],
         "rowCount": 8,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Bubble visualization of Avg Stay (Days) vs Daily Spend (INR K, Bubble = Footfall)."
     },
     {
       "id": "rj-treemap-revenue",
       "title": "Heritage & Hospitality Revenue by Region (INR Cr)",
       "type": "treemap",
       "sql": "WITH rev AS (\n  SELECT 'Jaipur & Golden Triangle' AS region, 3420 AS inr_cr\n  UNION ALL SELECT 'Mewar (Udaipur-Kumbhalgarh)', 2680\n  UNION ALL SELECT 'Marwar (Jodhpur-Jaisalmer)', 2190\n  UNION ALL SELECT 'Ajmer-Pushkar', 890\n  UNION ALL SELECT 'Bikaner & Shekhawati', 640\n  UNION ALL SELECT 'Hadoti (Kota-Bundi)', 410\n)\nSELECT region, inr_cr FROM rev",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "region", "yFields": ["inr_cr"] },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "region",
+        "yFields": [
+          "inr_cr"
+        ]
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "region", "type": "string" },
-          { "name": "inr_cr", "type": "int" }
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "inr_cr",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "region": "Jaipur & Golden Triangle", "inr_cr": 3420 },
-          { "region": "Mewar (Udaipur-Kumbhalgarh)", "inr_cr": 2680 },
-          { "region": "Marwar (Jodhpur-Jaisalmer)", "inr_cr": 2190 },
-          { "region": "Ajmer-Pushkar", "inr_cr": 890 },
-          { "region": "Bikaner & Shekhawati", "inr_cr": 640 },
-          { "region": "Hadoti (Kota-Bundi)", "inr_cr": 410 }
+          {
+            "region": "Jaipur & Golden Triangle",
+            "inr_cr": 3420
+          },
+          {
+            "region": "Mewar (Udaipur-Kumbhalgarh)",
+            "inr_cr": 2680
+          },
+          {
+            "region": "Marwar (Jodhpur-Jaisalmer)",
+            "inr_cr": 2190
+          },
+          {
+            "region": "Ajmer-Pushkar",
+            "inr_cr": 890
+          },
+          {
+            "region": "Bikaner & Shekhawati",
+            "inr_cr": 640
+          },
+          {
+            "region": "Hadoti (Kota-Bundi)",
+            "inr_cr": 410
+          }
         ],
         "rowCount": 6,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Treemap visualization of Heritage & Hospitality Revenue by Region (INR Cr)."
     },
     {
       "id": "rj-calendar-dec",
       "title": "December Winter Peak Arrivals Calendar (K)",
       "type": "calendar",
       "sql": "WITH cal AS (\n  SELECT '2026-12-01' AS dt, 98 AS visitors_k\n  UNION ALL SELECT '2026-12-02', 104\n  UNION ALL SELECT '2026-12-03', 112\n  UNION ALL SELECT '2026-12-04', 128\n  UNION ALL SELECT '2026-12-05', 154\n  UNION ALL SELECT '2026-12-06', 162\n  UNION ALL SELECT '2026-12-07', 118\n  UNION ALL SELECT '2026-12-08', 124\n  UNION ALL SELECT '2026-12-09', 132\n  UNION ALL SELECT '2026-12-10', 141\n  UNION ALL SELECT '2026-12-11', 156\n  UNION ALL SELECT '2026-12-12', 178\n  UNION ALL SELECT '2026-12-13', 184\n)\nSELECT dt, visitors_k FROM cal",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
-      "mapping": { "xField": "dt", "valueField": "visitors_k" },
-      "layout": { "w": 6, "h": 5, "colSpan": 2, "rowSpan": 1 },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "dt",
+        "valueField": "visitors_k"
+      },
+      "layout": {
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
       "cachedResult": {
         "fields": [
-          { "name": "dt", "type": "string" },
-          { "name": "visitors_k", "type": "int" }
+          {
+            "name": "dt",
+            "type": "string"
+          },
+          {
+            "name": "visitors_k",
+            "type": "int"
+          }
         ],
         "rows": [
-          { "dt": "2026-12-01", "visitors_k": 98 },
-          { "dt": "2026-12-02", "visitors_k": 104 },
-          { "dt": "2026-12-03", "visitors_k": 112 },
-          { "dt": "2026-12-04", "visitors_k": 128 },
-          { "dt": "2026-12-05", "visitors_k": 154 },
-          { "dt": "2026-12-06", "visitors_k": 162 },
-          { "dt": "2026-12-07", "visitors_k": 118 },
-          { "dt": "2026-12-08", "visitors_k": 124 },
-          { "dt": "2026-12-09", "visitors_k": 132 },
-          { "dt": "2026-12-10", "visitors_k": 141 },
-          { "dt": "2026-12-11", "visitors_k": 156 },
-          { "dt": "2026-12-12", "visitors_k": 178 },
-          { "dt": "2026-12-13", "visitors_k": 184 }
+          {
+            "dt": "2026-12-01",
+            "visitors_k": 98
+          },
+          {
+            "dt": "2026-12-02",
+            "visitors_k": 104
+          },
+          {
+            "dt": "2026-12-03",
+            "visitors_k": 112
+          },
+          {
+            "dt": "2026-12-04",
+            "visitors_k": 128
+          },
+          {
+            "dt": "2026-12-05",
+            "visitors_k": 154
+          },
+          {
+            "dt": "2026-12-06",
+            "visitors_k": 162
+          },
+          {
+            "dt": "2026-12-07",
+            "visitors_k": 118
+          },
+          {
+            "dt": "2026-12-08",
+            "visitors_k": 124
+          },
+          {
+            "dt": "2026-12-09",
+            "visitors_k": 132
+          },
+          {
+            "dt": "2026-12-10",
+            "visitors_k": 141
+          },
+          {
+            "dt": "2026-12-11",
+            "visitors_k": 156
+          },
+          {
+            "dt": "2026-12-12",
+            "visitors_k": 178
+          },
+          {
+            "dt": "2026-12-13",
+            "visitors_k": 184
+          }
         ],
         "rowCount": 13,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Calendar visualization of December Winter Peak Arrivals Calendar (K)."
     },
     {
       "id": "rj-table-landmarks",
       "title": "Rajasthan Multi-Site Directory (Filter by {{circuit}} or {{city}})",
       "type": "table",
       "sql": "WITH lm AS (\n  SELECT 'City Palace & Museum' AS landmark, 'Udaipur' AS city, 'Mewar' AS circuit, 3560000 AS annual_visitors, 3.0 AS avg_visit_hrs, 'Sep-Mar' AS peak_season\n  UNION ALL SELECT 'Lake Pichola & Jag Mandir', 'Udaipur', 'Mewar', 2840000, 2.5, 'Sep-Mar'\n  UNION ALL SELECT 'Fateh Sagar Lake', 'Udaipur', 'Mewar', 1420000, 1.5, 'All Year'\n  UNION ALL SELECT 'Saheliyon Ki Bari', 'Udaipur', 'Mewar', 1290000, 1.5, 'Sep-Mar'\n  UNION ALL SELECT 'Monsoon Palace (Sajjangarh)', 'Udaipur', 'Mewar', 960000, 2.0, 'Jul-Mar'\n  UNION ALL SELECT 'Bagore Ki Haveli Folk Show', 'Udaipur', 'Mewar', 740000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Amber Fort & Palace (UNESCO)', 'Jaipur', 'Golden Triangle', 2980000, 3.0, 'Oct-Mar'\n  UNION ALL SELECT 'Hawa Mahal (Palace of Winds)', 'Jaipur', 'Golden Triangle', 2510000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'City Palace Jaipur', 'Jaipur', 'Golden Triangle', 1980000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Jal Mahal (Water Palace)', 'Jaipur', 'Golden Triangle', 1640000, 1.0, 'All Year'\n  UNION ALL SELECT 'Jantar Mantar (UNESCO)', 'Jaipur', 'Golden Triangle', 1460000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Nahargarh Fort & Sunset View', 'Jaipur', 'Golden Triangle', 1320000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Albert Hall Museum', 'Jaipur', 'Golden Triangle', 1120000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Jaigarh Fort (Jaivana Cannon)', 'Jaipur', 'Golden Triangle', 980000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Mehrangarh Fort & Museum', 'Jodhpur', 'Marwar Desert', 2890000, 3.0, 'Oct-Mar'\n  UNION ALL SELECT 'Clock Tower & Sardar Market', 'Jodhpur', 'Marwar Desert', 1640000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Jaswant Thada', 'Jodhpur', 'Marwar Desert', 1420000, 1.0, 'Oct-Mar'\n  UNION ALL SELECT 'Umaid Bhawan Palace Museum', 'Jodhpur', 'Marwar Desert', 1180000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Mandore Gardens & Cenotaphs', 'Jodhpur', 'Marwar Desert', 680000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Sonar Quila (Jaisalmer Fort)', 'Jaisalmer', 'Marwar Desert', 1420000, 3.0, 'Nov-Feb'\n  UNION ALL SELECT 'Sam Sand Dunes Desert Camp', 'Jaisalmer', 'Marwar Desert', 980000, 4.0, 'Nov-Feb'\n  UNION ALL SELECT 'Patwon Ki Haveli', 'Jaisalmer', 'Marwar Desert', 940000, 1.5, 'Nov-Feb'\n  UNION ALL SELECT 'Gadisar Lake', 'Jaisalmer', 'Marwar Desert', 810000, 1.5, 'Nov-Feb'\n  UNION ALL SELECT 'Kuldhara Abandoned Village', 'Jaisalmer', 'Marwar Desert', 620000, 1.0, 'Nov-Feb'\n  UNION ALL SELECT 'Bada Bagh Cenotaphs', 'Jaisalmer', 'Marwar Desert', 490000, 1.0, 'Nov-Feb'\n  UNION ALL SELECT 'Ajmer Sharif Dargah', 'Ajmer', 'Ajmer-Pushkar', 2450000, 2.0, 'Oct-Mar'\n  UNION ALL SELECT 'Adhai Din Ka Jhopra', 'Ajmer', 'Ajmer-Pushkar', 680000, 1.0, 'Oct-Mar'\n  UNION ALL SELECT 'Pushkar Lake & 52 Ghats', 'Pushkar', 'Ajmer-Pushkar', 2080000, 2.0, 'Oct-Feb'\n  UNION ALL SELECT 'Brahma Temple Pushkar', 'Pushkar', 'Ajmer-Pushkar', 1890000, 1.5, 'Oct-Feb'\n  UNION ALL SELECT 'Savitri Mata Ropeway', 'Pushkar', 'Ajmer-Pushkar', 860000, 1.5, 'Oct-Feb'\n  UNION ALL SELECT 'Nakki Lake & Toad Rock', 'Mount Abu', 'Mewar', 1515000, 2.0, 'Oct-Jun'\n  UNION ALL SELECT 'Dilwara Jain Temples', 'Mount Abu', 'Mewar', 1180000, 2.0, 'Oct-Jun'\n  UNION ALL SELECT 'Guru Shikhar Peak', 'Mount Abu', 'Mewar', 740000, 1.5, 'Oct-Jun'\n  UNION ALL SELECT 'Junagarh Fort', 'Bikaner', 'Marwar Desert', 995000, 2.5, 'Nov-Feb'\n  UNION ALL SELECT 'Karni Mata Temple (Deshnok)', 'Bikaner', 'Marwar Desert', 480000, 1.5, 'Oct-Mar'\n  UNION ALL SELECT 'Lalgarh Palace & Museum', 'Bikaner', 'Marwar Desert', 410000, 1.5, 'Nov-Feb'\n  UNION ALL SELECT 'Ranthambore Tiger Reserve', 'Ranthambore', 'Golden Triangle', 1050000, 6.0, 'Oct-Jun'\n  UNION ALL SELECT 'Kumbhalgarh Fort (UNESCO)', 'Kumbhalgarh', 'Mewar', 840000, 3.0, 'Oct-Mar'\n  UNION ALL SELECT 'Chittorgarh Vijay Stambh (UNESCO)', 'Chittorgarh', 'Mewar', 790000, 3.0, 'Oct-Mar'\n  UNION ALL SELECT 'Keoladeo Bird Sanctuary (UNESCO)', 'Bharatpur', 'Golden Triangle', 460000, 3.5, 'Nov-Feb'\n)\nSELECT landmark, city, circuit, annual_visitors, avg_visit_hrs, peak_season\nFROM lm\nWHERE ('{{circuit}}' = 'ALL' OR circuit = '{{circuit}}')\n  AND ('{{city}}' = 'ALL' OR city = '{{city}}')\nLIMIT {{limit}}",
-      "compute": { "engine": "auto", "hostId": null, "database": "" },
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
       "mapping": {},
-      "layout": { "w": 12, "h": 8, "colSpan": 4, "rowSpan": 2 },
+      "layout": {
+        "w": 12,
+        "h": 8,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
       "cachedResult": {
         "fields": [
-          { "name": "landmark", "type": "string" },
-          { "name": "city", "type": "string" },
-          { "name": "circuit", "type": "string" },
-          { "name": "annual_visitors", "type": "int" },
-          { "name": "avg_visit_hrs", "type": "double" },
-          { "name": "peak_season", "type": "string" }
+          {
+            "name": "landmark",
+            "type": "string"
+          },
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "circuit",
+            "type": "string"
+          },
+          {
+            "name": "annual_visitors",
+            "type": "int"
+          },
+          {
+            "name": "avg_visit_hrs",
+            "type": "double"
+          },
+          {
+            "name": "peak_season",
+            "type": "string"
+          }
         ],
         "rows": [
-          { "landmark": "City Palace & Museum", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 3560000, "avg_visit_hrs": 3.0, "peak_season": "Sep-Mar" },
-          { "landmark": "Lake Pichola & Jag Mandir", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 2840000, "avg_visit_hrs": 2.5, "peak_season": "Sep-Mar" },
-          { "landmark": "Fateh Sagar Lake", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 1420000, "avg_visit_hrs": 1.5, "peak_season": "All Year" },
-          { "landmark": "Saheliyon Ki Bari", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 1290000, "avg_visit_hrs": 1.5, "peak_season": "Sep-Mar" },
-          { "landmark": "Monsoon Palace (Sajjangarh)", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 960000, "avg_visit_hrs": 2.0, "peak_season": "Jul-Mar" },
-          { "landmark": "Bagore Ki Haveli Folk Show", "city": "Udaipur", "circuit": "Mewar", "annual_visitors": 740000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Amber Fort & Palace (UNESCO)", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 2980000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Hawa Mahal (Palace of Winds)", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 2510000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "City Palace Jaipur", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 1980000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Jal Mahal (Water Palace)", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 1640000, "avg_visit_hrs": 1.0, "peak_season": "All Year" },
-          { "landmark": "Jantar Mantar (UNESCO)", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 1460000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Nahargarh Fort & Sunset View", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 1320000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Albert Hall Museum", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 1120000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Jaigarh Fort (Jaivana Cannon)", "city": "Jaipur", "circuit": "Golden Triangle", "annual_visitors": 980000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Mehrangarh Fort & Museum", "city": "Jodhpur", "circuit": "Marwar Desert", "annual_visitors": 2890000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Clock Tower & Sardar Market", "city": "Jodhpur", "circuit": "Marwar Desert", "annual_visitors": 1640000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Jaswant Thada", "city": "Jodhpur", "circuit": "Marwar Desert", "annual_visitors": 1420000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Umaid Bhawan Palace Museum", "city": "Jodhpur", "circuit": "Marwar Desert", "annual_visitors": 1180000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Mandore Gardens & Cenotaphs", "city": "Jodhpur", "circuit": "Marwar Desert", "annual_visitors": 680000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Sonar Quila (Jaisalmer Fort)", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 1420000, "avg_visit_hrs": 3.0, "peak_season": "Nov-Feb" },
-          { "landmark": "Sam Sand Dunes Desert Camp", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 980000, "avg_visit_hrs": 4.0, "peak_season": "Nov-Feb" },
-          { "landmark": "Patwon Ki Haveli", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 940000, "avg_visit_hrs": 1.5, "peak_season": "Nov-Feb" },
-          { "landmark": "Gadisar Lake", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 810000, "avg_visit_hrs": 1.5, "peak_season": "Nov-Feb" },
-          { "landmark": "Kuldhara Abandoned Village", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 620000, "avg_visit_hrs": 1.0, "peak_season": "Nov-Feb" },
-          { "landmark": "Bada Bagh Cenotaphs", "city": "Jaisalmer", "circuit": "Marwar Desert", "annual_visitors": 490000, "avg_visit_hrs": 1.0, "peak_season": "Nov-Feb" },
-          { "landmark": "Ajmer Sharif Dargah", "city": "Ajmer", "circuit": "Ajmer-Pushkar", "annual_visitors": 2450000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Adhai Din Ka Jhopra", "city": "Ajmer", "circuit": "Ajmer-Pushkar", "annual_visitors": 680000, "avg_visit_hrs": 1.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Pushkar Lake & 52 Ghats", "city": "Pushkar", "circuit": "Ajmer-Pushkar", "annual_visitors": 2080000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Feb" },
-          { "landmark": "Brahma Temple Pushkar", "city": "Pushkar", "circuit": "Ajmer-Pushkar", "annual_visitors": 1890000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Feb" },
-          { "landmark": "Savitri Mata Ropeway", "city": "Pushkar", "circuit": "Ajmer-Pushkar", "annual_visitors": 860000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Feb" },
-          { "landmark": "Nakki Lake & Toad Rock", "city": "Mount Abu", "circuit": "Mewar", "annual_visitors": 1515000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Jun" },
-          { "landmark": "Dilwara Jain Temples", "city": "Mount Abu", "circuit": "Mewar", "annual_visitors": 1180000, "avg_visit_hrs": 2.0, "peak_season": "Oct-Jun" },
-          { "landmark": "Guru Shikhar Peak", "city": "Mount Abu", "circuit": "Mewar", "annual_visitors": 740000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Jun" },
-          { "landmark": "Junagarh Fort", "city": "Bikaner", "circuit": "Marwar Desert", "annual_visitors": 995000, "avg_visit_hrs": 2.5, "peak_season": "Nov-Feb" },
-          { "landmark": "Karni Mata Temple (Deshnok)", "city": "Bikaner", "circuit": "Marwar Desert", "annual_visitors": 480000, "avg_visit_hrs": 1.5, "peak_season": "Oct-Mar" },
-          { "landmark": "Lalgarh Palace & Museum", "city": "Bikaner", "circuit": "Marwar Desert", "annual_visitors": 410000, "avg_visit_hrs": 1.5, "peak_season": "Nov-Feb" },
-          { "landmark": "Ranthambore Tiger Reserve", "city": "Ranthambore", "circuit": "Golden Triangle", "annual_visitors": 1050000, "avg_visit_hrs": 6.0, "peak_season": "Oct-Jun" },
-          { "landmark": "Kumbhalgarh Fort (UNESCO)", "city": "Kumbhalgarh", "circuit": "Mewar", "annual_visitors": 840000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Chittorgarh Vijay Stambh (UNESCO)", "city": "Chittorgarh", "circuit": "Mewar", "annual_visitors": 790000, "avg_visit_hrs": 3.0, "peak_season": "Oct-Mar" },
-          { "landmark": "Keoladeo Bird Sanctuary (UNESCO)", "city": "Bharatpur", "circuit": "Golden Triangle", "annual_visitors": 460000, "avg_visit_hrs": 3.5, "peak_season": "Nov-Feb" }
+          {
+            "landmark": "City Palace & Museum",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 3560000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Sep-Mar"
+          },
+          {
+            "landmark": "Lake Pichola & Jag Mandir",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 2840000,
+            "avg_visit_hrs": 2.5,
+            "peak_season": "Sep-Mar"
+          },
+          {
+            "landmark": "Fateh Sagar Lake",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 1420000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "All Year"
+          },
+          {
+            "landmark": "Saheliyon Ki Bari",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 1290000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Sep-Mar"
+          },
+          {
+            "landmark": "Monsoon Palace (Sajjangarh)",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 960000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Jul-Mar"
+          },
+          {
+            "landmark": "Bagore Ki Haveli Folk Show",
+            "city": "Udaipur",
+            "circuit": "Mewar",
+            "annual_visitors": 740000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Amber Fort & Palace (UNESCO)",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 2980000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Hawa Mahal (Palace of Winds)",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 2510000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "City Palace Jaipur",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1980000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Jal Mahal (Water Palace)",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1640000,
+            "avg_visit_hrs": 1,
+            "peak_season": "All Year"
+          },
+          {
+            "landmark": "Jantar Mantar (UNESCO)",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1460000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Nahargarh Fort & Sunset View",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1320000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Albert Hall Museum",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1120000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Jaigarh Fort (Jaivana Cannon)",
+            "city": "Jaipur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 980000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Mehrangarh Fort & Museum",
+            "city": "Jodhpur",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 2890000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Clock Tower & Sardar Market",
+            "city": "Jodhpur",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 1640000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Jaswant Thada",
+            "city": "Jodhpur",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 1420000,
+            "avg_visit_hrs": 1,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Umaid Bhawan Palace Museum",
+            "city": "Jodhpur",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 1180000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Mandore Gardens & Cenotaphs",
+            "city": "Jodhpur",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 680000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Sonar Quila (Jaisalmer Fort)",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 1420000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Sam Sand Dunes Desert Camp",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 980000,
+            "avg_visit_hrs": 4,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Patwon Ki Haveli",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 940000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Gadisar Lake",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 810000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Kuldhara Abandoned Village",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 620000,
+            "avg_visit_hrs": 1,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Bada Bagh Cenotaphs",
+            "city": "Jaisalmer",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 490000,
+            "avg_visit_hrs": 1,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Ajmer Sharif Dargah",
+            "city": "Ajmer",
+            "circuit": "Ajmer-Pushkar",
+            "annual_visitors": 2450000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Adhai Din Ka Jhopra",
+            "city": "Ajmer",
+            "circuit": "Ajmer-Pushkar",
+            "annual_visitors": 680000,
+            "avg_visit_hrs": 1,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Pushkar Lake & 52 Ghats",
+            "city": "Pushkar",
+            "circuit": "Ajmer-Pushkar",
+            "annual_visitors": 2080000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "landmark": "Brahma Temple Pushkar",
+            "city": "Pushkar",
+            "circuit": "Ajmer-Pushkar",
+            "annual_visitors": 1890000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "landmark": "Savitri Mata Ropeway",
+            "city": "Pushkar",
+            "circuit": "Ajmer-Pushkar",
+            "annual_visitors": 860000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Feb"
+          },
+          {
+            "landmark": "Nakki Lake & Toad Rock",
+            "city": "Mount Abu",
+            "circuit": "Mewar",
+            "annual_visitors": 1515000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Jun"
+          },
+          {
+            "landmark": "Dilwara Jain Temples",
+            "city": "Mount Abu",
+            "circuit": "Mewar",
+            "annual_visitors": 1180000,
+            "avg_visit_hrs": 2,
+            "peak_season": "Oct-Jun"
+          },
+          {
+            "landmark": "Guru Shikhar Peak",
+            "city": "Mount Abu",
+            "circuit": "Mewar",
+            "annual_visitors": 740000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Jun"
+          },
+          {
+            "landmark": "Junagarh Fort",
+            "city": "Bikaner",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 995000,
+            "avg_visit_hrs": 2.5,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Karni Mata Temple (Deshnok)",
+            "city": "Bikaner",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 480000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Lalgarh Palace & Museum",
+            "city": "Bikaner",
+            "circuit": "Marwar Desert",
+            "annual_visitors": 410000,
+            "avg_visit_hrs": 1.5,
+            "peak_season": "Nov-Feb"
+          },
+          {
+            "landmark": "Ranthambore Tiger Reserve",
+            "city": "Ranthambore",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 1050000,
+            "avg_visit_hrs": 6,
+            "peak_season": "Oct-Jun"
+          },
+          {
+            "landmark": "Kumbhalgarh Fort (UNESCO)",
+            "city": "Kumbhalgarh",
+            "circuit": "Mewar",
+            "annual_visitors": 840000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Chittorgarh Vijay Stambh (UNESCO)",
+            "city": "Chittorgarh",
+            "circuit": "Mewar",
+            "annual_visitors": 790000,
+            "avg_visit_hrs": 3,
+            "peak_season": "Oct-Mar"
+          },
+          {
+            "landmark": "Keoladeo Bird Sanctuary (UNESCO)",
+            "city": "Bharatpur",
+            "circuit": "Golden Triangle",
+            "annual_visitors": 460000,
+            "avg_visit_hrs": 3.5,
+            "peak_season": "Nov-Feb"
+          }
         ],
         "rowCount": 40,
         "executionTimeMs": 0,
         "updatedAt": null
-      }
+      },
+      "description": "Detailed tabular breakdown for Rajasthan Multi-Site Directory (Filter by {{circuit}} or {{city}})."
     }
   ]
 }

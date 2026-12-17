@@ -635,7 +635,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const activeDb =
         activeHost?.database ||
         schemaContext?.databases?.[0] ||
-        (isDuckDB ? "main" : isDoris ? "" : "default");
+        (isDuckDB ? "default" : isDoris ? "" : "default");
       const targetDb = (args.database || "").trim() || activeDb;
 
       if (isComputeOffline) {
@@ -722,7 +722,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const activeDb =
         activeHost?.database ||
         schemaContext?.databases?.[0] ||
-        (isDuckDB ? "main" : isDoris ? "" : "default");
+        (isDuckDB ? "default" : isDoris ? "" : "default");
       let targetDb = (args.database || "").trim() || activeDb;
       let targetTable = (args.table || "").replace(/[`"']/g, "").trim();
       if (targetTable.includes(".")) {
@@ -1141,7 +1141,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           const res = await duckdbApi.executeDuckDBQuery({
             storageMode: activeHost?.storageMode || "memory",
             dbName: activeHost?.dbName || "livy_local.duckdb",
-            database: activeHost?.database || "main",
+            database: activeHost?.database || "default",
             sql: querySql,
           });
           const elapsed = Math.round(res.elapsed || (performance.now() - startTime));

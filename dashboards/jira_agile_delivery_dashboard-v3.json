@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "title": "Jira Agile Delivery, Sprint Velocity & AI Engineering Analytics",
+  "description": "Self-service DuckDB-WASM analytics for Jira CSV/Excel exports (jira_export): drag-and-drop file upload, interactive parameter form, sprint & story point KPIs, AI-assisted delivery gauge, daily velocity, Epic -> Story -> Assignee trees, and active backlog ledger.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "project_key": "ALL",
+    "team": "ALL",
+    "sprint": "ALL",
+    "assignee": "ALL",
+    "status_category": "ALL",
+    "limit": "50"
+  },
+  "widgets": [
+    {
+      "id": "jira-intro-md",
+      "title": "Jira Agile & AI Delivery Guide",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Jira Agile & AI Delivery\n- **Source**: Drop a Jira CSV/Excel export in **Upload Jira Export** (`jira_export`, merges by `Issue key`).\n- **Metrics**: Story points, AI-assisted delivery, sprint velocity, Epic variance & cycle time.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Overview and guidance notes for Jira Agile & AI Delivery Guide."
+    },
+    {
+      "id": "jira-file-upload",
+      "title": "Upload Jira Export (.csv / .xlsx)",
+      "type": "file_upload",
+      "sql": "",
+      "fileUploadConfig": {
+        "targetTable": "jira_export",
+        "targetParam": "",
+        "acceptedExtensions": ".csv,.xlsx,.xls,.tsv,.parquet,.json",
+        "helperText": "Drop a full or incremental Jira CSV/Excel export — matching \"Issue key\" rows are cleanly updated in jira_export without duplicating existing issues.",
+        "autoRunDashboard": true,
+        "uploadMode": "merge",
+        "mergeKey": "Issue key"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "File_upload visualization of Upload Jira Export (.csv / .xlsx)."
+    },
+    {
+      "id": "jira-filter-form",
+      "title": "Sprint, Team & Assignee Controls",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "project_key",
+            "label": "Project Key",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "sprint",
+            "label": "Sprint",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "assignee",
+            "label": "Assignee",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "status_category",
+            "label": "Status Category",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "To Do",
+              "In Progress",
+              "Done"
+            ]
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "markdown": "",
+      "description": "Interactive parameter controls for Sprint, Team & Assignee Controls (Jira Agile Delivery, Sprint Velocity & AI Engineering Analytics)."
+    },
+    {
+      "id": "jira-01-kpi-issues",
+      "title": "Total Jira Issues",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT COUNT(*) AS total_issues FROM filtered",
+      "mapping": {
+        "valueField": "total_issues",
+        "format": "number",
+        "suffix": "issues",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Stat visualization of Total Jira Issues."
+    },
+    {
+      "id": "jira-02-kpi-points",
+      "title": "Total Story Points",
+      "type": "stat",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT ROUND(SUM(story_points), 1) AS total_points FROM filtered",
+      "mapping": {
+        "valueField": "total_points",
+        "format": "number",
+        "suffix": "pts",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 3,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Stat visualization of Total Story Points."
+    },
+    {
+      "id": "jira-03-grade-done-rate",
+      "title": "Done Story Points Rate (%)",
+      "type": "grade_gauge",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN status_category = 'Done' THEN story_points ELSE 0 END) / NULLIF(SUM(story_points), 0), 1) AS done_pct FROM filtered",
+      "mapping": {
+        "valueField": "done_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Grade_gauge visualization of Done Story Points Rate (%)."
+    },
+    {
+      "id": "jira-04-gauge-ai-assisted",
+      "title": "AI-Assisted Delivery Share (%)",
+      "type": "gauge",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN UPPER(ai_assisted) = 'YES' OR ai_pct > 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS ai_share_pct FROM filtered",
+      "mapping": {
+        "valueField": "ai_share_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "x": 9,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Gauge visualization of AI-Assisted Delivery Share (%)."
+    },
+    {
+      "id": "jira-05-area-created-resolved",
+      "title": "Daily Issue Creation & Story Points Trend",
+      "type": "area",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  strftime(created_ts, '%Y-%m-%d') AS created_day,\n  COUNT(*) AS issues_created,\n  SUM(CASE WHEN status_category = 'Done' THEN 1 ELSE 0 END) AS issues_done,\n  ROUND(SUM(story_points), 1) AS story_points\nFROM filtered\nWHERE created_ts IS NOT NULL\nGROUP BY strftime(created_ts, '%Y-%m-%d')\nORDER BY created_day ASC\nLIMIT {{limit}}",
+      "mapping": {
+        "xField": "created_day",
+        "yFields": [
+          "issues_created",
+          "issues_done",
+          "story_points"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Area visualization of Daily Issue Creation & Story Points Trend."
+    },
+    {
+      "id": "jira-06-ring-status-cat",
+      "title": "Workflow Status Category Share (%)",
+      "type": "ring_gauge",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  COALESCE(NULLIF(status_category, ''), 'Unknown') AS category,\n  ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 1) AS share_pct\nFROM filtered\nGROUP BY category\nORDER BY share_pct DESC\nLIMIT 4",
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 8,
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Ring_gauge visualization of Workflow Status Category Share (%)."
+    },
+    {
+      "id": "jira-07-pie-issue-type",
+      "title": "Breakdown by Issue Type",
+      "type": "pie",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  COALESCE(NULLIF(issue_type, ''), 'Other') AS type_label,\n  COUNT(*) AS issues\nFROM filtered\nGROUP BY type_label\nORDER BY issues DESC",
+      "mapping": {
+        "xField": "type_label",
+        "yFields": [
+          "issues"
+        ]
+      },
+      "layout": {
+        "x": 9,
+        "y": 8,
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Pie visualization of Breakdown by Issue Type."
+    },
+    {
+      "id": "jira-08-stacked-sprint-velocity",
+      "title": "Sprint Velocity by Status Category (Story Points)",
+      "type": "stacked_bar",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  sprint,\n  ROUND(SUM(CASE WHEN status_category = 'Done' THEN story_points ELSE 0 END), 1) AS done_pts,\n  ROUND(SUM(CASE WHEN status_category = 'In Progress' THEN story_points ELSE 0 END), 1) AS in_progress_pts,\n  ROUND(SUM(CASE WHEN status_category NOT IN ('Done', 'In Progress') THEN story_points ELSE 0 END), 1) AS todo_pts\nFROM filtered\nGROUP BY sprint\nORDER BY sprint ASC",
+      "mapping": {
+        "xField": "sprint",
+        "yFields": [
+          "done_pts",
+          "in_progress_pts",
+          "todo_pts"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Stacked_bar visualization of Sprint Velocity by Status Category (Story Points)."
+    },
+    {
+      "id": "jira-09-hbar-assignee",
+      "title": "Assignee Workload (Story Points)",
+      "type": "horizontal_bar",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  assignee,\n  ROUND(SUM(story_points), 1) AS story_points\nFROM filtered\nGROUP BY assignee\nORDER BY story_points DESC\nLIMIT 12",
+      "mapping": {
+        "xField": "assignee",
+        "yFields": [
+          "story_points"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Horizontal_bar visualization of Assignee Workload (Story Points)."
+    },
+    {
+      "id": "jira-10-bar-epic-hours",
+      "title": "Original Estimate vs Time Spent (Hours) by Epic",
+      "type": "bar",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  parent_summary AS epic_name,\n  ROUND(SUM(orig_est_hrs), 1) AS estimated_hrs,\n  ROUND(SUM(time_spent_hrs), 1) AS logged_hrs\nFROM filtered\nGROUP BY parent_summary\nORDER BY estimated_hrs DESC\nLIMIT 10",
+      "mapping": {
+        "xField": "epic_name",
+        "yFields": [
+          "estimated_hrs",
+          "logged_hrs"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Bar visualization of Original Estimate vs Time Spent (Hours) by Epic."
+    },
+    {
+      "id": "jira-11-funnel-delivery",
+      "title": "Agile Delivery Pipeline Progression",
+      "type": "funnel",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT '1. Total Backlog / Created' AS stage, COUNT(*) AS issues FROM filtered\nUNION ALL SELECT '2. Estimated (Story Points > 0)', COUNT(*) FROM filtered WHERE story_points > 0\nUNION ALL SELECT '3. Assigned to Sprint', COUNT(*) FROM filtered WHERE sprint != 'Backlog'\nUNION ALL SELECT '4. Active or Completed', COUNT(*) FROM filtered WHERE status_category IN ('In Progress', 'Done')\nUNION ALL SELECT '5. Done / Resolved', COUNT(*) FROM filtered WHERE status_category = 'Done'",
+      "mapping": {
+        "xField": "stage",
+        "yFields": [
+          "issues"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 18,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Funnel visualization of Agile Delivery Pipeline Progression."
+    },
+    {
+      "id": "jira-12-sankey-workflow",
+      "title": "Epic -> Workflow Status Allocation Flow",
+      "type": "sankey",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  parent_summary AS source,\n  status AS target,\n  COUNT(*) AS issues\nFROM filtered\nGROUP BY parent_summary, status\nORDER BY issues DESC\nLIMIT 25",
+      "mapping": {
+        "xField": "source",
+        "yField": "target",
+        "valueField": "issues"
+      },
+      "layout": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Sankey visualization of Epic -> Workflow Status Allocation Flow."
+    },
+    {
+      "id": "jira-13-tree-hierarchy",
+      "title": "Team -> Epic -> Issue Hierarchy Tree",
+      "type": "tree",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  team,\n  parent_summary AS epic,\n  issue_key || ': ' || LEFT(summary, 32) AS ticket,\n  GREATEST(CAST(story_points AS INTEGER), 1) AS weight\nFROM filtered\nORDER BY created_ts DESC\nLIMIT 50",
+      "mapping": {
+        "rootName": "Delivery",
+        "orient": "LR",
+        "edgeShape": "curve"
+      },
+      "layout": {
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Tree visualization of Team -> Epic -> Issue Hierarchy Tree."
+    },
+    {
+      "id": "jira-14-scatter-points-effort",
+      "title": "Story Points vs Estimated Hours (Size = AI Contribution %)",
+      "type": "bubble",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  story_points,\n  ROUND(orig_est_hrs, 1) AS estimated_hrs,\n  GREATEST(ai_pct, 10) AS ai_contribution,\n  issue_key || ' (' || status || ')' AS issue_label\nFROM filtered\nWHERE story_points > 0 OR orig_est_hrs > 0\nLIMIT 150",
+      "mapping": {
+        "xField": "story_points",
+        "yFields": [
+          "estimated_hrs"
+        ],
+        "valueField": "ai_contribution",
+        "labelField": "issue_label"
+      },
+      "layout": {
+        "x": 0,
+        "y": 29,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Bubble visualization of Story Points vs Estimated Hours (Size = AI Contribution %)."
+    },
+    {
+      "id": "jira-15-heatmap-activity",
+      "title": "Engineering Ticket Activity Heatmap (Day x Hour)",
+      "type": "heatmap",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  strftime(created_ts, '%a') AS day_of_week,\n  strftime(created_ts, '%H') AS hour_of_day,\n  COUNT(*) AS tickets\nFROM filtered\nWHERE created_ts IS NOT NULL\nGROUP BY strftime(created_ts, '%a'), strftime(created_ts, '%H')",
+      "mapping": {
+        "xField": "day_of_week",
+        "yField": "hour_of_day",
+        "valueField": "tickets"
+      },
+      "layout": {
+        "x": 6,
+        "y": 29,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Heatmap visualization of Engineering Ticket Activity Heatmap (Day x Hour)."
+    },
+    {
+      "id": "jira-16-table-issues",
+      "title": "Jira Issues, Estimates & AI Contribution Ledger",
+      "type": "table",
+      "sql": "WITH base AS (\n  SELECT\n    \"Summary\" AS summary,\n    \"Issue key\" AS issue_key,\n    \"Issue Type\" AS issue_type,\n    \"Status\" AS status,\n    \"Status category\" AS status_category,\n    \"Project key\" AS project_key,\n    \"Project name\" AS project_name,\n    \"Priority\" AS priority,\n    \"Resolution\" AS resolution,\n    COALESCE(NULLIF(CAST(\"Assignee\" AS VARCHAR), ''), 'Unassigned') AS assignee,\n    COALESCE(NULLIF(CAST(\"Reporter\" AS VARCHAR), ''), 'Unknown') AS reporter,\n    COALESCE(\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Created\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Created\" AS TIMESTAMP)\n    ) AS created_ts,\n    COALESCE(\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Updated\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Updated\" AS TIMESTAMP)\n    ) AS updated_ts,\n    COALESCE(\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Resolved\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Resolved\" AS TIMESTAMP)\n    ) AS resolved_ts,\n    COALESCE(\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%y %I:%M %p'),\n      try_strptime(CAST(\"Due date\" AS VARCHAR), '%d/%b/%Y %I:%M %p'),\n      try_cast(\"Due date\" AS TIMESTAMP)\n    ) AS due_ts,\n    COALESCE(try_cast(\"Original estimate\" AS DOUBLE), 0) / 3600.0 AS orig_est_hrs,\n    COALESCE(try_cast(\"Remaining Estimate\" AS DOUBLE), 0) / 3600.0 AS rem_est_hrs,\n    COALESCE(try_cast(\"Time Spent\" AS DOUBLE), 0) / 3600.0 AS time_spent_hrs,\n    COALESCE(try_cast(\"Custom field (Story Points)\" AS DOUBLE), try_cast(\"Custom field (Story point estimate)\" AS DOUBLE), 0) AS story_points,\n    COALESCE(NULLIF(CAST(\"Custom field (Team)\" AS VARCHAR), ''), 'Unassigned') AS team,\n    COALESCE(NULLIF(CAST(\"Custom field (Owning_Team)\" AS VARCHAR), ''), 'Unassigned') AS owning_team,\n    COALESCE(NULLIF(CAST(\"Custom field (Story Type)\" AS VARCHAR), ''), CAST(\"Issue Type\" AS VARCHAR)) AS story_type,\n    COALESCE(NULLIF(CAST(\"Custom field (AI-Assisted)\" AS VARCHAR), ''), 'No') AS ai_assisted,\n    COALESCE(try_cast(\"Custom field (AI % - Contribution)\" AS DOUBLE), 0) AS ai_pct,\n    COALESCE(NULLIF(CAST(\"Custom field (AI Usage type)\" AS VARCHAR), ''), 'None') AS ai_usage_type,\n    COALESCE(NULLIF(CAST(\"Sprint\" AS VARCHAR), ''), 'Backlog') AS sprint,\n    COALESCE(NULLIF(CAST(\"Parent key\" AS VARCHAR), ''), 'No Epic') AS parent_key,\n    COALESCE(NULLIF(CAST(\"Parent summary\" AS VARCHAR), ''), 'Standalone') AS parent_summary,\n    COALESCE(NULLIF(CAST(\"Fix versions\" AS VARCHAR), ''), 'Unscheduled') AS fix_version,\n    COALESCE(NULLIF(CAST(\"Labels\" AS VARCHAR), ''), 'None') AS primary_label\n  FROM jira_export\n),\nfiltered AS (\n  SELECT\n    *,\n    CASE\n      WHEN resolved_ts IS NOT NULL AND created_ts IS NOT NULL\n      THEN ROUND(EXTRACT(EPOCH FROM (resolved_ts - created_ts)) / 3600.0, 1)\n      ELSE NULL\n    END AS cycle_time_hrs\n  FROM base\n  WHERE $__timeFilter(created_ts)\n    AND ('{{project_key}}' = 'ALL' OR project_key = '{{project_key}}')\n    AND ('{{team}}' = 'ALL' OR team = '{{team}}')\n    AND ('{{sprint}}' = 'ALL' OR sprint = '{{sprint}}')\n    AND ('{{assignee}}' = 'ALL' OR assignee = '{{assignee}}')\n    AND ('{{status_category}}' = 'ALL' OR status_category = '{{status_category}}')\n)\nSELECT\n  issue_key,\n  issue_type,\n  status,\n  priority,\n  parent_summary AS epic,\n  sprint,\n  assignee,\n  story_points,\n  ROUND(orig_est_hrs, 1) AS est_hrs,\n  ROUND(time_spent_hrs, 1) AS logged_hrs,\n  ai_assisted,\n  ai_pct,\n  ai_usage_type,\n  created_ts,\n  due_ts,\n  summary\nFROM filtered\nORDER BY created_ts DESC\nLIMIT {{limit}}",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
+      "description": "Detailed tabular breakdown for Jira Issues, Estimates & AI Contribution Ledger."
+    }
+  ]
+}

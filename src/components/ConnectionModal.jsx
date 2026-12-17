@@ -233,7 +233,7 @@ export default function ConnectionModal({ isOpen, onClose }) {
         ? {
             storageMode: newDuckStorageMode,
             dbName: newDuckDbName.trim() || "livy_local.duckdb",
-            database: "main",
+            database: "default",
           }
         : { url: newUrl.trim() }),
       ...(isDorisType

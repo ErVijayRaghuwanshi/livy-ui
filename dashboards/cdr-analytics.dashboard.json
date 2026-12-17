@@ -35,7 +35,8 @@
         "h": 3,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Key metric summary showing Total CDR Events."
     },
     {
       "id": "cdr-kpi-callers",
@@ -56,7 +57,8 @@
         "h": 3,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Key metric summary showing Unique Callers."
     },
     {
       "id": "cdr-kpi-duration",
@@ -77,7 +79,8 @@
         "h": 3,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Key metric summary showing Avg Call Duration (sec)."
     },
     {
       "id": "cdr-grade-gauge-sla",
@@ -100,7 +103,8 @@
         "h": 3,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Grade_gauge visualization of Answer SLA Grade (%)."
     },
     {
       "id": "cdr-area-daily-trend",
@@ -114,14 +118,19 @@
       },
       "mapping": {
         "xField": "call_date",
-        "yFields": ["answered", "missed", "failed"]
+        "yFields": [
+          "answered",
+          "missed",
+          "failed"
+        ]
       },
       "layout": {
         "w": 6,
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Area visualization of Daily CDR Volume by Status."
     },
     {
       "id": "cdr-ring-gauge-status",
@@ -135,14 +144,17 @@
       },
       "mapping": {
         "xField": "status",
-        "yFields": ["share_pct"]
+        "yFields": [
+          "share_pct"
+        ]
       },
       "layout": {
         "w": 3,
         "h": 5,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Ring_gauge visualization of Call Status Share (Ring Gauge)."
     },
     {
       "id": "cdr-pie-call-type",
@@ -156,14 +168,17 @@
       },
       "mapping": {
         "xField": "call_type",
-        "yFields": ["total_calls"]
+        "yFields": [
+          "total_calls"
+        ]
       },
       "layout": {
         "w": 3,
         "h": 5,
         "colSpan": 1,
         "rowSpan": 1
-      }
+      },
+      "description": "Pie visualization of Traffic Share by Call Type."
     },
     {
       "id": "cdr-stacked-mno-status",
@@ -177,14 +192,19 @@
       },
       "mapping": {
         "xField": "caller_mno",
-        "yFields": ["answered", "missed", "failed"]
+        "yFields": [
+          "answered",
+          "missed",
+          "failed"
+        ]
       },
       "layout": {
         "w": 6,
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Stacked_bar visualization of Operator (MNO) Volume by Status."
     },
     {
       "id": "cdr-hbar-city",
@@ -198,14 +218,17 @@
       },
       "mapping": {
         "xField": "city",
-        "yFields": ["total_calls"]
+        "yFields": [
+          "total_calls"
+        ]
       },
       "layout": {
         "w": 6,
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Horizontal_bar visualization of CDR Volume by City."
     },
     {
       "id": "cdr-tree-network",
@@ -227,7 +250,8 @@
         "h": 6,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Tree visualization of City -> Operator -> Call Type Tree."
     },
     {
       "id": "cdr-radial-tree-status",
@@ -247,7 +271,8 @@
         "h": 6,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Radial_tree visualization of Radial Network Hierarchy (City -> MNO -> Status)."
     },
     {
       "id": "cdr-geo-cities",
@@ -270,7 +295,8 @@
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Geographic visualization of City Traffic Geo Distribution."
     },
     {
       "id": "cdr-sankey-mno-city",
@@ -292,7 +318,8 @@
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Sankey visualization of Operator -> City Traffic Flow."
     },
     {
       "id": "cdr-heatmap-day-hour",
@@ -314,7 +341,8 @@
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Heatmap visualization of Call Volume Heatmap (Day x Hour)."
     },
     {
       "id": "cdr-bar-top-bts",
@@ -328,14 +356,18 @@
       },
       "mapping": {
         "xField": "bts_id",
-        "yFields": ["total_calls", "failed_calls"]
+        "yFields": [
+          "total_calls",
+          "failed_calls"
+        ]
       },
       "layout": {
         "w": 6,
         "h": 5,
         "colSpan": 2,
         "rowSpan": 1
-      }
+      },
+      "description": "Bar visualization of Top 10 Busiest BTS Towers."
     },
     {
       "id": "cdr-calendar-daily",
@@ -356,7 +388,8 @@
         "h": 5,
         "colSpan": 4,
         "rowSpan": 1
-      }
+      },
+      "description": "Calendar visualization of Daily CDR Activity Calendar."
     },
     {
       "id": "cdr-table-recent",
@@ -374,7 +407,8 @@
         "h": 7,
         "colSpan": 4,
         "rowSpan": 2
-      }
+      },
+      "description": "Detailed tabular breakdown for Recent CDR Records."
     }
   ]
 }

@@ -14,6 +14,7 @@ function getParser(dialect = "spark") {
     case "hive":
       if (!hiveParser) hiveParser = new HiveSQL();
       return hiveParser;
+    case "doris":
     case "mysql":
       if (!mysqlParser) mysqlParser = new MySQL();
       return mysqlParser;
@@ -29,9 +30,9 @@ function getParser(dialect = "spark") {
   }
 }
 
-// Fast LRU validation cache to prevent redundant re-parsing of identical queries
-let lastValidationKey = "";
-let lastValidationResult = null;
+// Multi-entry LRU validation cache so switching to Lineage or across tabs is instant
+const VALIDATION_CACHE_MAX = 200;
+const validationCache = new Map();
 
 /**
  * Masks query template placeholders ($var, ${var}, {{var}}, :var, @var) outside strings/comments
@@ -48,7 +49,7 @@ export function maskPlaceholdersForValidation(sql) {
     return sql;
   }
 
-  const pattern = /('(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/)|(\{\{\s*__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\)\s*\}\}|\$__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\))|(\$\{[\w.-]+\}|\{\{[\s\S]*?\}\}|\$[a-zA-Z0-9_]+|:[a-zA-Z0-9_]+|@[a-zA-Z0-9_]+)/g;
+  const pattern = /('(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/|::[a-zA-Z_][a-zA-Z0-9_]*)|(\{\{\s*__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\)\s*\}\}|\$__(?:timeFilter|unixEpochFilter|unixEpochMillisFilter|dateFilter)\([^)]*\))|(\$\{[\w.-]+\}|\{\{[\s\S]*?\}\}|\$[a-zA-Z0-9_]+|:[a-zA-Z0-9_]+|@[a-zA-Z0-9_]+)/g;
 
   return sql.replace(pattern, (match, literal, timeMacro, placeholder) => {
     if (literal) return match;
@@ -59,6 +60,43 @@ export function maskPlaceholdersForValidation(sql) {
     if (!placeholder) return match;
     return "_" + "x".repeat(Math.max(0, placeholder.length - 1));
   });
+}
+
+/**
+ * Masks DuckDB-specific SQL syntax (TRY_CAST, DOUBLE, STRING, HUGEINT, etc.)
+ * into PostgreSQL-compatible equivalents of identical length so PostgreSQL grammar
+ * does not report false-positive syntax errors on valid DuckDB queries.
+ */
+export function maskDuckDbSqlForValidation(sql) {
+  if (!sql) return "";
+  if (!/\b(?:TRY_CAST|DOUBLE|STRING|TINYINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|BLOB|DATETIME)\b/i.test(sql)) {
+    return sql;
+  }
+  let result = sql.replace(/\bTRY_CAST\s*\(/gi, (m) => "CAST" + " ".repeat(m.length - 5) + "(");
+  result = result.replace(
+    /(\bAS\s+|::\s*)(DOUBLE|STRING|TINYINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|BLOB|DATETIME)\b/gi,
+    (m, prefix, typeName) => {
+      const upper = typeName.toUpperCase();
+      const map = {
+        DOUBLE: "FLOAT8",
+        STRING: "TEXT",
+        TINYINT: "INT2",
+        HUGEINT: "INT8",
+        UTINYINT: "INT2",
+        USMALLINT: "INT4",
+        UINTEGER: "INT8",
+        UBIGINT: "NUMERIC",
+        BLOB: "BYTEA",
+        DATETIME: "TIMESTAMP",
+      };
+      const replacement = map[upper] || typeName;
+      if (replacement.length <= typeName.length) {
+        return prefix + replacement + " ".repeat(typeName.length - replacement.length);
+      }
+      return prefix + replacement;
+    }
+  );
+  return result;
 }
 
 /**
@@ -184,19 +222,22 @@ export function validateSql(sql, dialect = "spark") {
 
   // Fast cache hit
   const cacheKey = `${dialect}:${sql}`;
-  if (cacheKey === lastValidationKey && lastValidationResult) {
-    return lastValidationResult;
+  if (validationCache.has(cacheKey)) {
+    return validationCache.get(cacheKey);
   }
 
   try {
-    const isDorisDialect = dialect.toLowerCase() === "mysql";
-    const isDuckDBDialect = dialect.toLowerCase() === "duckdb";
+    const d = dialect.toLowerCase();
+    const isDorisDialect = d === "mysql" || d === "doris";
+    const isDuckDBDialect = d === "duckdb";
     const parser = getParser(dialect);
 
-    // Apply placeholder masking + Doris extension masking
+    // Apply placeholder masking + Doris / DuckDB extension masking
     let preparedSql = maskPlaceholdersForValidation(sql);
     if (isDorisDialect) {
       preparedSql = maskDorisSqlForValidation(preparedSql);
+    } else if (isDuckDBDialect) {
+      preparedSql = maskDuckDbSqlForValidation(preparedSql);
     }
 
     const rawErrors = parser.validate(preparedSql) || [];
@@ -239,8 +280,11 @@ export function validateSql(sql, dialect = "spark") {
       errors,
     };
 
-    lastValidationKey = cacheKey;
-    lastValidationResult = finalResult;
+    if (validationCache.size >= VALIDATION_CACHE_MAX) {
+      const oldestKey = validationCache.keys().next().value;
+      if (oldestKey !== undefined) validationCache.delete(oldestKey);
+    }
+    validationCache.set(cacheKey, finalResult);
 
     return finalResult;
   } catch (err) {

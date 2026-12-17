@@ -8,7 +8,7 @@
     "engine": "duckdb",
     "overrideWidgets": true,
     "hostId": null,
-    "database": ""
+    "database": "dashboard"
   },
   "timeRange": {
     "preset": "all",
@@ -27,225 +27,411 @@
       "type": "markdown",
       "sql": "",
       "markdown": "### All 24 Visualization Panels on DuckDB\n- **Source Table**: `sales_analytics` (uploaded from `notebooks/sales_analytics.csv`, 180 orders across 90 days).\n- **Interactive Controls**: Use the **Time Range** picker (`7d`, `30d`, `90d`, `All`) and `region` / `status` / `segment` parameters above to slice every panel live in-browser.",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
       "mapping": {},
-      "layout": { "colSpan": 4, "rowSpan": 1 }
+      "layout": {
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Overview and guidance notes for DuckDB In-Browser Showcase."
     },
     {
       "id": "sales-kpi-revenue",
       "title": "Total Revenue",
       "type": "kpi",
       "sql": "SELECT ROUND(SUM(revenue), 2) AS total_revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "valueField": "total_revenue", "format": "currency" },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "valueField": "total_revenue",
+        "format": "currency"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Key metric summary showing Total Revenue."
     },
     {
       "id": "sales-kpi-profit",
       "title": "Total Profit",
       "type": "kpi",
       "sql": "SELECT ROUND(SUM(profit), 2) AS total_profit\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "valueField": "total_profit", "format": "currency" },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "valueField": "total_profit",
+        "format": "currency"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Key metric summary showing Total Profit."
     },
     {
       "id": "sales-gauge-sla",
       "title": "SLA Compliance (Gauge)",
       "type": "gauge",
       "sql": "SELECT ROUND(AVG(sla_pct), 1) AS avg_sla_pct\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "valueField": "avg_sla_pct", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "valueField": "avg_sla_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Gauge visualization of SLA Compliance (Gauge)."
     },
     {
       "id": "sales-grade-gauge",
       "title": "Completion Health Grade",
       "type": "grade_gauge",
       "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS completion_pct\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "valueField": "completion_pct", "min": 0, "max": 100, "suffix": "%" },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "valueField": "completion_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Grade_gauge visualization of Completion Health Grade."
     },
     {
       "id": "sales-line-trend",
       "title": "Daily Revenue & Profit (Line)",
       "type": "line",
       "sql": "SELECT CAST(order_date AS VARCHAR) AS order_date,\n       ROUND(SUM(revenue), 2) AS revenue,\n       ROUND(SUM(profit), 2) AS profit\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY order_date\nORDER BY order_date",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "order_date", "yFields": ["revenue", "profit"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "order_date",
+        "yFields": [
+          "revenue",
+          "profit"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Line visualization of Daily Revenue & Profit (Line)."
     },
     {
       "id": "sales-area-segment",
       "title": "Daily Revenue by Segment (Area)",
       "type": "area",
       "sql": "SELECT CAST(order_date AS VARCHAR) AS order_date,\n       ROUND(SUM(CASE WHEN customer_segment = 'Enterprise' THEN revenue ELSE 0 END), 2) AS enterprise,\n       ROUND(SUM(CASE WHEN customer_segment = 'Mid-Market' THEN revenue ELSE 0 END), 2) AS mid_market,\n       ROUND(SUM(CASE WHEN customer_segment = 'SMB' THEN revenue ELSE 0 END), 2) AS smb\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY order_date\nORDER BY order_date",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "order_date", "yFields": ["enterprise", "mid_market", "smb"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "order_date",
+        "yFields": [
+          "enterprise",
+          "mid_market",
+          "smb"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Area visualization of Daily Revenue by Segment (Area)."
     },
     {
       "id": "sales-bar-category",
       "title": "Revenue & Profit by Category (Bar)",
       "type": "bar",
       "sql": "SELECT category,\n       ROUND(SUM(revenue), 2) AS revenue,\n       ROUND(SUM(profit), 2) AS profit\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY category\nORDER BY revenue DESC",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "category", "yFields": ["revenue", "profit"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "revenue",
+          "profit"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Bar visualization of Revenue & Profit by Category (Bar)."
     },
     {
       "id": "sales-stacked-bar-region",
       "title": "Region × Segment Revenue (Stacked Bar)",
       "type": "stacked_bar",
       "sql": "SELECT region,\n       ROUND(SUM(CASE WHEN customer_segment = 'Enterprise' THEN revenue ELSE 0 END), 2) AS enterprise,\n       ROUND(SUM(CASE WHEN customer_segment = 'Mid-Market' THEN revenue ELSE 0 END), 2) AS mid_market,\n       ROUND(SUM(CASE WHEN customer_segment = 'SMB' THEN revenue ELSE 0 END), 2) AS smb\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY region\nORDER BY region",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "region", "yFields": ["enterprise", "mid_market", "smb"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "region",
+        "yFields": [
+          "enterprise",
+          "mid_market",
+          "smb"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Stacked_bar visualization of Region × Segment Revenue (Stacked Bar)."
     },
     {
       "id": "sales-hbar-product",
       "title": "Top Products by Profit (Horizontal Bar)",
       "type": "horizontal_bar",
       "sql": "SELECT product, ROUND(SUM(profit), 2) AS profit\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY product\nORDER BY profit DESC",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "product", "yFields": ["profit"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "product",
+        "yFields": [
+          "profit"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Horizontal_bar visualization of Top Products by Profit (Horizontal Bar)."
     },
     {
       "id": "sales-pie-channel",
       "title": "Channel Revenue Share (Donut / Pie)",
       "type": "pie",
       "sql": "SELECT channel, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY channel\nORDER BY revenue DESC",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "labelField": "channel", "valueField": "revenue" },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "labelField": "channel",
+        "valueField": "revenue"
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Pie visualization of Channel Revenue Share (Donut / Pie)."
     },
     {
       "id": "sales-ring-gauge",
       "title": "Status Mix (Ring Gauge)",
       "type": "ring_gauge",
       "sql": "SELECT status,\n       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS share_pct\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY status\nORDER BY share_pct DESC",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "status", "yFields": ["share_pct"] },
-      "layout": { "colSpan": 1, "rowSpan": 1 }
+      "mapping": {
+        "xField": "status",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Ring_gauge visualization of Status Mix (Ring Gauge)."
     },
     {
       "id": "sales-treemap-subcat",
       "title": "Category Revenue Breakdown (Treemap)",
       "type": "treemap",
       "sql": "SELECT sub_category AS category, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY sub_category\nORDER BY revenue DESC",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "category", "yFields": ["revenue"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "revenue"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Treemap visualization of Category Revenue Breakdown (Treemap)."
     },
     {
       "id": "sales-radar-segments",
       "title": "Segment Scorecard (Radar)",
       "type": "radar",
       "sql": "SELECT 'CSAT (x20)' AS dimension,\n       ROUND(AVG(CASE WHEN customer_segment = 'Enterprise' THEN csat_score * 20 END), 1) AS enterprise_score,\n       ROUND(AVG(CASE WHEN customer_segment = 'SMB' THEN csat_score * 20 END), 1) AS smb_score\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nUNION ALL\nSELECT 'SLA %' AS dimension,\n       ROUND(AVG(CASE WHEN customer_segment = 'Enterprise' THEN sla_pct END), 1),\n       ROUND(AVG(CASE WHEN customer_segment = 'SMB' THEN sla_pct END), 1)\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nUNION ALL\nSELECT 'Margin %' AS dimension,\n       ROUND(100.0 * SUM(CASE WHEN customer_segment = 'Enterprise' THEN profit ELSE 0 END) / NULLIF(SUM(CASE WHEN customer_segment = 'Enterprise' THEN revenue ELSE 0 END), 0), 1),\n       ROUND(100.0 * SUM(CASE WHEN customer_segment = 'SMB' THEN profit ELSE 0 END) / NULLIF(SUM(CASE WHEN customer_segment = 'SMB' THEN revenue ELSE 0 END), 0), 1)\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nUNION ALL\nSELECT 'Completion %' AS dimension,\n       ROUND(100.0 * SUM(CASE WHEN customer_segment = 'Enterprise' AND status = 'Completed' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN customer_segment = 'Enterprise' THEN 1 ELSE 0 END), 0), 1),\n       ROUND(100.0 * SUM(CASE WHEN customer_segment = 'SMB' AND status = 'Completed' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN customer_segment = 'SMB' THEN 1 ELSE 0 END), 0), 1)\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nUNION ALL\nSELECT 'Low Discount %' AS dimension,\n       ROUND(100.0 - AVG(CASE WHEN customer_segment = 'Enterprise' THEN discount_pct END), 1),\n       ROUND(100.0 - AVG(CASE WHEN customer_segment = 'SMB' THEN discount_pct END), 1)\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "dimension", "yFields": ["enterprise_score", "smb_score"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "dimension",
+        "yFields": [
+          "enterprise_score",
+          "smb_score"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Radar visualization of Segment Scorecard (Radar)."
     },
     {
       "id": "sales-heatmap-dow-hour",
       "title": "Orders by Day × Hour (Heatmap)",
       "type": "heatmap",
       "sql": "SELECT day_of_week,\n       CAST(order_hour AS VARCHAR) || ':00' AS hour_of_day,\n       COUNT(*) AS orders\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY day_of_week, order_hour",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "day_of_week", "yField": "hour_of_day", "valueField": "orders" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "day_of_week",
+        "yField": "hour_of_day",
+        "valueField": "orders"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Heatmap visualization of Orders by Day × Hour (Heatmap)."
     },
     {
       "id": "sales-calendar-orders",
       "title": "Daily Order Activity (Calendar Heatmap)",
       "type": "calendar",
       "sql": "SELECT CAST(order_date AS VARCHAR) AS order_date, COUNT(*) AS orders\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY order_date\nORDER BY order_date",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "order_date", "valueField": "orders" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "order_date",
+        "valueField": "orders"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Calendar visualization of Daily Order Activity (Calendar Heatmap)."
     },
     {
       "id": "sales-scatter-price-profit",
       "title": "Unit Price vs Profit (Scatter)",
       "type": "scatter",
       "sql": "SELECT product,\n       ROUND(AVG(unit_price), 2) AS avg_price,\n       ROUND(AVG(profit), 2) AS avg_profit,\n       SUM(quantity) AS total_qty\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY product",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "avg_price", "yFields": ["avg_profit"], "valueField": "total_qty", "labelField": "product" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "avg_price",
+        "yFields": [
+          "avg_profit"
+        ],
+        "valueField": "total_qty",
+        "labelField": "product"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Scatter visualization of Unit Price vs Profit (Scatter)."
     },
     {
       "id": "sales-bubble-discount",
       "title": "Discount vs Revenue by Channel (Bubble)",
       "type": "bubble",
       "sql": "SELECT channel || ' · ' || category AS label,\n       ROUND(AVG(discount_pct), 1) AS avg_discount,\n       ROUND(SUM(revenue), 2) AS total_revenue,\n       SUM(quantity) AS total_qty\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY channel, category",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "avg_discount", "yFields": ["total_revenue"], "valueField": "total_qty", "labelField": "label" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "avg_discount",
+        "yFields": [
+          "total_revenue"
+        ],
+        "valueField": "total_qty",
+        "labelField": "label"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Bubble visualization of Discount vs Revenue by Channel (Bubble)."
     },
     {
       "id": "sales-funnel-stages",
       "title": "Pipeline Conversion (Funnel)",
       "type": "funnel",
       "sql": "SELECT funnel_stage AS stage,\n       COUNT(*) AS orders\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY funnel_stage\nORDER BY CASE funnel_stage\n  WHEN 'Visit' THEN 1\n  WHEN 'Trial' THEN 2\n  WHEN 'Qualified' THEN 3\n  WHEN 'Proposal' THEN 4\n  ELSE 5 END",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "stage", "yFields": ["orders"] },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "stage",
+        "yFields": [
+          "orders"
+        ]
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Funnel visualization of Pipeline Conversion (Funnel)."
     },
     {
       "id": "sales-sankey-flow",
       "title": "Channel → Category → Segment (Sankey)",
       "type": "sankey",
       "sql": "SELECT channel AS source, category AS target, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nGROUP BY channel, category\nUNION ALL\nSELECT category AS source, customer_segment AS target, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\nGROUP BY category, customer_segment",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "source", "yField": "target", "valueField": "revenue" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "source",
+        "yField": "target",
+        "valueField": "revenue"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Sankey visualization of Channel → Category → Segment (Sankey)."
     },
     {
       "id": "sales-graph-reps",
       "title": "Sales Rep ↔ Category Network (Graph)",
       "type": "graph",
       "sql": "SELECT sales_rep AS src, category AS tgt, ROUND(SUM(revenue), 2) AS weight\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY sales_rep, category",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "src", "yField": "tgt", "valueField": "weight" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "src",
+        "yField": "tgt",
+        "valueField": "weight"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Graph visualization of Sales Rep ↔ Category Network (Graph)."
     },
     {
       "id": "sales-tree-geo",
       "title": "Region → Country → City (Tree)",
       "type": "tree",
       "sql": "SELECT region, country, city, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY region, country, city",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Global Sales", "orient": "LR", "edgeShape": "curve" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "rootName": "Global Sales",
+        "orient": "LR",
+        "edgeShape": "curve"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Tree visualization of Region → Country → City (Tree)."
     },
     {
       "id": "sales-radial-tree",
       "title": "Category → Sub-Category → Product (Radial Tree)",
       "type": "radial_tree",
       "sql": "SELECT category, sub_category, product, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY category, sub_category, product",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "rootName": "Product Catalog" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "rootName": "Product Catalog"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Radial_tree visualization of Category → Sub-Category → Product (Radial Tree)."
     },
     {
       "id": "sales-geo-map",
       "title": "Global City Revenue (Geo Map)",
       "type": "geo_map",
       "sql": "SELECT city, ROUND(AVG(latitude), 4) AS lat, ROUND(AVG(longitude), 4) AS lon, ROUND(SUM(revenue), 2) AS revenue\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nGROUP BY city",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
-      "mapping": { "xField": "lon", "yField": "lat", "valueField": "revenue", "labelField": "city" },
-      "layout": { "colSpan": 2, "rowSpan": 1 }
+      "mapping": {
+        "xField": "lon",
+        "yField": "lat",
+        "valueField": "revenue",
+        "labelField": "city"
+      },
+      "layout": {
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Geographic visualization of Global City Revenue (Geo Map)."
     },
     {
       "id": "sales-top-orders",
       "title": "Recent & Top Orders (Data Table)",
       "type": "table",
       "sql": "SELECT order_id, CAST(order_date AS VARCHAR) AS order_date, region, country, city, category, product, sales_rep, customer_segment, channel, funnel_stage, status, csat_score, sla_pct, discount_pct, revenue, profit\nFROM sales_analytics\nWHERE $__timeFilter(order_date, date)\n  AND ('{{region}}' = 'ALL' OR region = '{{region}}')\n  AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n  AND ('{{segment}}' = 'ALL' OR customer_segment = '{{segment}}')\nORDER BY revenue DESC\nLIMIT 25",
-      "compute": { "engine": "duckdb", "hostId": null, "database": "" },
       "mapping": {},
-      "layout": { "colSpan": 4, "rowSpan": 1 }
+      "layout": {
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Detailed tabular breakdown for Recent & Top Orders (Data Table)."
     }
   ]
 }

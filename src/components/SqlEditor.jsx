@@ -22,6 +22,8 @@ import { DORIS_DATA_TYPES } from "../utils/doris-data-types-data";
 import { DORIS_SQL_KEYWORDS } from "../utils/doris-keywords-data";
 import { DORIS_FUNCTIONS_DATA } from "../utils/doris-functions-data";
 import { DORIS_SQL_SNIPPETS } from "../utils/doris-snippets-data";
+import { POSTGRES_FUNCTIONS_DATA, POSTGRES_SQL_KEYWORDS, DUCKDB_SQL_SNIPPETS } from "../utils/postgres-functions-data";
+import { getSqlDialectOverride } from "../utils/sqlLanguageProviders";
 import { useToast } from "./Toast";
 import { addHistoryEntry } from "./QueryHistory";
 import { useSettings } from "../context/SettingsContext";
@@ -196,7 +198,10 @@ function getSqlContext(model, position) {
   return 'any';
 }
 
-function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
+function registerSqlProviders(monaco, schemaDataRef, isDorisRef, isDuckDBRef) {
+  if (typeof window !== "undefined") {
+    window.__livySqlProvidersRegistered = true;
+  }
   // Filter named functions
   const sparkNamedFunctions = SPARK_FUNCTIONS_DATA.filter((f) =>
     /^[a-z_]/i.test(f.name)
@@ -204,9 +209,13 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
   const dorisNamedFunctions = DORIS_FUNCTIONS_DATA.filter((f) =>
     /^[a-z_]/i.test(f.name)
   );
+  const postgresNamedFunctions = POSTGRES_FUNCTIONS_DATA.filter((f) =>
+    /^[a-z_]/i.test(f.name)
+  );
 
   const uniqueSparkKeywords = Array.from(new Set(SPARK_SQL_KEYWORDS));
   const uniqueDorisKeywords = Array.from(new Set(DORIS_SQL_KEYWORDS));
+  const uniquePostgresKeywords = Array.from(new Set(POSTGRES_SQL_KEYWORDS));
 
   // Fast O(1) lookup sets for in-document word extraction
   const sparkKeywordsSet = new Set(uniqueSparkKeywords.map((k) => k.toUpperCase()));
@@ -220,6 +229,9 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
   );
   const sparkFunctionsMap = new Map(
     sparkNamedFunctions.map((fn) => [fn.name.toLowerCase(), fn])
+  );
+  const postgresFunctionsMap = new Map(
+    postgresNamedFunctions.map((fn) => [fn.name.toLowerCase(), fn])
   );
   const dorisDataTypesMap = new Map(
     DORIS_DATA_TYPES.map((dt) => [dt.name.toLowerCase(), dt])
@@ -250,6 +262,31 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
     },
     sortText: "2_" + fn.name.toLowerCase(),
   }));
+
+  const postgresFunctionSuggestionsBase = postgresNamedFunctions.map((fn) => ({
+    label: fn.name,
+    kind: monaco.languages.CompletionItemKind.Function,
+    insertText: fn.name.includes("(") ? fn.name : fn.name + "($0)",
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    detail: `[DuckDB / Postgres ${fn.category}] ${fn.usage}`,
+    documentation: {
+      value: `**${fn.name}** (${fn.category})\n\n\`${fn.usage}\`\n\n${fn.description}${fn.example ? `\n\n*Example:*\n\`\`\`sql\n${fn.example}\n\`\`\`` : ""}`,
+    },
+    sortText: "2_" + fn.name.toLowerCase(),
+  }));
+
+  const postgresKeywordSuggestionsBase = uniquePostgresKeywords.map((kw) => ({
+    label: kw,
+    kind: monaco.languages.CompletionItemKind.Keyword,
+    insertText: kw,
+    detail: "PostgreSQL / DuckDB Keyword",
+    sortText: "1_" + kw.toLowerCase(),
+  }));
+
+  const postgresStaticSuggestions = [
+    ...postgresKeywordSuggestionsBase,
+    ...postgresFunctionSuggestionsBase,
+  ];
 
   const dorisDataTypeSuggestionsBase = DORIS_DATA_TYPES.map((dt) => ({
     label: dt.name,
@@ -330,12 +367,25 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
     sortText: "4_snippet_" + snippet.label.toLowerCase(),
   }));
 
+  const duckdbSnippetSuggestionsBase = DUCKDB_SQL_SNIPPETS.map((snippet) => ({
+    label: snippet.label,
+    kind: monaco.languages.CompletionItemKind.Snippet,
+    insertText: snippet.insertText,
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    detail: "🦆 DuckDB SQL Template",
+    documentation: formatSnippetDoc(snippet, "DuckDB"),
+    filterText: createFilterText(snippet),
+    sortText: "4_snippet_" + snippet.label.toLowerCase(),
+  }));
+
   // Completion provider for functions, data types, keywords, snippets, and schema
   const completionProvider = monaco.languages.registerCompletionItemProvider("sql", {
     triggerCharacters: ["."],
     provideCompletionItems: (model, position, completionContext) => {
       try {
-        const isDoris = isDorisRef?.current ?? false;
+        const override = getSqlDialectOverride();
+        const isDoris = override ? (override === "doris" || override === "mysql") : (isDorisRef?.current ?? false);
+        const isDuckDB = override ? (override === "duckdb" || override === "postgresql" || override === "postgres") : (isDuckDBRef?.current ?? false);
         const lineContent = model.getLineContent(position.lineNumber);
         const textBeforeCursor = lineContent.substring(0, position.column - 1);
         const trimmedBefore = textBeforeCursor.trimEnd();
@@ -356,7 +406,11 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
         const sqlContext = getSqlContext(model, position);
 
         // Snippet suggestions based on active compute with seamless prefix deduplication
-        const activeSnippetBases = isDoris ? dorisSnippetSuggestionsBase : sparkSnippetSuggestionsBase;
+        const activeSnippetBases = isDoris
+          ? dorisSnippetSuggestionsBase
+          : isDuckDB
+          ? duckdbSnippetSuggestionsBase
+          : sparkSnippetSuggestionsBase;
         let snippetSuggestions = activeSnippetBases.map((snip) => ({
           ...snip,
           range,
@@ -502,7 +556,11 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
 
       // Combine suggestions: Schema (0_) -> Compute Syntax (1_, 2_, 3_) -> Snippets (4_) -> Doc Words (5_)
       // Always bind the fresh position range to static items so Monaco never mutates base templates or invalidates suggestions across queries
-      const staticBases = isDoris ? dorisStaticSuggestions : sparkStaticSuggestions;
+      const staticBases = isDoris
+        ? dorisStaticSuggestions
+        : isDuckDB
+        ? postgresStaticSuggestions
+        : sparkStaticSuggestions;
       const staticSyntaxSuggestions = staticBases.map((item) => ({
         ...item,
         range,
@@ -538,7 +596,9 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
   // Hover provider for functions & data types
   const hoverProvider = monaco.languages.registerHoverProvider("sql", {
     provideHover: (model, position) => {
-      const isDoris = isDorisRef?.current ?? false;
+      const override = getSqlDialectOverride();
+      const isDoris = override ? (override === "doris" || override === "mysql") : (isDorisRef?.current ?? false);
+      const isDuckDB = override ? (override === "duckdb" || override === "postgresql" || override === "postgres") : (isDuckDBRef?.current ?? false);
       const word = model.getWordAtPosition(position);
       if (!word) return null;
       const term = word.word.toLowerCase();
@@ -578,6 +638,25 @@ function registerSqlProviders(monaco, schemaDataRef, isDorisRef) {
               { value: `\`\`\`sql\n${dtMatch.syntax}\n\`\`\`` },
               { value: `**Size:** ${dtMatch.size} | **Range:** ${dtMatch.range}\n\n${dtMatch.description}` },
               { value: `*Example:*\n\`\`\`sql\n${dtMatch.example}\n\`\`\`` },
+            ],
+          };
+        }
+      } else if (isDuckDB) {
+        // PostgreSQL / DuckDB Mode: Check PostgreSQL/DuckDB Functions (O(1) Map lookup)
+        const pgMatch = postgresFunctionsMap.get(term);
+        if (pgMatch) {
+          return {
+            range: new monaco.Range(
+              position.lineNumber,
+              word.startColumn,
+              position.lineNumber,
+              word.endColumn
+            ),
+            contents: [
+              { value: `**${pgMatch.name}** — *PostgreSQL / DuckDB ${pgMatch.category} Function*` },
+              { value: `\`\`\`sql\n${pgMatch.usage}\n\`\`\`` },
+              { value: pgMatch.description },
+              ...(pgMatch.example ? [{ value: `*Example:*\n\`\`\`sql\n${pgMatch.example}\n\`\`\`` }] : []),
             ],
           };
         }
@@ -1050,7 +1129,7 @@ function expandEmmetAtCursor(editor, monacoInstance) {
   }
 }
 
-function expandSqlSnippetAtCursor(editor, monacoInstance, isDorisRef) {
+function expandSqlSnippetAtCursor(editor, monacoInstance, isDorisRef, isDuckDBRef) {
   if (!editor || !monacoInstance) return false;
   const pos = editor.getPosition();
   const model = editor.getModel();
@@ -1068,7 +1147,12 @@ function expandSqlSnippetAtCursor(editor, monacoInstance, isDorisRef) {
   const tokenStartCol = pos.column - match[0].length;
 
   const isDoris = isDorisRef?.current ?? false;
-  const snippets = isDoris ? DORIS_SQL_SNIPPETS : SPARK_SQL_SNIPPETS;
+  const isDuckDB = isDuckDBRef?.current ?? false;
+  const snippets = isDoris
+    ? DORIS_SQL_SNIPPETS
+    : isDuckDB
+    ? DUCKDB_SQL_SNIPPETS
+    : SPARK_SQL_SNIPPETS;
 
   // 1. Direct label match
   let matchedSnippet = snippets.find((s) => s.label.toLowerCase() === token);
@@ -2181,7 +2265,7 @@ const SqlEditor = forwardRef(function SqlEditor({
   useEffect(() => {
     if (!monacoInstance) return;
 
-    const sqlProviders = registerSqlProviders(monacoInstance, schemaDataRef, isDorisRef);
+    const sqlProviders = registerSqlProviders(monacoInstance, schemaDataRef, isDorisRef, isDuckDBRef);
     const markdownProviders = registerMarkdownProviders(monacoInstance);
 
     return () => {
@@ -2339,7 +2423,7 @@ const SqlEditor = forwardRef(function SqlEditor({
         // 3. If editing a SQL file, attempt SQL snippet expansion on Tab
         const isSqlFile = isSqlFileName(activeName) || editor.getModel()?.getLanguageId() === "sql";
         if (isSqlFile) {
-          const expanded = expandSqlSnippetAtCursor(editor, monaco, isDorisRef);
+          const expanded = expandSqlSnippetAtCursor(editor, monaco, isDorisRef, isDuckDBRef);
           if (expanded) return;
         }
 

@@ -244,15 +244,54 @@ export async function initDuckDB(config = {}) {
 
       dbInstance = db;
 
+      try {
+        const initConn = await db.connect();
+        try {
+          await initConn.query('CREATE SCHEMA IF NOT EXISTS "default"');
+          await initConn.query('SET schema = \'default\'');
+        } finally {
+          await initConn.close();
+        }
+      } catch (schemaErr) {
+        console.warn("[DuckDB] Failed to initialize default schema:", schemaErr);
+      }
+
       // Restore any persisted uploaded data files from IndexedDB
       const persisted = await getAllPersistedFilesFromIDB();
       for (const rec of persisted) {
         try {
+          const recSchema = rec.database || "default";
+          if (storageMode === "opfs" && rec.tableName) {
+            const checkConn = await db.connect();
+            let alreadyInOpfs = false;
+            try {
+              const chk = await checkConn.query(
+                `SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_schema = '${String(recSchema).replace(/'/g, "''")}' AND table_name = '${String(rec.tableName).replace(/'/g, "''")}'`
+              );
+              alreadyInOpfs = Number(chk.toArray()[0]?.cnt ?? 0) > 0;
+            } finally {
+              await checkConn.close();
+            }
+            if (alreadyInOpfs) {
+              mountedFiles.set(rec.virtualPath, {
+                virtualPath: rec.virtualPath,
+                name: rec.name,
+                format: rec.format,
+                size: rec.size,
+                tableName: rec.tableName,
+                database: recSchema,
+                registeredTables: rec.registeredTables || [rec.tableName],
+                registeredAt: rec.registeredAt,
+              });
+              continue;
+            }
+          }
           await mountIntoDbInstance(db, {
             name: rec.name,
             buffer: rec.buffer,
             registerTable: true,
             tableName: rec.tableName,
+            database: recSchema,
           });
         } catch (restoreErr) {
           console.warn(`[DuckDB] Failed to restore "${rec.name}" from IndexedDB:`, restoreErr);
@@ -308,12 +347,20 @@ export async function executeDuckDBQuery({
 
   try {
     const cleanDb = String(database || "").trim();
-    if (cleanDb && cleanDb !== "main" && cleanDb !== "memory") {
-      try {
-        await conn.query(`USE "${cleanDb.replace(/"/g, '""')}"`);
-      } catch {
-        // Ignore if schema/catalog does not exist yet
+    const targetSchema =
+      cleanDb && cleanDb !== "memory" && cleanDb !== "main" ? cleanDb : "default";
+    const safeSchema = targetSchema.replace(/"/g, '""');
+    try {
+      if (targetSchema !== "default") {
+        await conn.query('CREATE SCHEMA IF NOT EXISTS "default"');
       }
+      await conn.query(`CREATE SCHEMA IF NOT EXISTS "${safeSchema}"`);
+      await conn.query(`SET schema = '${targetSchema.replace(/'/g, "''")}'`);
+      const searchPath =
+        targetSchema === "default" ? "default,main" : `${targetSchema},default,main`;
+      await conn.query(`SET search_path = '${searchPath.replace(/'/g, "''")}'`);
+    } catch (schemaErr) {
+      console.warn("[DuckDB] Schema/search_path switch warning:", schemaErr);
     }
 
     // Yield a frame so the UI loading spinner paints immediately
@@ -372,18 +419,28 @@ export async function testDuckDBConnection(config = {}) {
 export async function getDuckDBDatabases(config = {}) {
   const res = await executeDuckDBQuery({
     ...config,
-    sql: "SELECT DISTINCT schema_name FROM information_schema.schemata WHERE catalog_name NOT IN ('system', 'temp') AND schema_name NOT IN ('pg_catalog', 'information_schema') ORDER BY schema_name",
+    sql: `SELECT s.schema_name,
+                 COUNT(t.table_name) AS tbl_count
+          FROM information_schema.schemata s
+          LEFT JOIN information_schema.tables t
+            ON t.table_catalog = s.catalog_name AND t.table_schema = s.schema_name
+          WHERE s.catalog_name NOT IN ('system', 'temp')
+            AND s.schema_name NOT IN ('pg_catalog', 'information_schema')
+          GROUP BY s.schema_name
+          ORDER BY CASE WHEN s.schema_name = 'default' THEN 0 ELSE 1 END, s.schema_name`,
   });
   const rows = res.data?.["application/json"]?.data || [];
-  const names = Array.from(new Set(rows.map((r) => r.schema_name).filter(Boolean)));
-  return names.length > 0 ? names : ["main"];
+  const names = rows
+    .filter((r) => r.schema_name && (r.schema_name !== "main" || Number(r.tbl_count) > 0))
+    .map((r) => r.schema_name);
+  return names.length > 0 ? Array.from(new Set(names)) : ["default"];
 }
 
 /**
  * Lists tables and views in a given DuckDB schema.
  */
-export async function getDuckDBTables(schema = "main", config = {}) {
-  const safeSchema = String(schema || "main").replace(/'/g, "''");
+export async function getDuckDBTables(schema = "default", config = {}) {
+  const safeSchema = String(schema || "default").replace(/'/g, "''");
   const res = await executeDuckDBQuery({
     ...config,
     sql: `SELECT DISTINCT table_name FROM information_schema.tables WHERE table_catalog NOT IN ('system', 'temp') AND table_schema = '${safeSchema}' ORDER BY table_name`,
@@ -395,8 +452,8 @@ export async function getDuckDBTables(schema = "main", config = {}) {
 /**
  * Lists columns and data types for a DuckDB table.
  */
-export async function getDuckDBColumns(schema = "main", table, config = {}) {
-  const safeSchema = String(schema || "main").replace(/'/g, "''");
+export async function getDuckDBColumns(schema = "default", table, config = {}) {
+  const safeSchema = String(schema || "default").replace(/'/g, "''");
   const safeTable = String(table || "").replace(/'/g, "''");
   const res = await executeDuckDBQuery({
     ...config,
@@ -447,10 +504,75 @@ export function buildStarterQueryForDataFile(fileName = "", tableName = null) {
   }
 }
 
+async function upsertTableFromSourceSql(
+  conn,
+  schemaName,
+  tableName,
+  sourceSelectSql,
+  uploadMode = "replace",
+  mergeKey = ""
+) {
+  const safeSchema = String(schemaName || "default").replace(/"/g, '""');
+  const qualified = `"${safeSchema}"."${tableName}"`;
+  const cleanKey = String(mergeKey || "").trim();
+  if (uploadMode !== "merge" || !cleanKey) {
+    await conn.query(`CREATE OR REPLACE TABLE ${qualified} AS ${sourceSelectSql}`);
+    return;
+  }
+
+  const stageTable = `__stage_${tableName}_${Date.now()}`;
+  const safeKey = cleanKey.replace(/"/g, '""');
+  await conn.query(`CREATE OR REPLACE TEMP TABLE "${stageTable}" AS ${sourceSelectSql}`);
+  try {
+    const existsRes = await conn.query(
+      `SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_schema = '${String(schemaName || "default").replace(/'/g, "''")}' AND table_name = '${tableName.replace(/'/g, "''")}'`
+    );
+    const existsArr = existsRes.toArray();
+    const exists = Number(existsArr[0]?.cnt ?? 0) > 0;
+    if (!exists) {
+      await conn.query(`CREATE TABLE ${qualified} AS SELECT * FROM "${stageTable}"`);
+    } else {
+      await conn.query(
+        `DELETE FROM ${qualified} WHERE "${safeKey}" IN (SELECT DISTINCT "${safeKey}" FROM "${stageTable}")`
+      );
+      const targetDesc = await conn.query(`DESCRIBE ${qualified}`);
+      const stageDesc = await conn.query(`DESCRIBE "${stageTable}"`);
+      const existingCols = new Set(
+        targetDesc.toArray().map((r) => String(r.column_name || ""))
+      );
+      for (const r of stageDesc.toArray()) {
+        const colName = String(r.column_name || "");
+        const colType = String(r.column_type || "VARCHAR");
+        if (colName && !existingCols.has(colName)) {
+          await conn.query(
+            `ALTER TABLE ${qualified} ADD COLUMN IF NOT EXISTS "${colName.replace(/"/g, '""')}" ${colType}`
+          );
+        }
+      }
+      await conn.query(`INSERT INTO ${qualified} BY NAME SELECT * FROM "${stageTable}"`);
+    }
+  } finally {
+    await conn.query(`DROP TABLE IF EXISTS "${stageTable}"`);
+  }
+}
+
 async function mountIntoDbInstance(
   db,
-  { name, file = null, fileHandle = null, buffer = null, registerTable = false, tableName = null } = {}
+  {
+    name,
+    file = null,
+    fileHandle = null,
+    buffer = null,
+    registerTable = false,
+    tableName = null,
+    database = "default",
+    uploadMode = "replace",
+    mergeKey = "",
+  } = {}
 ) {
+  const cleanSchema = String(database || "").trim();
+  const targetSchema = cleanSchema && cleanSchema !== "memory" ? cleanSchema : "default";
+  const safeSchema = targetSchema.replace(/"/g, '""');
   const fileName = name || file?.name || fileHandle?.name || "dataset.csv";
   const format = getDataFileFormat(fileName);
   const virtualPath = fileName;
@@ -473,6 +595,8 @@ async function mountIntoDbInstance(
     const workbook = XLSX.read(persistedBuffer, { type: "array" });
     const conn = await db.connect();
     try {
+      await conn.query(`CREATE SCHEMA IF NOT EXISTS "${safeSchema}"`);
+      await conn.query(`SET schema = '${targetSchema.replace(/'/g, "''")}'`);
       for (let i = 0; i < workbook.SheetNames.length; i++) {
         const sheetName = workbook.SheetNames[i];
         const sheet = workbook.Sheets[sheetName];
@@ -484,8 +608,13 @@ async function mountIntoDbInstance(
         if (jsonRows.length > 0) {
           const jsonFile = `${sheetTable}.json`;
           await db.registerFileText(jsonFile, JSON.stringify(jsonRows));
-          await conn.query(
-            `CREATE OR REPLACE TABLE "${sheetTable}" AS SELECT * FROM read_json_auto('${jsonFile.replace(/'/g, "''")}')`
+          await upsertTableFromSourceSql(
+            conn,
+            targetSchema,
+            sheetTable,
+            `SELECT * FROM read_json_auto('${jsonFile.replace(/'/g, "''")}')`,
+            uploadMode,
+            mergeKey
           );
           registeredTables.push(sheetTable);
         }
@@ -521,12 +650,21 @@ async function mountIntoDbInstance(
     if (registerTable) {
       const conn = await db.connect();
       try {
+        await conn.query(`CREATE SCHEMA IF NOT EXISTS "${safeSchema}"`);
+        await conn.query(`SET schema = '${targetSchema.replace(/'/g, "''")}'`);
         const safePath = virtualPath.replace(/'/g, "''");
         let readerExpr = `read_csv_auto('${safePath}')`;
         if (format === "parquet") readerExpr = `read_parquet('${safePath}')`;
         else if (format === "json") readerExpr = `read_json_auto('${safePath}')`;
 
-        await conn.query(`CREATE OR REPLACE TABLE "${targetTable}" AS SELECT * FROM ${readerExpr}`);
+        await upsertTableFromSourceSql(
+          conn,
+          targetSchema,
+          targetTable,
+          `SELECT * FROM ${readerExpr}`,
+          uploadMode,
+          mergeKey
+        );
         registeredTables.push(targetTable);
       } finally {
         await conn.close();
@@ -540,6 +678,7 @@ async function mountIntoDbInstance(
     format,
     size: resolvedFile?.size ?? persistedBuffer?.byteLength ?? 0,
     tableName: registeredTables[0] || (registerTable ? targetTable : null),
+    database: targetSchema,
     registeredTables,
     registeredAt: new Date().toISOString(),
   };
@@ -559,6 +698,9 @@ export async function mountDataFileInDuckDB({
   registerTable = true,
   persist = false,
   tableName = null,
+  database = "default",
+  uploadMode = "replace",
+  mergeKey = "",
   storageMode = "memory",
   dbName = "livy_local.duckdb",
 } = {}) {
@@ -570,13 +712,44 @@ export async function mountDataFileInDuckDB({
     buffer,
     registerTable,
     tableName,
+    database,
+    uploadMode,
+    mergeKey,
   });
 
   if (persist && persistedBuffer) {
-    await savePersistedFileToIDB({
-      ...meta,
-      buffer: persistedBuffer,
-    });
+    if (uploadMode === "merge" && meta.tableName) {
+      try {
+        const schemaStr = String(meta.database || "default").replace(/"/g, '""');
+        const tblStr = String(meta.tableName).replace(/"/g, '""');
+        const snapPath = `__persist_${meta.database || "default"}_${meta.tableName}.parquet`;
+        const conn = await db.connect();
+        try {
+          await conn.query(
+            `COPY "${schemaStr}"."${tblStr}" TO '${snapPath.replace(/'/g, "''")}' (FORMAT PARQUET)`
+          );
+        } finally {
+          await conn.close();
+        }
+        const snapBuf = await db.copyFileToBuffer(snapPath);
+        await savePersistedFileToIDB({
+          ...meta,
+          virtualPath: `${meta.database || "default"}.${meta.tableName}`,
+          name: `${meta.tableName}.parquet`,
+          format: "parquet",
+          size: snapBuf.byteLength,
+          buffer: snapBuf.buffer,
+        });
+      } catch (snapErr) {
+        console.warn("[DuckDB] Failed to snapshot merged table to IndexedDB:", snapErr);
+        await savePersistedFileToIDB({ ...meta, buffer: persistedBuffer });
+      }
+    } else {
+      await savePersistedFileToIDB({
+        ...meta,
+        buffer: persistedBuffer,
+      });
+    }
   }
 
   return meta;

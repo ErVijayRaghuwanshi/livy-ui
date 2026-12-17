@@ -74,10 +74,37 @@ export function AiProvider({ children, editorRef }) {
   // Attached context chips (@file, @table, @editor, @result, @cluster)
   const [attachedContexts, setAttachedContexts] = useState([]);
   const dismissedFileIdRef = useRef(null);
+  const [workspaceCtx, setWorkspaceCtx] = useState(() => {
+    try {
+      return {
+        workspaceMode: localStorage.getItem("livy-workspace-mode") || "sql",
+        selectedDashboardId: localStorage.getItem("livy-selected-dashboard-id") || null,
+      };
+    } catch {
+      return { workspaceMode: "sql", selectedDashboardId: null };
+    }
+  });
 
-  // Auto-attach currently active editor file (VS Code Copilot behavior)
   useEffect(() => {
-    const active = sqlFiles?.activeFile;
+    const onWorkspaceChanged = (e) => {
+      if (e?.detail) {
+        setWorkspaceCtx({
+          workspaceMode: e.detail.workspaceMode || "sql",
+          selectedDashboardId: e.detail.selectedDashboardId || null,
+        });
+      }
+    };
+    window.addEventListener("livy-workspace-context-changed", onWorkspaceChanged);
+    return () => window.removeEventListener("livy-workspace-context-changed", onWorkspaceChanged);
+  }, []);
+
+  // Auto-attach currently active editor file or active dashboard JSON (VS Code Copilot behavior)
+  useEffect(() => {
+    const activeDashboard =
+      workspaceCtx.workspaceMode === "dashboards" && workspaceCtx.selectedDashboardId
+        ? (sqlFiles?.files || []).find((f) => f.id === workspaceCtx.selectedDashboardId)
+        : null;
+    const active = activeDashboard || sqlFiles?.activeFile;
     if (!active || !active.id || active.id === "settings" || active.isSpecial) {
       return;
     }
@@ -112,7 +139,13 @@ export function AiProvider({ children, editorRef }) {
         ...filtered,
       ];
     });
-  }, [sqlFiles?.activeFile?.id, sqlFiles?.activeFile?.name]);
+  }, [
+    sqlFiles?.activeFile?.id,
+    sqlFiles?.activeFile?.name,
+    sqlFiles?.files,
+    workspaceCtx.workspaceMode,
+    workspaceCtx.selectedDashboardId,
+  ]);
 
   const addAttachedContext = useCallback((item) => {
     if (!item || !item.id) return;
@@ -188,7 +221,7 @@ export function AiProvider({ children, editorRef }) {
       ? "doris"
       : (sqlFiles?.activeFile?.engine || (sqlFiles?.dorisMode ? "doris" : "spark"));
     const initialDb = livyContext?.isDuckDB
-      ? (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "main")
+      ? (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "default")
       : livyContext?.isDoris
       ? (livyContext?.activeHost?.database || settings["doris.defaultDatabase"] || schemaContext?.databases?.[0] || "")
       : (livyContext?.activeHost?.database || schemaContext?.databases?.[0] || "default");
@@ -347,7 +380,7 @@ export function AiProvider({ children, editorRef }) {
         const activeDb =
           livyContext?.activeHost?.database ||
           schemaContext?.databases?.[0] ||
-          (livyContext?.isDuckDB ? "main" : livyContext?.isDoris ? "" : "default");
+          (livyContext?.isDuckDB ? "default" : livyContext?.isDoris ? "" : "default");
         const tableSchema = schemaContext?.columns?.[`${activeDb}.${tableName}`] || schemaContext?.schemas?.[activeDb]?.[tableName];
         if (Array.isArray(tableSchema) && tableSchema.length > 0) {
           const cols = tableSchema.map((c) => `${c.name || c.COLUMN_NAME} (${c.type || c.DATA_TYPE})`).join(", ");
@@ -376,7 +409,7 @@ export function AiProvider({ children, editorRef }) {
         const activeDb =
           livyContext?.activeHost?.database ||
           schemaContext?.databases?.[0] ||
-          (livyContext?.isDuckDB ? "main" : livyContext?.isDoris ? "" : "default");
+          (livyContext?.isDuckDB ? "default" : livyContext?.isDoris ? "" : "default");
         sections.push(
           `### Pinned Cluster Context:\nEngine: ${activeEngine}\nDatabase: ${activeDb || "N/A"}\nHost: ${livyContext?.activeHost?.url || (activeEngine === "duckdb" ? "in-browser://duckdb-wasm" : "N/A")}`
         );
