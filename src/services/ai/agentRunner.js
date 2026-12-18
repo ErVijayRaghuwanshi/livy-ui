@@ -138,7 +138,7 @@ export async function runAgentConversation({
   }
 
   let iteration = 0;
-  const maxIterations = 4;
+  const maxIterations = 10;
   let finalContent = "";
   let finalReasoning = "";
   const allToolResults = [];
@@ -367,6 +367,36 @@ export async function runAgentConversation({
 
     // Intermediate separation in UI stream
     onChunk?.("\n\n");
+  }
+
+  // If the loop hit maxIterations without producing any final text, run one tool-free synthesis turn
+  if (!finalContent.trim() && !signal?.aborted) {
+    try {
+      const synthResult = await streamUnifiedChat({
+        ...modelConfig,
+        messages: [
+          ...conversationMessages,
+          {
+            role: "user",
+            content:
+              "Summarize the results of the tool calls above and clearly respond to the user (or explain next steps).",
+          },
+        ],
+        tools: null,
+        onChunk: (chunk) => {
+          onChunk?.(chunk);
+        },
+        onReasoningChunk: (rChunk) => {
+          onReasoningChunk?.(rChunk);
+        },
+        signal,
+      });
+      if (synthResult?.content) {
+        finalContent = synthResult.content;
+      }
+    } catch {
+      // ignore synthesis fallback error
+    }
   }
 
   // Extract 1-click Action Cards from the final SQL blocks

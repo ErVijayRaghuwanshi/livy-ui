@@ -32,7 +32,25 @@ export default function DashboardsWorkspace({
     }
   });
   const [search, setSearch] = useState("");
-  const [showWelcome, setShowWelcome] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      return localStorage.getItem("livy-dashboards-show-welcome") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("livy-dashboards-show-welcome", String(showWelcome));
+    } catch {}
+  }, [showWelcome]);
+
+  useEffect(() => {
+    const onExternalSelect = () => setShowWelcome(false);
+    window.addEventListener("livy-select-dashboard", onExternalSelect);
+    return () => window.removeEventListener("livy-select-dashboard", onExternalSelect);
+  }, []);
 
   useEffect(() => {
     try {
@@ -93,6 +111,7 @@ export default function DashboardsWorkspace({
       open: false,
     });
     if (created?.id) {
+      setShowWelcome(false);
       onSelectDashboard?.(created.id);
     }
   };
@@ -126,6 +145,7 @@ export default function DashboardsWorkspace({
         open: false,
       });
       if (created?.id) {
+        setShowWelcome(false);
         onSelectDashboard?.(created.id);
       }
     } catch {
@@ -333,7 +353,10 @@ export default function DashboardsWorkspace({
             }}
             onSelectDashboard={handleSelectDashboard}
             onCreateDashboard={handleCreate}
-            onCloseDashboard={() => setShowWelcome(true)}
+            onCloseDashboard={() => {
+              setShowWelcome(true);
+              onSelectDashboard?.(null);
+            }}
             onOpenInSqlEditor={onOpenInSqlEditor}
           />
         ) : (

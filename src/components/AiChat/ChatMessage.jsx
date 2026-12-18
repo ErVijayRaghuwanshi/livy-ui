@@ -313,7 +313,10 @@ function extractSuggestions(text) {
     // Pattern 2: Bulleted or numbered direct questions / actions: * Do you want to see what databases...
     const match2 = trimmed.match(/^(?:\d+[\.\)]|\*|-)\s+(?:(?:\*\*([^*]+)\*\*)|([^:\n]{5,120}))\??$/);
     if (match2) {
-      const rawText = (match2[1] || match2[2] || "").trim();
+      const rawText = (match2[1] || match2[2] || "")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/`([^`]+)`/g, "$1")
+        .trim();
       // Clean up common conversational prefixes and trailing question marks
       const cleaned = rawText
         .replace(/^(?:Do you want to|Would you like to|Would you like me to|Can you|Do you have a|Should I|Shall I)\s+/i, "")

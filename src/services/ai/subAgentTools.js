@@ -9,8 +9,10 @@ import {
   createDefaultDashboard,
   parseDashboardContent,
   serializeDashboardContent,
+  isNonSqlWidget,
   DASHBOARD_FILE_EXT,
 } from "../../utils/dashboardSchema";
+import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
 
 /**
  * Supervisor tool specifications (what the Main Agent can see).
@@ -157,7 +159,7 @@ export const SUPERVISOR_TOOLS = [
     function: {
       name: "create_dashboard",
       description:
-        "Creates and opens a new interactive dashboard (.dashboard.json) with SQL-backed visualization widgets (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown).",
+        "Creates and opens a new interactive dashboard (.dashboard.json) with visualization and interactive widgets (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown, file_upload, form, countdown). For 'file_upload' widgets include fileUploadConfig: { targetTable, uploadMode: 'merge'|'replace', mergeKey, autoRunDashboard: true }.",
       parameters: {
         type: "object",
         properties: {
@@ -201,15 +203,23 @@ export const SUPERVISOR_TOOLS = [
             description: "Optional target .dashboard.json filename. Defaults to active dashboard file.",
           },
           title: { type: "string", description: "Widget title." },
+          description: { type: "string", description: "Optional short description shown in the widget info tooltip." },
           type: {
             type: "string",
-            description: "Widget type (kpi, bar, line, area, pie, table, geo_map, etc.).",
+            description: "Widget type (kpi, bar, line, area, pie, table, geo_map, file_upload, form, countdown, markdown, etc.).",
           },
-          sql: { type: "string", description: "SQL query for the widget." },
+          sql: { type: "string", description: "SQL query for the widget (empty for file_upload/markdown)." },
           mapping: { type: "object", description: "Field mapping (e.g. { xField, yFields, valueField, labelField })." },
           colSpan: { type: "number", description: "Grid column span (1-4)." },
+          fileUploadConfig: {
+            type: "object",
+            description: "For 'file_upload' widgets: { targetTable, uploadMode: 'merge'|'replace', mergeKey, autoRunDashboard: true, helperText }.",
+          },
+          uploadTable: { type: "string", description: "Shorthand for fileUploadConfig.targetTable." },
+          uploadMode: { type: "string", description: "Shorthand for fileUploadConfig.uploadMode ('replace' | 'merge')." },
+          mergeKey: { type: "string", description: "Shorthand for fileUploadConfig.mergeKey." },
         },
-        required: ["title", "type", "sql"],
+        required: ["title", "type"],
       },
     },
   },
@@ -306,6 +316,23 @@ export const SUPERVISOR_TOOLS = [
           },
           widgetId: { type: "string", description: "ID of the widget to remove." },
           widgetTitle: { type: "string", description: "Title of the widget to remove (case-insensitive)." },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "test_dashboard_widgets",
+      description:
+        "Executes all SQL widgets in a .dashboard.json file against the connected engine and reports pass/fail status plus exact SQL errors for any broken widgets so you can fix them with update_dashboard_widget.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to currently selected or active dashboard.",
+          },
         },
       },
     },
@@ -1314,16 +1341,34 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
 
       const baseModel = createDefaultDashboard(args.title || fileName);
       const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
-      const normalizedWidgets = (Array.isArray(args.widgets) ? args.widgets : []).map((w, idx) => ({
-        id: w.id || `w_${Date.now()}_${idx}`,
-        title: w.title || `Widget ${idx + 1}`,
-        type: w.type || "table",
-        sql: w.sql || "",
-        markdown: w.markdown || "",
-        compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
-        mapping: w.mapping || {},
-        layout: w.layout || { colSpan: w.type === "kpi" || w.type === "gauge" ? 1 : 2, rowSpan: 1 },
-      }));
+      const normalizedWidgets = (Array.isArray(args.widgets) ? args.widgets : []).map((w, idx) => {
+        const wType = w.type === "upload" ? "file_upload" : (w.type || "table");
+        const uploadCfg =
+          wType === "file_upload"
+            ? {
+                targetTable: w.fileUploadConfig?.targetTable || w.uploadTable || "",
+                uploadMode: w.fileUploadConfig?.uploadMode || w.uploadMode || "replace",
+                mergeKey: w.fileUploadConfig?.mergeKey || w.mergeKey || "",
+                autoRunDashboard: w.fileUploadConfig?.autoRunDashboard !== false,
+                ...(w.fileUploadConfig?.helperText ? { helperText: w.fileUploadConfig.helperText } : {}),
+              }
+            : null;
+        return {
+          id: w.id || `w_${Date.now()}_${idx}`,
+          title: w.title || `Widget ${idx + 1}`,
+          ...(w.description ? { description: w.description } : {}),
+          type: wType,
+          sql: w.sql || "",
+          markdown: w.markdown || "",
+          ...(uploadCfg ? { fileUploadConfig: uploadCfg } : {}),
+          ...(w.formFields ? { formFields: w.formFields } : {}),
+          ...(w.formMode ? { formMode: w.formMode } : {}),
+          ...(w.countdownConfig ? { countdownConfig: w.countdownConfig } : {}),
+          compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+          mapping: w.mapping || {},
+          layout: w.layout || { colSpan: wType === "kpi" || wType === "gauge" ? 1 : 2, rowSpan: 1 },
+        };
+      });
 
       const nextModel = {
         ...baseModel,
@@ -1434,14 +1479,27 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const { model, error } = parseDashboardContent(targetDash.content);
       if (error) return { ok: false, error };
       const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
+      const wType = args.type === "upload" ? "file_upload" : args.type;
+      const uploadCfg =
+        wType === "file_upload"
+          ? {
+              targetTable: args.fileUploadConfig?.targetTable || args.uploadTable || "",
+              uploadMode: args.fileUploadConfig?.uploadMode || args.uploadMode || "replace",
+              mergeKey: args.fileUploadConfig?.mergeKey || args.mergeKey || "",
+              autoRunDashboard: args.fileUploadConfig?.autoRunDashboard !== false,
+              ...(args.fileUploadConfig?.helperText ? { helperText: args.fileUploadConfig.helperText } : {}),
+            }
+          : null;
       const newWidget = {
         id: `w_${Date.now()}`,
         title: args.title,
-        type: args.type,
-        sql: args.sql,
+        ...(args.description ? { description: args.description } : {}),
+        type: wType,
+        sql: args.sql || "",
+        ...(uploadCfg ? { fileUploadConfig: uploadCfg } : {}),
         compute: { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
         mapping: args.mapping || {},
-        layout: { colSpan: Number(args.colSpan) || (args.type === "kpi" ? 1 : 2), rowSpan: 1 },
+        layout: { colSpan: Number(args.colSpan) || (wType === "kpi" ? 1 : 2), rowSpan: 1 },
       };
       const updatedModel = { ...model, widgets: [...(model.widgets || []), newWidget] };
       sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
@@ -1594,6 +1652,61 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         fileName: targetDash.name,
         removedWidgetTitle: removed.title,
         widgetCount: nextWidgets.length,
+      };
+    }
+
+    case "test_dashboard_widgets": {
+      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const sqlWidgets = (model.widgets || []).filter((w) => !isNonSqlWidget(w) && w.sql?.trim());
+      const results = [];
+      let passedCount = 0;
+      let failedCount = 0;
+      for (const w of sqlWidgets) {
+        try {
+          const res = await runDashboardWidgetQuery({
+            widget: w,
+            parameters: model.parameters || {},
+            timeRange: model.timeRange || { preset: "all", from: null, to: null },
+            dashboardCompute: model.compute || null,
+            hosts: livyContext?.hosts || [],
+            activeHost: livyContext?.activeHost || null,
+            sessionId: livyContext?.sessionId ?? null,
+            sessionState: livyContext?.sessionState || null,
+          });
+          passedCount++;
+          results.push({
+            id: w.id,
+            title: w.title,
+            type: w.type,
+            ok: true,
+            rowCount: res?.rowCount ?? res?.rows?.length ?? 0,
+          });
+        } catch (err) {
+          failedCount++;
+          results.push({
+            id: w.id,
+            title: w.title,
+            type: w.type,
+            ok: false,
+            error: err?.message || "Widget query execution failed",
+          });
+        }
+      }
+      return {
+        ok: failedCount === 0,
+        fileName: targetDash.name,
+        totalSqlWidgets: sqlWidgets.length,
+        passedCount,
+        failedCount,
+        results,
       };
     }
 
