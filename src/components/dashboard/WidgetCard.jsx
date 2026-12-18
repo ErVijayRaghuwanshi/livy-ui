@@ -20,6 +20,7 @@ import { normalizeWidgetLayout, isNonSqlWidget } from "../../utils/dashboardSche
 import FormWidget from "./FormWidget";
 import FileUploadWidget from "./FileUploadWidget";
 import CountdownWidget from "./CountdownWidget";
+import ClockGaugeWidget from "./ClockGaugeWidget";
 import {
   KpiCard,
   StatCard,
@@ -81,6 +82,7 @@ export default function WidgetCard({
   onStartDrag,
   onResize,
   onRefresh,
+  onLoadMore,
   onEdit,
   onDelete,
   onDuplicate,
@@ -90,6 +92,7 @@ export default function WidgetCard({
   onOpenInSqlEditor,
   onVisibilityChange,
   parameters = {},
+  dashboardWidgets = [],
   dashboardCompute = null,
   onUpdateParameters,
   onExecuteWidgetSql,
@@ -99,6 +102,7 @@ export default function WidgetCard({
   const menuRef = useRef(null);
   const [resizeInfo, setResizeInfo] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tableFilterText, setTableFilterText] = useState("");
   const [zoomActive, setZoomActive] = useState(false);
 
   const effectiveZoomPaused = Boolean(zoomPaused) && !isMaximizedView && !zoomActive;
@@ -249,6 +253,8 @@ export default function WidgetCard({
         <FormWidget
           widget={widget}
           parameters={parameters}
+          dashboardWidgets={dashboardWidgets}
+          dashboardCompute={dashboardCompute}
           onUpdateParameters={onUpdateParameters}
           onExecuteSql={onExecuteWidgetSql}
           onRunAll={onRunAll}
@@ -265,6 +271,10 @@ export default function WidgetCard({
           onRunAll={onRunAll}
         />
       );
+    }
+
+    if (widget.type === "gauge_clock") {
+      return <ClockGaugeWidget mapping={widget.mapping} isMaximizedView={isMaximizedView} />;
     }
 
     if (error) {
@@ -485,6 +495,15 @@ export default function WidgetCard({
             mapping={widget.mapping}
             activeFilter={activeFilter}
             scrollPaused={effectiveZoomPaused}
+            rowLimit={parameters?.limit}
+            filterText={tableFilterText}
+            loadingMore={Boolean(runtimeState?.loadingMore)}
+            canLoadMore={Boolean(
+              onLoadMore &&
+                /page=\{\{\s*[a-zA-Z0-9_]+\s*\}\}/i.test(widget?.sql || "") &&
+                runtimeState?.result?.hasMore !== false
+            )}
+            onLoadMore={onLoadMore ? () => onLoadMore(widget) : undefined}
           />
         );
     }
@@ -524,7 +543,9 @@ export default function WidgetCard({
                 ? "lg:[grid-column:var(--w-col-start)/span_var(--w-col-span)] lg:[grid-row:var(--w-row-start)/span_var(--w-row-span)]"
                 : colClass
             } ${compactCards ? "p-2" : norm.h <= 2 ? "px-3 py-2" : "p-3"}`
-      } flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 transition-shadow ${
+      } flex flex-col rounded-xl border bg-(--color-bg-secondary) shadow-xs min-w-0 min-h-0 ${
+        widget.type === "form" ? "" : "overflow-hidden"
+      } transition-shadow ${
         isDragging
           ? "opacity-45 border-(--color-accent)"
           : isDragOver
@@ -563,6 +584,28 @@ export default function WidgetCard({
         </div>
 
         <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
+          {widget.type === "table" && data?.rows?.length > 0 && (
+            <div className="relative flex items-center mr-0.5">
+              <input
+                value={tableFilterText}
+                onChange={(e) => setTableFilterText(e.target.value)}
+                placeholder="Filter (regex)…"
+                title="Filter across all columns (supports Regex)"
+                className="px-2 py-0.5 pr-4 rounded bg-(--color-bg-primary) border border-(--color-border) focus:border-(--color-accent) text-[11px] text-(--color-text-primary) w-28 sm:w-36 focus:w-44 outline-none transition-all"
+              />
+              {tableFilterText && (
+                <button
+                  type="button"
+                  onClick={() => setTableFilterText("")}
+                  title="Clear filter"
+                  className="absolute right-1.5 text-[11px] text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer leading-none"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
+
           {!isNonSqlWidget(widget) && (
             <button
               type="button"
@@ -816,7 +859,13 @@ export default function WidgetCard({
         </div>
       </div>
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">{renderContent()}</div>
+      <div
+        className={`flex-1 min-w-0 min-h-0 flex flex-col ${
+          widget.type === "form" ? "overflow-visible" : "overflow-hidden"
+        }`}
+      >
+        {renderContent()}
+      </div>
 
       {/* Live Resize Badge */}
       {resizeInfo && (

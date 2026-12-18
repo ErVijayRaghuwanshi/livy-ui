@@ -50,7 +50,7 @@
         "targetTable": "jira_export",
         "targetParam": "",
         "acceptedExtensions": ".csv,.xlsx,.xls,.tsv,.parquet,.json",
-        "helperText": "Drop a full or incremental Jira CSV/Excel export — matching \"Issue key\" rows are cleanly updated in jira_export without duplicating existing issues.",
+        "helperText": "Drop a full or incremental Jira CSV/Excel export \u2014 matching \"Issue key\" rows are cleanly updated in jira_export without duplicating existing issues.",
         "autoRunDashboard": true,
         "uploadMode": "merge",
         "mergeKey": "Issue key"
@@ -468,6 +468,29 @@
         "rowSpan": 2
       },
       "description": "Detailed tabular breakdown for Jira Issues, Estimates & AI Contribution Ledger."
+    },
+    {
+      "id": "jira-17-clock-gauge",
+      "title": "System Real-Time Clock",
+      "description": "Live analog ECharts gauge clock showing current system time.",
+      "type": "gauge_clock",
+      "sql": "",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "timezone": ""
+      },
+      "layout": {
+        "x": 0,
+        "y": 41,
+        "w": 4,
+        "h": 4,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
     }
   ]
 }

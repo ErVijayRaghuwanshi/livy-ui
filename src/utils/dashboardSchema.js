@@ -115,6 +115,7 @@ export const WIDGET_TYPES = [
   { id: "gauge", label: "Radial Gauge" },
   { id: "ring_gauge", label: "Ring Gauge (Multi-Metric)" },
   { id: "grade_gauge", label: "Grade / Stage Gauge" },
+  { id: "gauge_clock", label: "Analog Clock (Gauge)" },
   { id: "radar", label: "Radar Chart" },
   { id: "heatmap", label: "Matrix Heatmap" },
   { id: "calendar", label: "Calendar Heatmap" },
@@ -132,7 +133,7 @@ export const WIDGET_TYPES = [
   { id: "file_upload", label: "File Upload (DuckDB)" },
 ];
 
-export const NON_SQL_WIDGET_TYPES = new Set(["markdown", "form", "file_upload"]);
+export const NON_SQL_WIDGET_TYPES = new Set(["markdown", "form", "file_upload", "gauge_clock"]);
 
 /**
  * Returns true if a widget or widget type does not execute a passive SQL query on refresh.
@@ -451,7 +452,8 @@ export function normalizeWidgetLayout(widget) {
       ? 2
       : widget?.type === "gauge" ||
         widget?.type === "grade_gauge" ||
-        widget?.type === "ring_gauge"
+        widget?.type === "ring_gauge" ||
+        widget?.type === "gauge_clock"
       ? 3
       : widget?.type === "table"
       ? 7

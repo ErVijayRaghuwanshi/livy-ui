@@ -155,7 +155,12 @@ function extractSelectProjections(sql = "") {
  * Parse a single widget's SQL for syntax validity (via dt-sql-parser),
  * CTEs, source tables, and output column projections.
  */
-export function parseWidgetLineage(widget, defaultDatabase = "", defaultEngine = "") {
+export function parseWidgetLineage(
+  widget,
+  defaultDatabase = "",
+  defaultEngine = "",
+  { skipValidation = false } = {}
+) {
   const sql = String(widget?.sql || "").trim();
   if (!sql || widget?.type === "markdown") {
     return {
@@ -184,14 +189,16 @@ export function parseWidgetLineage(widget, defaultDatabase = "", defaultEngine =
       : "spark";
 
   let parseError = null;
-  try {
-    const res = validateSql(sql, engine);
-    const errors = res?.errors || [];
-    if (errors.length > 0) {
-      parseError = `${errors[0].message} (line ${errors[0].startLine})`;
+  if (!skipValidation) {
+    try {
+      const res = validateSql(sql, engine);
+      const errors = res?.errors || [];
+      if (errors.length > 0) {
+        parseError = `${errors[0].message} (line ${errors[0].startLine})`;
+      }
+    } catch (err) {
+      parseError = err?.message || "SQL parse error";
     }
-  } catch (err) {
-    parseError = err?.message || "SQL parse error";
   }
 
   const ctes = extractCtes(sql);
@@ -283,6 +290,7 @@ export function buildDashboardLineageGraph(dashboardModel, catalog = {}) {
   const widgets = Array.isArray(dashboardModel?.widgets) ? dashboardModel.widgets : [];
   const tablesByDb = catalog?.tablesByDb || {};
   const columnsByKey = catalog?.columnsByKey || {};
+  const skipValidation = Boolean(catalog?.skipValidation);
 
   // Build quick lookup set of known catalog tables
   const knownTables = new Set();
@@ -331,7 +339,8 @@ export function buildDashboardLineageGraph(dashboardModel, catalog = {}) {
     const parsed = parseWidgetLineage(
       widget,
       dashboardModel?.compute?.database || "",
-      dashboardModel?.compute?.engine || ""
+      dashboardModel?.compute?.engine || "",
+      { skipValidation }
     );
     const widgetNodeId = `widget:${widget.id}`;
 

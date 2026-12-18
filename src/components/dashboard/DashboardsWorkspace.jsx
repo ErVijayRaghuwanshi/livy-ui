@@ -10,9 +10,11 @@ import {
   Download,
   Upload,
   Copy,
+  Sparkles,
 } from "lucide-react";
 import { useSqlFiles } from "../../context/SqlFilesContext";
 import { isDashboardFile } from "../../utils/dashboardSchema";
+import { serializeBenchmarkDemoDashboard } from "../../utils/demoBenchmarkDashboard";
 import DashboardView from "./DashboardView";
 
 export default function DashboardsWorkspace({
@@ -66,6 +68,22 @@ export default function DashboardsWorkspace({
     [files]
   );
 
+  const hasBenchmarkDemo = useMemo(
+    () =>
+      dashboards.some((d) => {
+        const name = String(d.name || "").toLowerCase();
+        if (name.includes("livy-ui-benchmark-showcase")) return true;
+        try {
+          const parsed = JSON.parse(d.content || "{}");
+          return parsed?.title === "Livy UI Benchmark & Widget Showcase";
+        } catch {
+          return false;
+        }
+      }),
+    [dashboards]
+  );
+  const [loadingDemo, setLoadingDemo] = useState(false);
+
   const filteredDashboards = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return dashboards;
@@ -101,6 +119,47 @@ export default function DashboardsWorkspace({
       onSelectDashboard?.(created.id);
     }
   };
+
+  const handleLoadBenchmarkDemo = async () => {
+    if (hasBenchmarkDemo || loadingDemo) return;
+    setLoadingDemo(true);
+    try {
+      const created = await addFile({
+        fileType: "dashboard",
+        name: "livy-ui-benchmark-showcase.dashboard.json",
+        content: serializeBenchmarkDemoDashboard(),
+        open: false,
+      });
+      if (created?.id) {
+        try {
+          localStorage.setItem("livy-demo-dashboard-seeded-v1", "1");
+        } catch {
+          // ignore storage errors
+        }
+        setShowWelcome(false);
+        onSelectDashboard?.(created.id);
+      }
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  // Seed a default table-free Benchmark & Widget Showcase dashboard on first visit
+  useEffect(() => {
+    if (dashboards.length > 0) return;
+    try {
+      if (localStorage.getItem("livy-demo-dashboard-seeded-v1") === "1") return;
+      localStorage.setItem("livy-demo-dashboard-seeded-v1", "1");
+    } catch {
+      return;
+    }
+    addFile({
+      fileType: "dashboard",
+      name: "livy-ui-benchmark-showcase.dashboard.json",
+      content: serializeBenchmarkDemoDashboard(),
+      open: false,
+    });
+  }, [dashboards.length, addFile]);
 
   const handleDuplicate = async (d) => {
     const base = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
@@ -395,6 +454,20 @@ export default function DashboardsWorkspace({
                   >
                     <Upload size={13} />
                     Import JSON
+                  </button>
+                  <button
+                    type="button"
+                    disabled={hasBenchmarkDemo || loadingDemo}
+                    onClick={handleLoadBenchmarkDemo}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-(--color-accent) text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-(--color-accent)/10"
+                    title={
+                      hasBenchmarkDemo
+                        ? "Benchmark Demo dashboard is already loaded"
+                        : "Create a self-contained demo dashboard showcasing all widgets & Livy UI benchmarks"
+                    }
+                  >
+                    <Sparkles size={13} />
+                    {hasBenchmarkDemo ? "Benchmark Demo Loaded" : loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
                   </button>
                   <button
                     type="button"

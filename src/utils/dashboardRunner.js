@@ -95,6 +95,35 @@ export function interpolateDashboardSql(sql = "", parameters = {}, timeRange = n
   const mergedParams = { ...builtInParams, ...(parameters && typeof parameters === "object" ? parameters : {}) };
   Object.entries(mergedParams).forEach(([key, val]) => {
     const safeKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const varRe = `(?:\\{\\{\\s*${safeKey}\\s*\\}\\}|\\$\\{${safeKey}\\}|\\$${safeKey}\\b)`;
+
+    if (Array.isArray(val)) {
+      const items = val.map((v) => String(v ?? "").trim()).filter(Boolean);
+      if (items.length === 0) {
+        result = result.replace(new RegExp(varRe, "g"), "ALL");
+        return;
+      }
+      if (items.length === 1) {
+        result = result.replace(new RegExp(varRe, "g"), items[0]);
+        return;
+      }
+      const sqlList = items.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ");
+      // Rewrite `IN ('{{key}}')` or `IN ({{key}})` -> `IN ('a', 'b')`
+      result = result.replace(
+        new RegExp(`\\bIN\\s*\\(\\s*['"]?${varRe}['"]?\\s*\\)`, "gi"),
+        `IN (${sqlList})`
+      );
+      // Rewrite `col = '{{key}}'` (not `'{{key}}' = 'ALL'`) -> `col IN ('a', 'b')`
+      result = result.replace(
+        new RegExp(`([a-zA-Z0-9_."\`]+)\\s*=\\s*['"]${varRe}['"]`, "g"),
+        (m, lhs) => `${lhs} IN (${sqlList})`
+      );
+      // Rewrite remaining `'{{key}}'` or `{{key}}`
+      result = result.replace(new RegExp(`['"]${varRe}['"]`, "g"), `'__MULTI__'`);
+      result = result.replace(new RegExp(varRe, "g"), sqlList);
+      return;
+    }
+
     const strVal = val === undefined || val === null ? "" : String(val);
     result = result.replace(new RegExp(`\\{\\{\\s*${safeKey}\\s*\\}\\}`, "g"), strVal);
     result = result.replace(new RegExp(`\\$\\{${safeKey}\\}`, "g"), strVal);
@@ -146,6 +175,17 @@ export function removeParameterFromSql(sql = "", key = "") {
   // 5. Fallback: strip any remaining raw placeholder occurrences
   out = out.replace(new RegExp(varRe, "g"), "");
   return out;
+}
+
+const DEFAULT_WIDGET_ROW_LIMIT = 500;
+const MAX_WIDGET_ROW_LIMIT = 10000;
+
+export function resolveWidgetRowLimit(parameters = {}) {
+  const parsed = Number(parameters?.limit);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_WIDGET_ROW_LIMIT;
+  }
+  return Math.min(Math.max(DEFAULT_WIDGET_ROW_LIMIT, Math.floor(parsed)), MAX_WIDGET_ROW_LIMIT);
 }
 
 /**
@@ -202,6 +242,7 @@ export async function runDashboardWidgetQuery({
     resolveHostForEngine(targetEngine, hosts, preferredHostId) || activeHost;
 
   const start = performance.now();
+  const rowLimit = resolveWidgetRowLimit(parameters);
 
   if (targetEngine === DATA_SOURCE_TYPES.DUCKDB) {
     const res = await duckdbApi.executeDuckDBQuery({
@@ -219,7 +260,7 @@ export async function runDashboardWidgetQuery({
     const rawRows = Array.isArray(payload.data) ? payload.data : [];
     return {
       fields,
-      rows: rawRows.slice(0, 500),
+      rows: rawRows.slice(0, rowLimit),
       rowCount: rawRows.length,
       executionTimeMs: Math.round(res?.elapsed || performance.now() - start),
       engine: DATA_SOURCE_TYPES.DUCKDB,
@@ -258,7 +299,7 @@ export async function runDashboardWidgetQuery({
     const payload = res?.data?.["application/json"] || {};
     const fields = Array.isArray(payload.schema?.fields) ? payload.schema.fields : [];
     const rawRows = Array.isArray(payload.data) ? payload.data : [];
-    const rows = rawRows.slice(0, 500).map((row) => {
+    const rows = rawRows.slice(0, rowLimit).map((row) => {
       if (Array.isArray(row)) {
         const obj = {};
         fields.forEach((f, idx) => {
@@ -297,7 +338,7 @@ export async function runDashboardWidgetQuery({
 
   return {
     fields,
-    rows: rows.slice(0, 500),
+    rows: rows.slice(0, rowLimit),
     rowCount: rows.length,
     executionTimeMs: Math.round(performance.now() - start),
     engine: DATA_SOURCE_TYPES.SPARK,

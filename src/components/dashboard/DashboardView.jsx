@@ -12,7 +12,7 @@ import {
   moveWidgetToGridPos,
   isNonSqlWidget,
 } from "../../utils/dashboardSchema";
-import { runDashboardWidgetQuery, removeParameterFromSql } from "../../utils/dashboardRunner";
+import { runDashboardWidgetQuery, removeParameterFromSql, resolveWidgetRowLimit } from "../../utils/dashboardRunner";
 import { getGlobalDashboardSettings, parseRefreshPresets } from "../../utils/dashboardSettings";
 import WidgetCard from "./WidgetCard";
 import WidgetEditorModal from "./WidgetEditorModal";
@@ -130,13 +130,19 @@ export default function DashboardView({
   const widgetsRef = useRef(model.widgets || []);
   widgetsRef.current = model.widgets || [];
   const prevWidgetSigMapRef = useRef({});
+  const pageTrackerRef = useRef({});
+  const runtimeRef = useRef(runtimeByWidget);
+  runtimeRef.current = runtimeByWidget;
 
   const runWidget = useCallback(
     async (widget, overrideTimeRange = null, overrideCompute = null) => {
       if (!widget || isNonSqlWidget(widget)) return;
+      const pageMatch = String(widget.sql || "").match(/page=\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/i);
+      const initPage = pageMatch ? Math.max(1, Number(paramValuesRef.current?.[pageMatch[1]]) || 1) : 1;
+      pageTrackerRef.current[widget.id] = { page: initPage, exhausted: false, loadingMore: false };
       setRuntimeByWidget((prev) => ({
         ...prev,
-        [widget.id]: { ...(prev[widget.id] || {}), loading: true, error: null },
+        [widget.id]: { ...(prev[widget.id] || {}), loading: true, loadingMore: false, error: null },
       }));
       try {
         const result = await runDashboardWidgetQuery({
@@ -151,7 +157,7 @@ export default function DashboardView({
         });
         setRuntimeByWidget((prev) => ({
           ...prev,
-          [widget.id]: { loading: false, error: null, result },
+          [widget.id]: { loading: false, loadingMore: false, error: null, result },
         }));
         setLastRefreshedAt(new Date().toLocaleTimeString());
       } catch (err) {
@@ -160,12 +166,87 @@ export default function DashboardView({
           [widget.id]: {
             ...(prev[widget.id] || {}),
             loading: false,
+            loadingMore: false,
             error: err?.message || "Query execution failed",
           },
         }));
       }
     },
     [paramValues, timeRange, model?.compute, hosts, activeHost, sessionId, sessionState]
+  );
+
+  const loadMoreWidgetRows = useCallback(
+    async (widget) => {
+      if (!widget || isNonSqlWidget(widget)) return;
+      const pageMatch = String(widget.sql || "").match(/page=\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/i);
+      if (!pageMatch) return;
+      const pageParam = pageMatch[1];
+
+      const currentRuntime = runtimeRef.current?.[widget.id];
+      const prevResult = currentRuntime?.result || widget.cachedResult;
+      const prevRows = Array.isArray(prevResult?.rows) ? prevResult.rows : [];
+      const rowLimit = resolveWidgetRowLimit(paramValuesRef.current);
+      if (prevRows.length >= rowLimit) return;
+
+      const tracker = pageTrackerRef.current[widget.id] || {
+        page: Math.max(1, Number(paramValuesRef.current?.[pageParam]) || 1),
+        exhausted: false,
+        loadingMore: false,
+      };
+      if (tracker.loadingMore || tracker.exhausted) return;
+
+      const nextPage = tracker.page + 1;
+      pageTrackerRef.current[widget.id] = { ...tracker, loadingMore: true };
+      setRuntimeByWidget((prev) => ({
+        ...prev,
+        [widget.id]: { ...(prev[widget.id] || {}), loadingMore: true },
+      }));
+
+      try {
+        const nextRes = await runDashboardWidgetQuery({
+          widget,
+          parameters: { ...paramValuesRef.current, [pageParam]: String(nextPage) },
+          timeRange,
+          dashboardCompute: activeComputeRef.current || model?.compute || null,
+          hosts,
+          activeHost,
+          sessionId,
+          sessionState,
+        });
+        const newRows = Array.isArray(nextRes?.rows) ? nextRes.rows : [];
+        const combined = [...prevRows, ...newRows].slice(0, rowLimit);
+        const exhausted = newRows.length === 0 || combined.length >= rowLimit;
+        pageTrackerRef.current[widget.id] = {
+          page: nextPage,
+          exhausted,
+          loadingMore: false,
+        };
+        setRuntimeByWidget((prev) => ({
+          ...prev,
+          [widget.id]: {
+            loading: false,
+            loadingMore: false,
+            error: null,
+            result: {
+              ...(prevResult || nextRes),
+              fields: prevResult?.fields?.length ? prevResult.fields : nextRes?.fields || [],
+              rows: combined,
+              rowCount: combined.length,
+              hasMore: !exhausted,
+              executionTimeMs: nextRes?.executionTimeMs ?? prevResult?.executionTimeMs,
+              updatedAt: nextRes?.updatedAt || new Date().toISOString(),
+            },
+          },
+        }));
+      } catch {
+        pageTrackerRef.current[widget.id] = { ...tracker, loadingMore: false };
+        setRuntimeByWidget((prev) => ({
+          ...prev,
+          [widget.id]: { ...(prev[widget.id] || {}), loadingMore: false },
+        }));
+      }
+    },
+    [timeRange, model?.compute, hosts, activeHost, sessionId, sessionState]
   );
 
   const runWidgetRef = useRef(runWidget);
@@ -888,7 +969,7 @@ export default function DashboardView({
       )}
 
       {/* Scrollable Dashboard Content */}
-      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 space-y-3">
+      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 sm:px-2.5 py-2.5 space-y-3">
       {parseError && (
         <div className="flex items-center gap-2 p-2.5 rounded-lg border border-(--color-error)/40 bg-(--color-error)/10 text-xs text-(--color-error)">
           <AlertCircle size={14} />
@@ -1153,6 +1234,7 @@ export default function DashboardView({
                 onStartDrag={handleStartPanelDrag}
                 onResize={handleResizeWidget}
                 onRefresh={runWidget}
+                onLoadMore={loadMoreWidgetRows}
                 onMove={handleMoveWidget}
                 onDuplicate={handleDuplicateWidget}
                 onMaximize={(w) => setMaximizedWidget(w)}
@@ -1168,6 +1250,7 @@ export default function DashboardView({
                   setSubTab("lineage");
                 }}
                 parameters={paramValues}
+                dashboardWidgets={resolvedWidgets}
                 dashboardCompute={model?.compute}
                 onUpdateParameters={handleBatchParamChange}
                 onExecuteWidgetSql={handleExecuteWidgetSql}
@@ -1185,7 +1268,9 @@ export default function DashboardView({
           onClick={() => setMaximizedWidget(null)}
         >
           <div
-            className="w-[96vw] h-[88vh] max-w-[1600px] flex flex-col rounded-xl shadow-2xl overflow-hidden"
+            className={`w-[96vw] h-[88vh] max-w-[1600px] flex flex-col rounded-xl shadow-2xl ${
+              maximizedWidget.type === "form" ? "overflow-visible" : "overflow-hidden"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <WidgetCard
@@ -1197,6 +1282,7 @@ export default function DashboardView({
               zoomPaused={false}
               onCloseMaximize={() => setMaximizedWidget(null)}
               onRefresh={runWidget}
+              onLoadMore={loadMoreWidgetRows}
               onEdit={(w) => {
                 setMaximizedWidget(null);
                 setEditingWidget(w);
@@ -1208,6 +1294,7 @@ export default function DashboardView({
                 setSubTab("lineage");
               }}
               parameters={paramValues}
+              dashboardWidgets={resolvedWidgets}
               dashboardCompute={model?.compute}
               onUpdateParameters={handleBatchParamChange}
               onExecuteWidgetSql={handleExecuteWidgetSql}

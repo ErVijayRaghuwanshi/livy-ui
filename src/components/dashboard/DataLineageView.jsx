@@ -16,7 +16,7 @@ import {
   WrapText,
 } from "lucide-react";
 import Editor from "@monaco-editor/react";
-import { buildDashboardLineageGraph } from "../../utils/lineageParser";
+import { buildDashboardLineageGraph, parseWidgetLineage } from "../../utils/lineageParser";
 import { useSchema } from "../../context/SchemaContext";
 import {
   ensureStandaloneSqlProviders,
@@ -89,9 +89,45 @@ export default function DataLineageView({
       buildDashboardLineageGraph(dashboardModel, {
         tablesByDb: tables || {},
         columnsByKey: columns || {},
+        skipValidation: true,
       }),
     [dashboardModel, tables, columns]
   );
+
+  const [parseErrorsById, setParseErrorsById] = useState({});
+
+  // Run SQL syntax validation asynchronously one widget per tick so initial render is instant
+  useEffect(() => {
+    let cancelled = false;
+    setParseErrorsById({});
+    const widgets = Array.isArray(dashboardModel?.widgets) ? dashboardModel.widgets : [];
+    const defaultDb = dashboardModel?.compute?.database || "";
+    const defaultEng = dashboardModel?.compute?.engine || "";
+    let idx = 0;
+
+    const step = () => {
+      if (cancelled || idx >= widgets.length) return;
+      const w = widgets[idx++];
+      if (w && w.type !== "markdown" && w.type !== "file_upload" && w.sql?.trim()) {
+        const res = parseWidgetLineage(w, defaultDb, defaultEng, { skipValidation: false });
+        if (!cancelled && res?.parseError) {
+          setParseErrorsById((prev) => ({
+            ...prev,
+            [`widget:${w.id}`]: res.parseError,
+          }));
+        }
+      }
+      if (!cancelled && idx < widgets.length) {
+        setTimeout(step, 0);
+      }
+    };
+
+    const timer = setTimeout(step, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [dashboardModel]);
 
   const positioned = useMemo(() => {
     const colX = [24, 300, 576];
@@ -112,8 +148,10 @@ export default function DataLineageView({
       const totalH = layerNodes.length * (nodeH + rowGap);
       if (totalH + 60 > maxHeight) maxHeight = totalH + 60;
       layerNodes.forEach((n, idx) => {
+        const asyncErr = parseErrorsById[n.id];
         coords.set(n.id, {
           ...n,
+          ...(asyncErr !== undefined ? { parseError: asyncErr } : {}),
           x: colX[layerIdx],
           y: 36 + idx * (nodeH + rowGap),
           w: nodeW,
@@ -128,7 +166,7 @@ export default function DataLineageView({
       width: 820,
       height: maxHeight,
     };
-  }, [graph]);
+  }, [graph, parseErrorsById]);
 
   const connectedSet = useMemo(
     () => computeConnectedSet(selectedNodeId, graph.edges),
@@ -180,9 +218,9 @@ export default function DataLineageView({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col flex-1 min-h-0 gap-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-3 text-xs">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-3 text-xs">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 font-semibold text-(--color-text-primary)">
             <GitBranch size={14} className="text-indigo-400" />
@@ -255,15 +293,15 @@ export default function DataLineageView({
         </div>
       </div>
 
-      {/* Main DAG + Inspector */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      {/* Main DAG + Inspector (independent scroll containers on desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-1 min-h-0">
         <div
           ref={canvasRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          className="lg:col-span-2 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-3 overflow-auto min-h-[340px] cursor-grab active:cursor-grabbing"
+          className="lg:col-span-2 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-3 overflow-auto min-h-[340px] lg:min-h-0 h-full cursor-grab active:cursor-grabbing"
         >
           {positioned.nodes.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-xs text-(--color-text-muted) gap-1">
@@ -410,7 +448,7 @@ export default function DataLineageView({
         </div>
 
         {/* Lineage Inspector */}
-        <div className="rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-4 space-y-3">
+        <div className="rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-4 space-y-3 overflow-y-auto min-h-[300px] lg:min-h-0 h-full">
           <div className="flex items-center justify-between border-b border-(--color-border) pb-2">
             <h3 className="text-sm font-semibold text-(--color-text-primary)">
               Lineage Inspector
@@ -508,7 +546,15 @@ export default function DataLineageView({
                   )}
                 </div>
                 {selectedNode.sql ? (
-                  <div className="h-44 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)">
+                  <div
+                    style={{
+                      height: `${Math.max(
+                        100,
+                        selectedNode.sql.split("\n").length * 18 + 24
+                      )}px`,
+                    }}
+                    className="rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)"
+                  >
                     <Editor
                       height="100%"
                       language="sql"
@@ -526,14 +572,15 @@ export default function DataLineageView({
                         readOnly: true,
                         minimap: { enabled: false },
                         fontSize: 11,
+                        lineHeight: 18,
                         lineNumbers: "on",
                         lineNumbersMinChars: 3,
                         wordWrap: sqlWordWrap ? "on" : "off",
                         scrollbar: {
                           horizontal: "auto",
-                          vertical: "auto",
+                          vertical: "hidden",
+                          alwaysConsumeMouseWheel: false,
                           horizontalScrollbarSize: 8,
-                          verticalScrollbarSize: 8,
                         },
                         folding: true,
                         scrollBeyondLastLine: false,
@@ -558,7 +605,7 @@ export default function DataLineageView({
                 {!selectedNode.projections || selectedNode.projections.length === 0 ? (
                   <div className="text-(--color-text-muted)">No columns extracted.</div>
                 ) : (
-                  <div className="space-y-1 max-h-44 overflow-y-auto">
+                  <div className="space-y-1">
                     {selectedNode.projections.map((p, idx) => (
                       <div
                         key={idx}

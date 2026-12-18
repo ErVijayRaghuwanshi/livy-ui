@@ -1018,11 +1018,16 @@ export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectF
 
   const stages = useMemo(
     () =>
-      rows.slice(0, 8).map((r) => ({
+      rows.slice(0, 10).map((r) => ({
         name: String(r[xKey] ?? ""),
         value: Math.max(0, Number(r[yKey]) || 0),
       })),
     [rows, xKey, yKey]
+  );
+
+  const maxStageVal = useMemo(
+    () => Math.max(1, ...stages.map((s) => s.value)),
+    [stages]
   );
 
   const getOption = useCallback(
@@ -1033,25 +1038,41 @@ export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectF
         backgroundColor: tokens.bgPrimary,
         borderColor: tokens.border,
         textStyle: { color: tokens.textPrimary, fontSize: 11 },
-        formatter: (p) => `${p.name}: <b>${formatNumber(p.value)}</b>`,
+        formatter: (p) => {
+          const pct = Math.round((p.value / maxStageVal) * 100);
+          return `${p.name}: <b>${formatNumber(p.value)}</b> (${pct}%)`;
+        },
       },
       series: [
         {
           type: "funnel",
           left: "8%",
-          top: 6,
-          bottom: 6,
+          top: 10,
+          bottom: 10,
           width: "84%",
-          sort: "none",
-          gap: 3,
+          minSize: "18%",
+          maxSize: "96%",
+          sort: mapping.sort || "descending",
+          gap: 4,
           label: {
             show: true,
             position: "inside",
             fontSize: 11,
+            fontWeight: 500,
             color: "#ffffff",
+            textShadowColor: "rgba(0, 0, 0, 0.45)",
+            textShadowBlur: 3,
+            overflow: "truncate",
             formatter: (p) => `${p.name} (${formatNumber(p.value)})`,
           },
-          itemStyle: { borderWidth: 0 },
+          labelLayout: { hideOverlap: true },
+          itemStyle: {
+            borderColor: tokens.bgSecondary || "transparent",
+            borderWidth: 1,
+          },
+          emphasis: {
+            label: { fontSize: 12, fontWeight: 600 },
+          },
           data: stages.map((s) => {
             const dimmed =
               activeFilter &&
@@ -1065,7 +1086,7 @@ export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectF
         },
       ],
     }),
-    [stages, activeFilter, xKey]
+    [stages, maxStageVal, activeFilter, xKey, mapping.sort]
   );
 
   if (stages.length === 0 || !xKey || !yKey) {
@@ -2387,12 +2408,23 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
   );
 }
 
-export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollPaused = false }) {
+export function MiniDataTable({
+  data,
+  mapping = {},
+  activeFilter = null,
+  scrollPaused = false,
+  rowLimit = null,
+  filterText = "",
+  loadingMore = false,
+  canLoadMore = false,
+  onLoadMore,
+}) {
   const [sortCol, setSortCol] = useState(null);
   const [sortAsc, setSortAsc] = useState(true);
-  const [filterText, setFilterText] = useState("");
   const [wrapText, setWrapText] = useState(() => Boolean(mapping?.wrapText));
   const [colWidths, setColWidths] = useState(() => ({ ...(mapping?.columnWidths || {}) }));
+  const [page, setPage] = useState(0);
+  const [showAllRows, setShowAllRows] = useState(false);
   const scrollRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(320);
@@ -2430,6 +2462,19 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
       ? Object.keys(rows[0])
       : [];
 
+  const compiledRegex = useMemo(() => {
+    const raw = filterText.trim();
+    if (!raw) return null;
+    const slashMatch = raw.match(/^\/(.+)\/([imsuy]*)$/);
+    try {
+      const pattern = slashMatch ? slashMatch[1] : raw;
+      const flags = slashMatch ? slashMatch[2] || "i" : "i";
+      return new RegExp(pattern, flags);
+    } catch {
+      return null;
+    }
+  }, [filterText]);
+
   const processedRows = useMemo(() => {
     const q = filterText.trim().toLowerCase();
     let list = rows;
@@ -2439,9 +2484,15 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
       );
     }
     if (q) {
-      list = list.filter((r) =>
-        cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q))
-      );
+      if (compiledRegex) {
+        list = list.filter((r) =>
+          cols.some((c) => compiledRegex.test(String(r[c] ?? "")))
+        );
+      } else {
+        list = list.filter((r) =>
+          cols.some((c) => String(r[c] ?? "").toLowerCase().includes(q))
+        );
+      }
     }
 
     if (sortCol) {
@@ -2458,7 +2509,7 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
       });
     }
     return list;
-  }, [rows, cols, activeFilter, filterText, sortCol, sortAsc]);
+  }, [rows, cols, activeFilter, filterText, compiledRegex, sortCol, sortAsc]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -2472,12 +2523,20 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
     return () => ro.disconnect();
   }, [cols.length, rows.length]);
 
+  const parsedLimit = Number(mapping?.pageSize ?? rowLimit);
+  const hasLimit = Number.isFinite(parsedLimit) && parsedLimit > 0;
+  const pageSize = !showAllRows && hasLimit ? Math.floor(parsedLimit) : 0;
+
+  useEffect(() => {
+    setPage(0);
+  }, [filterText, sortCol, sortAsc, activeFilter, pageSize]);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
     setScrollTop(0);
-  }, [filterText, sortCol, sortAsc, activeFilter]);
+  }, [filterText, sortCol, sortAsc, activeFilter, page]);
 
   if (cols.length === 0 || rows.length === 0) {
     return (
@@ -2488,30 +2547,50 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
   }
 
   const totalRows = processedRows.length;
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalRows / pageSize)) : 1;
+  const safePage = Math.min(page, totalPages - 1);
+  const pageStart = pageSize > 0 ? safePage * pageSize : 0;
+  const pageRows = pageSize > 0 ? processedRows.slice(pageStart, pageStart + pageSize) : processedRows;
+  const pageRowCount = pageRows.length;
+
   const visibleCount = Math.ceil((viewportHeight || 320) / TABLE_ROW_HEIGHT) + TABLE_OVERSCAN * 2;
   const startIdx = wrapText ? 0 : Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - TABLE_OVERSCAN);
-  const endIdx = wrapText ? Math.min(totalRows, 250) : Math.min(totalRows, startIdx + visibleCount);
-  const windowRows = processedRows.slice(startIdx, endIdx);
+  const endIdx = wrapText
+    ? pageSize > 0
+      ? pageRowCount
+      : Math.min(pageRowCount, 500)
+    : Math.min(pageRowCount, startIdx + visibleCount);
+  const windowRows = pageRows.slice(startIdx, endIdx);
   const topPad = wrapText ? 0 : startIdx * TABLE_ROW_HEIGHT;
-  const bottomPad = wrapText ? 0 : Math.max(0, (totalRows - endIdx) * TABLE_ROW_HEIGHT);
+  const bottomPad = wrapText ? 0 : Math.max(0, (pageRowCount - endIdx) * TABLE_ROW_HEIGHT);
 
-  const visibleStart = totalRows === 0 ? 0 : wrapText ? 1 : Math.min(totalRows, Math.floor(scrollTop / TABLE_ROW_HEIGHT) + 1);
-  const visibleEnd = totalRows === 0 ? 0 : wrapText ? endIdx : Math.min(totalRows, Math.ceil((scrollTop + (viewportHeight || 320)) / TABLE_ROW_HEIGHT));
+  const visibleStart =
+    pageRowCount === 0
+      ? 0
+      : pageStart + (wrapText ? 1 : Math.min(pageRowCount, Math.floor(scrollTop / TABLE_ROW_HEIGHT) + 1));
+  const visibleEnd =
+    pageRowCount === 0
+      ? 0
+      : pageStart +
+        (wrapText ? endIdx : Math.min(pageRowCount, Math.ceil((scrollTop + (viewportHeight || 320)) / TABLE_ROW_HEIGHT)));
   const hasCustomWidths = Object.keys(colWidths).length > 0;
 
   return (
     <div className="relative h-full min-h-0 flex flex-col">
-      {rows.length > 5 && (
-        <input
-          value={filterText}
-          onChange={(e) => setFilterText(e.target.value)}
-          placeholder="Filter…"
-          className="absolute -top-8 right-7 group-hover:right-20 z-10 px-2 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px] text-(--color-text-primary) w-28 opacity-80 focus:opacity-100 outline-none focus:border-(--color-accent) transition-all"
-        />
-      )}
       <div
         ref={scrollRef}
-        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setScrollTop(el.scrollTop);
+          if (
+            canLoadMore &&
+            !loadingMore &&
+            onLoadMore &&
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 48
+          ) {
+            onLoadMore();
+          }
+        }}
         className={`w-full flex-1 min-h-0 ${
           scrollPaused ? "overflow-x-auto overflow-y-hidden" : "overflow-auto"
         } border border-(--color-border) rounded-lg`}
@@ -2609,8 +2688,52 @@ export function MiniDataTable({ data, mapping = {}, activeFilter = null, scrollP
             Rows {visibleStart}–{visibleEnd} of {totalRows.toLocaleString()}
           </span>
           <div className="flex items-center gap-2">
+            {loadingMore && (
+              <span className="text-(--color-accent) animate-pulse">Loading more…</span>
+            )}
             {totalRows !== rows.length && (
               <span>Filtered from {rows.length.toLocaleString()}</span>
+            )}
+            {hasLimit && totalRows > Math.floor(parsedLimit) && (
+              <div className="flex items-center gap-1">
+                {!showAllRows && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={safePage === 0}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                      title="Previous page"
+                      className="px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) text-[10px] disabled:opacity-40 cursor-pointer disabled:cursor-default hover:text-(--color-text-primary)"
+                    >
+                      ‹
+                    </button>
+                    <span className="px-1">
+                      {safePage + 1}/{totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages - 1}
+                      onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                      title="Next page"
+                      className="px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) text-[10px] disabled:opacity-40 cursor-pointer disabled:cursor-default hover:text-(--color-text-primary)"
+                    >
+                      ›
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAllRows((v) => !v)}
+                  title={showAllRows ? `Paginate (${Math.floor(parsedLimit)}/page)` : "Show all rows"}
+                  className={`px-1.5 py-0.5 rounded border text-[10px] cursor-pointer transition-colors ${
+                    showAllRows
+                      ? "bg-(--color-accent)/15 border-(--color-accent)/40 text-(--color-accent)"
+                      : "bg-(--color-bg-primary) border-(--color-border) text-(--color-text-muted) hover:text-(--color-text-primary)"
+                  }`}
+                >
+                  {showAllRows ? "All" : `${Math.floor(parsedLimit)}/pg`}
+                </button>
+              </div>
             )}
             <button
               type="button"

@@ -55,6 +55,7 @@ export default function WidgetEditorModal({
   const [gaugeMin, setGaugeMin] = useState(0);
   const [gaugeMax, setGaugeMax] = useState(100);
   const [gaugeSuffix, setGaugeSuffix] = useState("%");
+  const [clockTimezone, setClockTimezone] = useState("");
 
   // Grafana-style Stat / KPI config
   const [statValueSize, setStatValueSize] = useState("xl");
@@ -79,6 +80,9 @@ export default function WidgetEditorModal({
   const [formSubmitLabel, setFormSubmitLabel] = useState("Apply Filters");
   const [formResetLabel, setFormResetLabel] = useState("Reset");
   const [formAutoRun, setFormAutoRun] = useState(true);
+  const [formColumns, setFormColumns] = useState("auto");
+  const [formButtonAlign, setFormButtonAlign] = useState("right");
+  const [formShowReset, setFormShowReset] = useState(true);
   const [formFields, setFormFields] = useState([]);
 
   // File Upload widget config
@@ -119,6 +123,7 @@ export default function WidgetEditorModal({
     setGaugeMin(widget?.mapping?.min ?? 0);
     setGaugeMax(widget?.mapping?.max ?? 100);
     setGaugeSuffix(widget?.mapping?.suffix ?? "%");
+    setClockTimezone(widget?.mapping?.timezone || "");
 
     setStatValueSize(widget?.mapping?.valueSize || "xl");
     setStatAlign(widget?.mapping?.align || "left");
@@ -150,12 +155,16 @@ export default function WidgetEditorModal({
     setFormSubmitLabel(fc.submitLabel || (fc.mode === "sql_action" ? "Submit" : "Apply Filters"));
     setFormResetLabel(fc.resetLabel || "Reset");
     setFormAutoRun(fc.autoRunDashboard !== false);
+    setFormColumns(String(fc.columns || "auto"));
+    setFormButtonAlign(fc.buttonAlign || "right");
+    setFormShowReset(fc.showReset !== false);
     setFormFields(
       Array.isArray(fc.fields)
         ? fc.fields.map((f) => ({
             name: f.name || "",
             label: f.label || "",
             inputType: f.inputType || "text",
+            colSpan: String(f.colSpan || "1"),
             defaultValue: f.defaultValue ?? "",
             optionsText: Array.isArray(f.options)
               ? f.options.map((o) => (typeof o === "object" ? o.value : o)).join(", ")
@@ -249,7 +258,10 @@ export default function WidgetEditorModal({
       ...(description.trim() ? { description: description.trim() } : { description: undefined }),
       type,
       sql:
-        type === "markdown" || type === "file_upload" || (type === "form" && formMode !== "sql_action")
+        type === "markdown" ||
+        type === "file_upload" ||
+        type === "gauge_clock" ||
+        (type === "form" && formMode !== "sql_action")
           ? ""
           : sql,
       markdown: type === "markdown" ? markdown : "",
@@ -260,15 +272,22 @@ export default function WidgetEditorModal({
               submitLabel: formSubmitLabel.trim() || "Apply",
               resetLabel: formResetLabel.trim() || "Reset",
               autoRunDashboard: formAutoRun,
+              columns: formColumns,
+              buttonAlign: formButtonAlign,
+              showReset: formShowReset,
               fields: formFields
                 .filter((f) => f.name.trim())
                 .map((f) => ({
                   name: f.name.trim(),
                   label: f.label.trim() || f.name.trim(),
                   inputType: f.inputType || "text",
+                  ...(f.colSpan && f.colSpan !== "1" ? { colSpan: f.colSpan } : {}),
                   defaultValue: f.defaultValue ?? "",
                   required: Boolean(f.required),
-                  ...(f.inputType === "select"
+                  ...(f.inputType === "select" ||
+                  f.inputType === "multiselect" ||
+                  f.inputType === "radio" ||
+                  f.inputType === "range"
                     ? {
                         options: String(f.optionsText || "")
                           .split(",")
@@ -328,6 +347,10 @@ export default function WidgetEditorModal({
               notifyTitle: cdNotifyTitle.trim(),
               enableNotification: cdEnableNotification,
               enableSound: cdEnableSound,
+            }
+          : type === "gauge_clock"
+          ? {
+              timezone: clockTimezone.trim(),
             }
           : type === "gauge" || type === "grade_gauge"
           ? {
@@ -476,6 +499,31 @@ export default function WidgetEditorModal({
                 className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
               />
             </label>
+          ) : type === "gauge_clock" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Timezone (optional, defaults to browser local time)
+                <select
+                  value={clockTimezone}
+                  onChange={(e) => setClockTimezone(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                >
+                  <option value="">Browser Local Time</option>
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York (ET)</option>
+                  <option value="America/Chicago">America/Chicago (CT)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (PT)</option>
+                  <option value="Europe/London">Europe/London (UK)</option>
+                  <option value="Europe/Berlin">Europe/Berlin (CET)</option>
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+                  <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
+                </select>
+              </label>
+              <p className="text-[11px] text-(--color-text-muted)">
+                Renders a live ECharts analog clock gauge updating every second — no SQL query required.
+              </p>
+            </div>
           ) : type === "file_upload" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -580,15 +628,54 @@ export default function WidgetEditorModal({
                 </label>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formAutoRun}
-                  onChange={(e) => setFormAutoRun(e.target.checked)}
-                  className="accent-(--color-accent)"
-                />
-                <span>Auto-run all dashboard widgets on submit</span>
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Grid Columns
+                  <select
+                    value={formColumns}
+                    onChange={(e) => setFormColumns(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="auto">Auto (Responsive 1–3)</option>
+                    <option value="1">1 Column</option>
+                    <option value="2">2 Columns</option>
+                    <option value="3">3 Columns</option>
+                    <option value="4">4 Columns</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Button Alignment
+                  <select
+                    value={formButtonAlign}
+                    onChange={(e) => setFormButtonAlign(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="right">Right</option>
+                    <option value="left">Left</option>
+                    <option value="full">Full Width</option>
+                  </select>
+                </label>
+                <div className="flex flex-col justify-end gap-1.5 pb-1">
+                  <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formShowReset}
+                      onChange={(e) => setFormShowReset(e.target.checked)}
+                      className="accent-(--color-accent)"
+                    />
+                    <span>Show Reset button</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formAutoRun}
+                      onChange={(e) => setFormAutoRun(e.target.checked)}
+                      className="accent-(--color-accent)"
+                    />
+                    <span>Auto-run on submit</span>
+                  </label>
+                </div>
+              </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -598,7 +685,7 @@ export default function WidgetEditorModal({
                     onClick={() =>
                       setFormFields((prev) => [
                         ...prev,
-                        { name: "", label: "", inputType: "text", defaultValue: "", optionsText: "", required: false },
+                        { name: "", label: "", inputType: "text", colSpan: "1", defaultValue: "", optionsText: "", required: false },
                       ])
                     }
                     className="px-2 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-[11px] text-(--color-text-primary) cursor-pointer"
@@ -607,72 +694,139 @@ export default function WidgetEditorModal({
                   </button>
                 </div>
 
-                {formFields.map((f, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary)"
-                  >
-                    <input
-                      value={f.name}
-                      onChange={(e) =>
-                        setFormFields((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
-                        )
-                      }
-                      placeholder="param_name"
-                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) font-mono text-[11px]"
-                    />
-                    <input
-                      value={f.label}
-                      onChange={(e) =>
-                        setFormFields((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
-                        )
-                      }
-                      placeholder="Display Label"
-                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
-                    />
-                    <select
-                      value={f.inputType}
-                      onChange={(e) =>
-                        setFormFields((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, inputType: e.target.value } : item))
-                        )
-                      }
-                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                {formFields.map((f, idx) => {
+                  const hasOpts =
+                    f.inputType === "select" ||
+                    f.inputType === "multiselect" ||
+                    f.inputType === "radio" ||
+                    f.inputType === "range";
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-2 sm:grid-cols-6 gap-2 p-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary)"
                     >
-                      <option value="text">Text</option>
-                      <option value="number">Number</option>
-                      <option value="select">Select</option>
-                      <option value="date">Date</option>
-                      <option value="checkbox">Checkbox</option>
-                      <option value="textarea">Textarea</option>
-                    </select>
-                    <input
-                      value={f.inputType === "select" ? f.optionsText : f.defaultValue}
-                      onChange={(e) =>
-                        setFormFields((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? f.inputType === "select"
-                                ? { ...item, optionsText: e.target.value }
-                                : { ...item, defaultValue: e.target.value }
-                              : item
+                      <input
+                        value={f.name}
+                        onChange={(e) =>
+                          setFormFields((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
                           )
-                        )
-                      }
-                      placeholder={f.inputType === "select" ? "opt1, opt2, ..." : "Default value"}
-                      className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setFormFields((prev) => prev.filter((_, i) => i !== idx))}
-                      className="px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
+                        }
+                        placeholder="param_name"
+                        className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) font-mono text-[11px]"
+                      />
+                      <input
+                        value={f.label}
+                        onChange={(e) =>
+                          setFormFields((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                          )
+                        }
+                        placeholder="Display Label"
+                        className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                      />
+                      <select
+                        value={f.inputType}
+                        onChange={(e) =>
+                          setFormFields((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, inputType: e.target.value } : item))
+                          )
+                        }
+                        className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                      >
+                        <option value="text">Text</option>
+                        <option value="number">Number</option>
+                        <option value="select">Select</option>
+                        <option value="multiselect">Multi-Select</option>
+                        <option value="radio">Radio Buttons</option>
+                        <option value="toggle">Toggle Switch</option>
+                        <option value="checkbox">Checkbox</option>
+                        <option value="range">Range Slider</option>
+                        <option value="date">Date</option>
+                        <option value="textarea">Textarea</option>
+                        <option value="button">Action Button</option>
+                      </select>
+                      <select
+                        value={f.colSpan || "1"}
+                        onChange={(e) =>
+                          setFormFields((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, colSpan: e.target.value } : item))
+                          )
+                        }
+                        title="Field column span"
+                        className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                      >
+                        <option value="1">Span 1 col</option>
+                        <option value="2">Span 2 cols</option>
+                        <option value="3">Span 3 cols</option>
+                        <option value="full">Full Width</option>
+                      </select>
+                      <input
+                        value={hasOpts ? f.optionsText : f.defaultValue}
+                        onChange={(e) =>
+                          setFormFields((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? hasOpts
+                                  ? { ...item, optionsText: e.target.value }
+                                  : { ...item, defaultValue: e.target.value }
+                                : item
+                            )
+                          )
+                        }
+                        placeholder={
+                          f.inputType === "range"
+                            ? "min, max, step (e.g. 0, 100, 5)"
+                            : hasOpts
+                            ? "opt1, opt2, ..."
+                            : f.inputType === "button"
+                            ? "Value on click"
+                            : "Default value"
+                        }
+                        className="px-2 py-1 rounded bg-(--color-bg-primary) border border-(--color-border) text-[11px]"
+                      />
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            setFormFields((prev) => {
+                              const arr = [...prev];
+                              [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+                              return arr;
+                            })
+                          }
+                          title="Move up"
+                          className="px-1.5 py-1 rounded border border-(--color-border) bg-(--color-bg-primary) text-[11px] disabled:opacity-35 cursor-pointer"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === formFields.length - 1}
+                          onClick={() =>
+                            setFormFields((prev) => {
+                              const arr = [...prev];
+                              [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+                              return arr;
+                            })
+                          }
+                          title="Move down"
+                          className="px-1.5 py-1 rounded border border-(--color-border) bg-(--color-bg-primary) text-[11px] disabled:opacity-35 cursor-pointer"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormFields((prev) => prev.filter((_, i) => i !== idx))}
+                          className="flex-1 px-2 py-1 rounded border border-(--color-error)/30 text-(--color-error) hover:bg-(--color-error)/10 text-[11px] cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {formMode === "sql_action" && (
