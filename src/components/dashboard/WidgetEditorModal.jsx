@@ -89,12 +89,27 @@ export default function WidgetEditorModal({
   const [uploadTargetTable, setUploadTargetTable] = useState("");
   const [uploadTargetParam, setUploadTargetParam] = useState("");
   const [uploadAcceptedExt, setUploadAcceptedExt] = useState(
-    ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db"
+    ".xlsx,.xls,.csv,.tsv,.parquet,.json,.ndjson,.jsonl,.duckdb,.db,.pcap,.pcapng"
   );
   const [uploadHelperText, setUploadHelperText] = useState("");
   const [uploadAutoRun, setUploadAutoRun] = useState(true);
   const [uploadMode, setUploadMode] = useState("replace");
   const [uploadMergeKey, setUploadMergeKey] = useState("");
+  const [uploadParser, setUploadParser] = useState("auto");
+  const [uploadParserOptions, setUploadParserOptions] = useState({});
+  const [customMappingJson, setCustomMappingJson] = useState("{}");
+  const [searchConfigJson, setSearchConfigJson] = useState("{}");
+
+  // HTTPFS Data Source widget config
+  const [httpfsUrl, setHttpfsUrl] = useState("");
+  const [httpfsTargetTable, setHttpfsTargetTable] = useState("httpfs_table");
+  const [httpfsFormat, setHttpfsFormat] = useState("auto");
+  const [httpfsCacheTtlSec, setHttpfsCacheTtlSec] = useState(3600);
+  const [httpfsJsonArrayPath, setHttpfsJsonArrayPath] = useState("");
+  const [httpfsPaginationMode, setHttpfsPaginationMode] = useState("none");
+  const [httpfsPageSize, setHttpfsPageSize] = useState(100);
+  const [httpfsMaxPages, setHttpfsMaxPages] = useState(1);
+  const [httpfsAutoRun, setHttpfsAutoRun] = useState(true);
 
   const [previewResult, setPreviewResult] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -182,8 +197,29 @@ export default function WidgetEditorModal({
     );
     setUploadHelperText(uc.helperText || "");
     setUploadAutoRun(uc.autoRunDashboard !== false);
-    setUploadMode(uc.uploadMode === "merge" ? "merge" : "replace");
+    setUploadMode(
+      uc.uploadMode === "merge"
+        ? "merge"
+        : uc.uploadMode === "append"
+          ? "append"
+          : "replace"
+    );
     setUploadMergeKey(uc.mergeKey || "");
+    setUploadParser(uc.parser || "auto");
+    setUploadParserOptions(uc.parserOptions && typeof uc.parserOptions === "object" ? uc.parserOptions : {});
+    setCustomMappingJson(JSON.stringify(widget?.mapping || {}, null, 2));
+    setSearchConfigJson(JSON.stringify(widget?.searchConfig || {}, null, 2));
+
+    const hc = widget?.httpfsConfig || {};
+    setHttpfsUrl(hc.url || "");
+    setHttpfsTargetTable(hc.targetTable || "httpfs_table");
+    setHttpfsFormat(hc.format || "auto");
+    setHttpfsCacheTtlSec(Number(hc.cacheTtlSec ?? 3600) || 0);
+    setHttpfsJsonArrayPath(hc.jsonArrayPath || "");
+    setHttpfsPaginationMode(hc.paginationMode || "none");
+    setHttpfsPageSize(Number(hc.pageSize) || 100);
+    setHttpfsMaxPages(Number(hc.maxPages) || 1);
+    setHttpfsAutoRun(hc.autoRunDashboard !== false);
 
     setPreviewResult(widget?.cachedResult || null);
     setPreviewError(null);
@@ -260,6 +296,7 @@ export default function WidgetEditorModal({
       sql:
         type === "markdown" ||
         type === "file_upload" ||
+        type === "httpfs" ||
         type === "gauge_clock" ||
         (type === "form" && formMode !== "sql_action")
           ? ""
@@ -299,6 +336,33 @@ export default function WidgetEditorModal({
             },
           }
         : {}),
+      ...(type === "httpfs"
+        ? {
+            httpfsConfig: {
+              url: httpfsUrl.trim(),
+              targetTable: httpfsTargetTable.trim() || "httpfs_table",
+              format: httpfsFormat || "auto",
+              cacheTtlSec: Number(httpfsCacheTtlSec) || 0,
+              jsonArrayPath: httpfsJsonArrayPath.trim(),
+              paginationMode: httpfsPaginationMode || "none",
+              pageSize: Math.max(1, Number(httpfsPageSize) || 100),
+              maxPages: Math.min(20, Math.max(1, Number(httpfsMaxPages) || 1)),
+              autoRunDashboard: httpfsAutoRun,
+            },
+          }
+        : {}),
+      ...(type === "debounce_search"
+        ? {
+            searchConfig: (() => {
+              try {
+                const parsed = JSON.parse(searchConfigJson || "{}");
+                return parsed && typeof parsed === "object" ? parsed : widget?.searchConfig || {};
+              } catch {
+                return widget?.searchConfig || {};
+              }
+            })(),
+          }
+        : {}),
       ...(type === "file_upload"
         ? {
             fileUploadConfig: {
@@ -311,6 +375,10 @@ export default function WidgetEditorModal({
               autoRunDashboard: uploadAutoRun,
               uploadMode,
               mergeKey: uploadMergeKey.trim(),
+              parser: uploadParser || "auto",
+              ...(uploadParserOptions && Object.keys(uploadParserOptions).length > 0
+                ? { parserOptions: uploadParserOptions }
+                : {}),
             },
           }
         : {}),
@@ -378,6 +446,19 @@ export default function WidgetEditorModal({
               labelField: labelField.trim(),
               ...(type === "geo_map" && mapName.trim() ? { mapName: mapName.trim() } : {}),
             }
+          : type === "profile_card" ||
+            type === "media_gallery" ||
+            type === "reel_player" ||
+            type === "timeline" ||
+            type === "json_inspector"
+          ? (() => {
+              try {
+                const parsed = JSON.parse(customMappingJson || "{}");
+                return parsed && typeof parsed === "object" ? parsed : widget?.mapping || {};
+              } catch {
+                return widget?.mapping || {};
+              }
+            })()
           : { xField: xField.trim(), yFields, ...(labelField.trim() ? { labelField: labelField.trim() } : {}) },
       layout: {
         colSpan: Number(colSpan) || 2,
@@ -524,6 +605,136 @@ export default function WidgetEditorModal({
                 Renders a live ECharts analog clock gauge updating every second — no SQL query required.
               </p>
             </div>
+          ) : type === "httpfs" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Remote API / File URL (HTTPS)
+                <input
+                  value={httpfsUrl}
+                  onChange={(e) => setHttpfsUrl(e.target.value)}
+                  placeholder="https://api.github.com/repos/ErVijayRaghuwanshi/livy-ui/commits?per_page=100"
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Target DuckDB Table
+                  <input
+                    value={httpfsTargetTable}
+                    onChange={(e) => setHttpfsTargetTable(e.target.value)}
+                    placeholder="httpfs_table"
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Reader Format
+                  <select
+                    value={httpfsFormat}
+                    onChange={(e) => setHttpfsFormat(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="auto">Auto-detect</option>
+                    <option value="json">JSON (read_json_auto)</option>
+                    <option value="parquet">Parquet (read_parquet)</option>
+                    <option value="csv">CSV (read_csv_auto)</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Cache TTL
+                  <select
+                    value={Number(httpfsCacheTtlSec) || 0}
+                    onChange={(e) => setHttpfsCacheTtlSec(Number(e.target.value) || 0)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value={0}>Off (Fetch every open)</option>
+                    <option value={300}>5 minutes</option>
+                    <option value={900}>15 minutes</option>
+                    <option value={3600}>1 hour</option>
+                    <option value={86400}>24 hours</option>
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  JSON Array Field (optional)
+                  <input
+                    value={httpfsJsonArrayPath}
+                    onChange={(e) => setHttpfsJsonArrayPath(e.target.value)}
+                    placeholder="e.g. quotes"
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  API Pagination
+                  <select
+                    value={httpfsPaginationMode}
+                    onChange={(e) => setHttpfsPaginationMode(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="none">Single URL</option>
+                    <option value="page">Page (?page=1..N)</option>
+                    <option value="skip">Offset (?skip=0..)</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Page Size
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    disabled={httpfsPaginationMode === "none"}
+                    value={httpfsPageSize}
+                    onChange={(e) => setHttpfsPageSize(Number(e.target.value) || 100)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) disabled:opacity-45"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Max Pages (1–20)
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    disabled={httpfsPaginationMode === "none"}
+                    value={httpfsMaxPages}
+                    onChange={(e) => setHttpfsMaxPages(Number(e.target.value) || 1)}
+                    className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) disabled:opacity-45"
+                  />
+                </label>
+              </div>
+              <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={httpfsAutoRun}
+                  onChange={(e) => setHttpfsAutoRun(e.target.checked)}
+                  className="accent-(--color-accent)"
+                />
+                <span>Auto-run sibling dashboard widgets after table materializes</span>
+              </label>
+            </div>
+          ) : type === "debounce_search" ? (
+            <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+              Debounced Search Config (JSON)
+              <textarea
+                value={searchConfigJson}
+                onChange={(e) => setSearchConfigJson(e.target.value)}
+                rows={6}
+                className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+              />
+            </label>
+          ) : type === "profile_card" ||
+            type === "media_gallery" ||
+            type === "reel_player" ||
+            type === "timeline" ||
+            type === "json_inspector" ? (
+            <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+              Widget Field Mapping (JSON)
+              <textarea
+                value={customMappingJson}
+                onChange={(e) => setCustomMappingJson(e.target.value)}
+                rows={5}
+                className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+              />
+            </label>
           ) : type === "file_upload" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -555,6 +766,7 @@ export default function WidgetEditorModal({
                     className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
                   >
                     <option value="replace">Replace Table (Full Export)</option>
+                    <option value="append">Append Rows (Multi-File / Cumulative)</option>
                     <option value="merge">Merge by Key Column (Incremental / Daily)</option>
                   </select>
                 </label>
@@ -569,6 +781,17 @@ export default function WidgetEditorModal({
                   />
                 </label>
               </div>
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Browser Parser
+                <select
+                  value={uploadParser}
+                  onChange={(e) => setUploadParser(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                >
+                  <option value="auto">Auto-detect by Extension</option>
+                  <option value="pcap">PCAP / PCAPNG (Wireduck + TLS Keys)</option>
+                </select>
+              </label>
               <label className="flex flex-col gap-1 text-(--color-text-secondary)">
                 Accepted File Extensions
                 <input

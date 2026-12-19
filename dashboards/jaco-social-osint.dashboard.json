@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "title": "Social Media OSINT (JACO Profile & Reels Intelligence)",
+  "description": "Declarative OSINT intelligence dashboard featuring Profile Card, Reel Player, Media Gallery, Event Timeline, and JSON Inspector widgets powered by DuckDB httpfs.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "username": "Thu_3"
+  },
+  "widgets": [
+    {
+      "id": "jaco-intro-md",
+      "title": "OSINT Target Overview",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Social Media OSINT\n- **Endpoints**: `/api/jaco/userinfo?username={{username}}` & `/api/jaco/reel?username={{username}}`\n- **Widgets**: Showcases `profile_card`, `reel_player`, `media_gallery`, `timeline`, and `json_inspector` — all driven purely by SQL + `mapping`.\n- **Lookup**: Enter any target `username` in **OSINT Target Lookup** and click **Lookup Target**.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Overview and usage notes for Social Media OSINT."
+    },
+    {
+      "id": "jaco-debounce-search",
+      "title": "Search & Select Target User",
+      "type": "debounce_search",
+      "sql": "WITH s AS (\n  SELECT UNNEST(data.list) AS item\n  FROM read_json_auto('http://localhost:8090/api/jaco/search?keyword={{query}}')\n)\nSELECT\n  CAST(item.content.user.username AS VARCHAR) AS username,\n  CAST(item.content.user.nickname AS VARCHAR) AS nickname,\n  CAST(item.content.user.follower_count AS BIGINT) AS followers,\n  CAST(item.content.user.verified_info AS VARCHAR) AS verified,\n  CAST(item.content.user.avatar_small AS VARCHAR) AS avatar_url\nFROM s\nWHERE item.content.user.username IS NOT NULL",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "searchConfig": {
+        "queryParam": "query",
+        "targetParam": "username",
+        "valueField": "username",
+        "avatarField": "avatar_url",
+        "titleField": "nickname",
+        "subtitleField": "username",
+        "badgeField": "verified",
+        "metricField": "followers",
+        "placeholder": "Search JACO users (e.g. Thu_)…",
+        "initialQuery": "Thu_",
+        "debounceMs": 350,
+        "minChars": 2,
+        "autoRunDashboard": true
+      },
+      "mapping": {},
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Live debounced search against /api/jaco/search; click any user to inspect their profile and reels."
+    },
+    {
+      "id": "jaco-profile-card",
+      "title": "Target Profile Card",
+      "type": "profile_card",
+      "sql": "SELECT\n  CAST(data.user.id AS VARCHAR) AS user_id,\n  CAST(data.user.username AS VARCHAR) AS username,\n  CAST(data.user.nickname AS VARCHAR) AS nickname,\n  CAST(data.user.description AS VARCHAR) AS bio,\n  CAST(data.user.avatar_hd AS VARCHAR) AS avatar_url,\n  CAST(data.user.cover_hd[1] AS VARCHAR) AS cover_url,\n  CAST(data.user.verified_info AS VARCHAR) AS verified_info,\n  data.user.tag_list AS tag_list,\n  CAST(data.user.follower_count AS BIGINT) AS followers,\n  CAST(data.user.following_count AS BIGINT) AS following,\n  CAST(data.user.friend_count AS BIGINT) AS friends,\n  CAST(data.user.level AS BIGINT) AS level,\n  CAST(data.user_business_info.country AS VARCHAR) AS country\nFROM read_json_auto('http://localhost:8090/api/jaco/userinfo?username={{username}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "avatarField": "avatar_url",
+        "coverField": "cover_url",
+        "titleField": "nickname",
+        "subtitleField": "username",
+        "badgeField": "verified_info",
+        "bioField": "bio",
+        "tagsField": "tag_list",
+        "statsFields": [
+          {
+            "field": "followers",
+            "label": "Followers"
+          },
+          {
+            "field": "following",
+            "label": "Following"
+          },
+          {
+            "field": "friends",
+            "label": "Friends"
+          },
+          {
+            "field": "level",
+            "label": "Level"
+          }
+        ],
+        "metaFields": [
+          {
+            "field": "user_id",
+            "label": "ID"
+          },
+          {
+            "field": "country",
+            "label": "Country"
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Rich entity profile card with cover banner, avatar, tags, and stats."
+    },
+    {
+      "id": "jaco-reel-player",
+      "title": "Target Reels & Short Videos",
+      "type": "reel_player",
+      "sql": "WITH r AS (\n  SELECT UNNEST(data.list) AS item\n  FROM read_json_auto('http://localhost:8090/api/jaco/reel?username={{username}}')\n)\nSELECT\n  'Reel #' || ROW_NUMBER() OVER () AS title,\n  STRFTIME(TO_TIMESTAMP(TRY_CAST(item.content.video_info.create_at AS DOUBLE) / 1000.0), '%Y-%m-%d %H:%M') AS created_at,\n  COALESCE(CAST(item.content.video_info.media.play_info.details[2].url AS VARCHAR), CAST(item.content.video_info.media.play_info.details[1].url AS VARCHAR)) AS video_url,\n  CAST(item.content.video_info.cover_image.urls.large_pic AS VARCHAR) AS poster_url,\n  CAST(item.content.video_info.media.play_info.details[1].duration AS DOUBLE) AS duration,\n  CAST(item.content.video_info.counters.video_play_counter AS BIGINT) AS views,\n  CAST(item.content.video_info.counters.likes_counter AS BIGINT) AS likes,\n  CAST(item.content.video_info.counters.comments_counter AS BIGINT) AS comments,\n  CAST(item.content.video_info.counters.share_counter AS BIGINT) AS shares,\n  CAST(item.content.share_link AS VARCHAR) AS share_link\nFROM r",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "videoField": "video_url",
+        "posterField": "poster_url",
+        "titleField": "title",
+        "subtitleField": "created_at",
+        "viewsField": "views",
+        "likesField": "likes",
+        "commentsField": "comments",
+        "sharesField": "shares",
+        "durationField": "duration",
+        "linkField": "share_link"
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 13,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "description": "Interactive short-video reel player with engagement counters and filmstrip."
+    },
+    {
+      "id": "jaco-media-gallery",
+      "title": "Badge & Cover Media Gallery",
+      "type": "media_gallery",
+      "sql": "WITH b AS (\n  SELECT UNNEST(data.badge_gallery.badge_list) AS badge\n  FROM read_json_auto('http://localhost:8090/api/jaco/userinfo?username={{username}}')\n),\nc AS (\n  SELECT UNNEST(data.user.cover_hd) AS cover_url\n  FROM read_json_auto('http://localhost:8090/api/jaco/userinfo?username={{username}}')\n)\nSELECT\n  CAST(badge.badge_image AS VARCHAR) AS image_url,\n  CAST(badge.badge_name_en AS VARCHAR) AS title,\n  CAST(badge.badge_name_ar AS VARCHAR) AS subtitle,\n  'Badge' AS badge,\n  CAST(badge.scheme AS VARCHAR) AS link\nFROM b\nUNION ALL\nSELECT\n  CAST(cover_url AS VARCHAR) AS image_url,\n  'Profile Cover' AS title,\n  'HD Media' AS subtitle,\n  'Cover' AS badge,\n  CAST(cover_url AS VARCHAR) AS link\nFROM c",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "imageField": "image_url",
+        "titleField": "title",
+        "subtitleField": "subtitle",
+        "badgeField": "badge",
+        "linkField": "link"
+      },
+      "layout": {
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 12,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "description": "Visual gallery of account badges and HD cover images."
+    },
+    {
+      "id": "jaco-timeline",
+      "title": "Account Lifecycle Timeline",
+      "type": "timeline",
+      "sql": "WITH u AS (\n  SELECT data.user AS usr\n  FROM read_json_auto('http://localhost:8090/api/jaco/userinfo?username={{username}}')\n)\nSELECT\n  STRFTIME(TO_TIMESTAMP(TRY_CAST(usr.created_at AS DOUBLE) / 1000.0), '%Y-%m-%d %H:%M:%S') AS timestamp,\n  'Account Created' AS title,\n  'User @' || CAST(usr.username AS VARCHAR) || ' registered (ID ' || CAST(usr.id AS VARCHAR) || ')' AS description,\n  'created' AS status,\n  CAST(usr.username AS VARCHAR) AS actor\nFROM u\nUNION ALL\nSELECT\n  STRFTIME(TO_TIMESTAMP(TRY_CAST(usr.muted_start_time AS DOUBLE) / 1000.0), '%Y-%m-%d %H:%M:%S'),\n  'Mute Window Started',\n  'Moderation mute count: ' || CAST(usr.muted_count AS VARCHAR),\n  'warning',\n  'moderation'\nFROM u WHERE TRY_CAST(usr.muted_start_time AS DOUBLE) > 0\nUNION ALL\nSELECT\n  STRFTIME(TO_TIMESTAMP(TRY_CAST(usr.muted_end_time AS DOUBLE) / 1000.0), '%Y-%m-%d %H:%M:%S'),\n  'Mute Window Ended',\n  'Moderation mute lifted',\n  'ok',\n  'moderation'\nFROM u WHERE TRY_CAST(usr.muted_end_time AS DOUBLE) > 0\nUNION ALL\nSELECT\n  STRFTIME(TO_TIMESTAMP(TRY_CAST(usr.update_time AS DOUBLE) / 1000.0), '%Y-%m-%d %H:%M:%S'),\n  'Profile Last Updated',\n  'Latest profile metadata update observed',\n  'info',\n  CAST(usr.username AS VARCHAR)\nFROM u\nORDER BY timestamp ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "timeField": "timestamp",
+        "titleField": "title",
+        "descriptionField": "description",
+        "statusField": "status",
+        "actorField": "actor"
+      },
+      "layout": {
+        "x": 6,
+        "y": 18,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Chronological account creation, moderation, and update events."
+    },
+    {
+      "id": "jaco-json-inspector",
+      "title": "Raw OSINT Payload Inspector",
+      "type": "json_inspector",
+      "sql": "SELECT data AS payload\nFROM read_json_auto('http://localhost:8090/api/jaco/userinfo?username={{username}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "jsonField": "payload"
+      },
+      "layout": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 6,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Collapsible, searchable JSON tree of the raw OSINT response."
+    }
+  ]
+}

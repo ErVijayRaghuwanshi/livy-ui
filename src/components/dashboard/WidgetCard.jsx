@@ -21,6 +21,15 @@ import FormWidget from "./FormWidget";
 import FileUploadWidget from "./FileUploadWidget";
 import CountdownWidget from "./CountdownWidget";
 import ClockGaugeWidget from "./ClockGaugeWidget";
+import HttpfsWidget from "./HttpfsWidget";
+import DebounceSearchWidget from "./DebounceSearchWidget";
+import {
+  ProfileCardWidget,
+  MediaGalleryWidget,
+  ReelPlayerWidget,
+  TimelineWidget,
+  JsonInspectorWidget,
+} from "./IntelligenceWidgets";
 import {
   KpiCard,
   StatCard,
@@ -266,6 +275,7 @@ export default function WidgetCard({
       return (
         <FileUploadWidget
           widget={widget}
+          parameters={parameters}
           dashboardCompute={dashboardCompute}
           onUpdateParameters={onUpdateParameters}
           onRunAll={onRunAll}
@@ -275,6 +285,27 @@ export default function WidgetCard({
 
     if (widget.type === "gauge_clock") {
       return <ClockGaugeWidget mapping={widget.mapping} isMaximizedView={isMaximizedView} />;
+    }
+
+    if (widget.type === "httpfs") {
+      return (
+        <HttpfsWidget
+          widget={widget}
+          dashboardCompute={dashboardCompute}
+          onRunAll={onRunAll}
+        />
+      );
+    }
+
+    if (widget.type === "debounce_search") {
+      return (
+        <DebounceSearchWidget
+          widget={widget}
+          parameters={parameters}
+          dashboardCompute={dashboardCompute}
+          onUpdateParameters={onUpdateParameters}
+        />
+      );
     }
 
     if (error) {
@@ -487,6 +518,16 @@ export default function WidgetCard({
             onSelectFilter={(field, value) => onSelectFilter?.(field, value, widget.id)}
           />
         );
+      case "profile_card":
+        return <ProfileCardWidget data={data} mapping={widget.mapping} />;
+      case "media_gallery":
+        return <MediaGalleryWidget data={data} mapping={widget.mapping} />;
+      case "reel_player":
+        return <ReelPlayerWidget data={data} mapping={widget.mapping} />;
+      case "timeline":
+        return <TimelineWidget data={data} mapping={widget.mapping} />;
+      case "json_inspector":
+        return <JsonInspectorWidget data={data} mapping={widget.mapping} />;
       case "table":
       default:
         return (

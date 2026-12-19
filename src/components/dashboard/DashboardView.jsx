@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw } from "lucide-react";
+import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw, History } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { useSqlFiles } from "../../context/SqlFilesContext";
@@ -12,13 +12,18 @@ import {
   moveWidgetToGridPos,
   isNonSqlWidget,
 } from "../../utils/dashboardSchema";
-import { runDashboardWidgetQuery, removeParameterFromSql, resolveWidgetRowLimit } from "../../utils/dashboardRunner";
+import {
+  runDashboardWidgetQuery,
+  removeParameterFromSql,
+  resolveWidgetRowLimit,
+} from "../../utils/dashboardRunner";
 import { getGlobalDashboardSettings, parseRefreshPresets } from "../../utils/dashboardSettings";
 import WidgetCard from "./WidgetCard";
 import WidgetEditorModal from "./WidgetEditorModal";
 import DataLineageView from "./DataLineageView";
 import DashboardSettingsView from "./DashboardSettingsView";
 import TimeRangePicker from "./TimeRangePicker";
+import DashboardVersionModal from "./DashboardVersionModal";
 
 export default function DashboardView({
   file,
@@ -50,6 +55,7 @@ export default function DashboardView({
   const [runtimeByWidget, setRuntimeByWidget] = useState({});
   const [editingWidget, setEditingWidget] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [maximizedWidget, setMaximizedWidget] = useState(null);
 
   useEffect(() => {
@@ -140,6 +146,7 @@ export default function DashboardView({
       const pageMatch = String(widget.sql || "").match(/page=\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/i);
       const initPage = pageMatch ? Math.max(1, Number(paramValuesRef.current?.[pageMatch[1]]) || 1) : 1;
       pageTrackerRef.current[widget.id] = { page: initPage, exhausted: false, loadingMore: false };
+
       setRuntimeByWidget((prev) => ({
         ...prev,
         [widget.id]: { ...(prev[widget.id] || {}), loading: true, loadingMore: false, error: null },
@@ -831,6 +838,15 @@ export default function DashboardView({
             {isEditMode ? <Check size={13} /> : <Pencil size={13} />}
           </button>
 
+          <button
+            type="button"
+            onClick={() => setShowVersionHistory(true)}
+            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer transition-colors"
+            title="Version History & Checkpoints"
+          >
+            <History size={13} />
+          </button>
+
           {onToggleLeftBar && (
             <button
               type="button"
@@ -1315,6 +1331,14 @@ export default function DashboardView({
         }}
         onSave={handleSaveWidget}
       />
+
+      {showVersionHistory && (
+        <DashboardVersionModal
+          dashboard={file}
+          onRestore={(id, content) => updateContent(id, content)}
+          onClose={() => setShowVersionHistory(false)}
+        />
+      )}
       </div>
     </div>
   );

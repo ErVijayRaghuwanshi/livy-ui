@@ -8,7 +8,7 @@
     "engine": "duckdb",
     "overrideWidgets": true,
     "hostId": null,
-    "database": "office_punch"
+    "database": "dashboard"
   },
   "timeRange": {
     "preset": "30d",
@@ -51,7 +51,8 @@
         "helperText": "Drop a full or incremental Excel (.xlsx) / CSV export — overlapping dates are cleanly replaced in table_export_sample without duplicating history.",
         "autoRunDashboard": true,
         "uploadMode": "merge",
-        "mergeKey": "Swipe Date"
+        "mergeKey": "Swipe Date",
+        "parser": "auto"
       },
       "mapping": {},
       "layout": {

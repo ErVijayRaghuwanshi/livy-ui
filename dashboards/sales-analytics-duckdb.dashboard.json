@@ -30,7 +30,9 @@
       "mapping": {},
       "layout": {
         "colSpan": 4,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 12,
+        "h": 5
       },
       "description": "Overview and guidance notes for DuckDB In-Browser Showcase."
     },
@@ -45,7 +47,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 3
       },
       "description": "Key metric summary showing Total Revenue."
     },
@@ -60,7 +64,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 3
       },
       "description": "Key metric summary showing Total Profit."
     },
@@ -77,7 +83,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 3
       },
       "description": "Gauge visualization of SLA Compliance (Gauge)."
     },
@@ -94,7 +102,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 3
       },
       "description": "Grade_gauge visualization of Completion Health Grade."
     },
@@ -112,7 +122,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Line visualization of Daily Revenue & Profit (Line)."
     },
@@ -131,7 +143,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Area visualization of Daily Revenue by Segment (Area)."
     },
@@ -149,7 +163,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Bar visualization of Revenue & Profit by Category (Bar)."
     },
@@ -168,7 +184,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Stacked_bar visualization of Region × Segment Revenue (Stacked Bar)."
     },
@@ -185,7 +203,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Horizontal_bar visualization of Top Products by Profit (Horizontal Bar)."
     },
@@ -200,7 +220,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 5
       },
       "description": "Pie visualization of Channel Revenue Share (Donut / Pie)."
     },
@@ -217,7 +239,9 @@
       },
       "layout": {
         "colSpan": 1,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 3,
+        "h": 5
       },
       "description": "Ring_gauge visualization of Status Mix (Ring Gauge)."
     },
@@ -234,7 +258,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Treemap visualization of Category Revenue Breakdown (Treemap)."
     },
@@ -252,7 +278,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Radar visualization of Segment Scorecard (Radar)."
     },
@@ -268,7 +296,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Heatmap visualization of Orders by Day × Hour (Heatmap)."
     },
@@ -283,7 +313,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Calendar visualization of Daily Order Activity (Calendar Heatmap)."
     },
@@ -302,7 +334,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Scatter visualization of Unit Price vs Profit (Scatter)."
     },
@@ -321,7 +355,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Bubble visualization of Discount vs Revenue by Channel (Bubble)."
     },
@@ -338,7 +374,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Funnel visualization of Pipeline Conversion (Funnel)."
     },
@@ -354,7 +392,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Sankey visualization of Channel → Category → Segment (Sankey)."
     },
@@ -370,7 +410,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Graph visualization of Sales Rep ↔ Category Network (Graph)."
     },
@@ -386,7 +428,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Tree visualization of Region → Country → City (Tree)."
     },
@@ -400,7 +444,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Radial_tree visualization of Category → Sub-Category → Product (Radial Tree)."
     },
@@ -417,7 +463,9 @@
       },
       "layout": {
         "colSpan": 2,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 6,
+        "h": 5
       },
       "description": "Geographic visualization of Global City Revenue (Geo Map)."
     },
@@ -429,7 +477,9 @@
       "mapping": {},
       "layout": {
         "colSpan": 4,
-        "rowSpan": 1
+        "rowSpan": 1,
+        "w": 12,
+        "h": 5
       },
       "description": "Detailed tabular breakdown for Recent & Top Orders (Data Table)."
     }

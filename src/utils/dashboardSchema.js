@@ -128,12 +128,26 @@ export const WIDGET_TYPES = [
   { id: "radial_tree", label: "Radial Tree" },
   { id: "geo_map", label: "Geo / Map" },
   { id: "table", label: "Data Table" },
+  { id: "profile_card", label: "Profile / Entity Card" },
+  { id: "media_gallery", label: "Media / Image Gallery" },
+  { id: "reel_player", label: "Reel / Video Player" },
+  { id: "timeline", label: "Event Timeline" },
+  { id: "json_inspector", label: "JSON / Struct Inspector" },
   { id: "markdown", label: "Markdown Note" },
   { id: "form", label: "Custom Form" },
+  { id: "debounce_search", label: "Debounced Search & Picker" },
   { id: "file_upload", label: "File Upload (DuckDB)" },
+  { id: "httpfs", label: "HTTPFS Data Source (DuckDB)" },
 ];
 
-export const NON_SQL_WIDGET_TYPES = new Set(["markdown", "form", "file_upload", "gauge_clock"]);
+export const NON_SQL_WIDGET_TYPES = new Set([
+  "markdown",
+  "form",
+  "debounce_search",
+  "file_upload",
+  "gauge_clock",
+  "httpfs",
+]);
 
 /**
  * Returns true if a widget or widget type does not execute a passive SQL query on refresh.

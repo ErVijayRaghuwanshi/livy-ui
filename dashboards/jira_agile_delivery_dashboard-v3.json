@@ -50,10 +50,11 @@
         "targetTable": "jira_export",
         "targetParam": "",
         "acceptedExtensions": ".csv,.xlsx,.xls,.tsv,.parquet,.json",
-        "helperText": "Drop a full or incremental Jira CSV/Excel export \u2014 matching \"Issue key\" rows are cleanly updated in jira_export without duplicating existing issues.",
+        "helperText": "Drop a full or incremental Jira CSV/Excel export — matching \"Issue key\" rows are cleanly updated in jira_export without duplicating existing issues.",
         "autoRunDashboard": true,
         "uploadMode": "merge",
-        "mergeKey": "Issue key"
+        "mergeKey": "Issue key",
+        "parser": "auto"
       },
       "mapping": {},
       "layout": {

@@ -4,6 +4,19 @@ All notable changes to the Livy SQL Editor project will be documented in this fi
 
 ## [Unreleased]
 
+## [v6.1.0] - 2026-12-19
+### Added
+* **PCAP Network Traffic Analytics & `wireduck` Support (`pcapParser.js`, `tlsDecryptor.js`, `pcap-analytics.dashboard.json`)**: Drag-and-drop `.pcap` / `.pcapng` ingestion via DuckDB `wireduck` (`read_pcap`) with a built-in pure-JS browser fallback parser, multi-file `append` mode, `Clear` (truncate) button, HTTP/chunked media reassembly (`image/*`, `audio/*`, `video/*`, `application/pdf`, `application/json`, `text/*`), and client-side TLS 1.2 / TLS 1.3 (`AES-GCM`) decryption via `SSLKEYLOGFILE` in a dedicated modal.
+* **Declarative `parser` + `parserOptions` Upload Config (`FileUploadWidget.jsx`, `WidgetEditorModal.jsx`)**: Pluggable parser capability registry for `file_upload` widgets and configurable `max_media_mb` / `MAX_MEDIA_BYTES`.
+* **Platform-Agnostic Intelligence Widgets (`IntelligenceWidgets.jsx`, `DebounceSearchWidget.jsx`, `jaco-social-osint.dashboard.json`)**: Added `debounce_search`, `profile_card`, `media_gallery`, `reel_player`, `timeline`, and `json_inspector` SQL-driven widgets.
+* **DuckDB Extensions Settings (`DuckDBExtensionsSection.jsx`)**: Opt-in DuckDB-WASM extensions manager (`httpfs`, `icu`, `spatial`, `inet`, `wireduck`) with persistent startup auto-load.
+* **Dashboard Welcome UX, Safe Delete, Duplicate Import Guard & Version Control (`dashboardVersioning.js`, `DashboardVersionModal.jsx`, `DashboardsWorkspace.jsx`, `DashboardView.jsx`)**: Fixed welcome header layout, added confirmation modal on delete, Replace/Copy/Cancel modal on duplicate JSON import, and local dashboard version snapshots with widget diff summaries and restore.
+* **Data Table Hover Inspector (`SvgCharts.jsx`)**: Smart floating cell popover for truncated/multi-line payloads with inline image/audio/video/PDF previews, Copy, Download, and Pin controls.
+
+[Details in Release Notes](release-notes/v6.1.0.md)
+
+---
+
 ## [v5.0.0] - 2026-12-13
 ### Added
 * **Interactive SQL BI Dashboards (`*.dashboard.json`)**: Initial Dashboard milestone with a 12-column responsive grid (`w: 2..12`, `h: 3..16`), auto/grid layout modes, drag/resize controls, auto-refresh intervals, and JSON/GUI editing.

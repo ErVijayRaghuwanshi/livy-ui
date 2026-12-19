@@ -11,11 +11,19 @@ import {
   Upload,
   Copy,
   Sparkles,
+  History,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import { useSqlFiles } from "../../context/SqlFilesContext";
 import { isDashboardFile } from "../../utils/dashboardSchema";
 import { serializeBenchmarkDemoDashboard } from "../../utils/demoBenchmarkDashboard";
+import {
+  saveDashboardVersion,
+  deleteDashboardVersions,
+} from "../../utils/dashboardVersioning";
 import DashboardView from "./DashboardView";
+import DashboardVersionModal from "./DashboardVersionModal";
 
 export default function DashboardsWorkspace({
   selectedDashboardId,
@@ -24,7 +32,7 @@ export default function DashboardsWorkspace({
   isLeftBarHidden = false,
   onToggleLeftBar,
 }) {
-  const { files, addFile, removeFile, renameFile } = useSqlFiles();
+  const { files, addFile, updateContent, removeFile, renameFile } = useSqlFiles();
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try {
       const saved = localStorage.getItem("livy-dashboards-sidebar-open");
@@ -34,6 +42,10 @@ export default function DashboardsWorkspace({
     }
   });
   const [search, setSearch] = useState("");
+  const [welcomeSearch, setWelcomeSearch] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [importConflict, setImportConflict] = useState(null);
+  const [versionModalId, setVersionModalId] = useState(null);
   const [showWelcome, setShowWelcome] = useState(() => {
     try {
       return localStorage.getItem("livy-dashboards-show-welcome") === "true";
@@ -193,10 +205,33 @@ export default function DashboardsWorkspace({
     if (!file) return;
     try {
       const text = await file.text();
-      JSON.parse(text);
+      const parsed = JSON.parse(text);
       const cleanName = file.name.toLowerCase().endsWith(".dashboard.json")
         ? file.name
         : `${file.name.replace(/\.json$/i, "")}.dashboard.json`;
+      const incomingTitle = String(parsed?.title || "").trim().toLowerCase();
+      const existing = dashboards.find((d) => {
+        if (String(d.name || "").toLowerCase() === cleanName.toLowerCase()) return true;
+        if (!incomingTitle) return false;
+        try {
+          const ep = JSON.parse(d.content || "{}");
+          return String(ep?.title || "").trim().toLowerCase() === incomingTitle;
+        } catch {
+          return false;
+        }
+      });
+
+      if (existing) {
+        setImportConflict({
+          existing,
+          cleanName,
+          text,
+          title: parsed?.title || cleanName,
+          widgetCount: Array.isArray(parsed?.widgets) ? parsed.widgets.length : 0,
+        });
+        return;
+      }
+
       const created = await addFile({
         fileType: "dashboard",
         name: cleanName,
@@ -204,11 +239,78 @@ export default function DashboardsWorkspace({
         open: false,
       });
       if (created?.id) {
+        saveDashboardVersion(created.id, text, {
+          message: "Initial import",
+          source: "import",
+        });
         setShowWelcome(false);
         onSelectDashboard?.(created.id);
       }
     } catch {
       // ignore invalid JSON file
+    }
+  };
+
+  const requestDeleteDashboard = (d) => {
+    let title = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
+    let widgetCount = 0;
+    try {
+      const parsed = JSON.parse(d.content || "{}");
+      if (parsed.title) title = parsed.title;
+      if (Array.isArray(parsed.widgets)) widgetCount = parsed.widgets.length;
+    } catch {}
+    setPendingDelete({ id: d.id, name: d.name, title, widgetCount });
+  };
+
+  const confirmDeleteDashboard = async () => {
+    if (!pendingDelete?.id) return;
+    const targetId = pendingDelete.id;
+    setPendingDelete(null);
+    deleteDashboardVersions(targetId);
+    await removeFile(targetId);
+  };
+
+  const resolveImportReplace = () => {
+    if (!importConflict) return;
+    const { existing, text } = importConflict;
+    saveDashboardVersion(existing.id, existing.content || "{}", {
+      message: "Pre-import backup",
+      source: "pre-import",
+    });
+    updateContent(existing.id, text);
+    saveDashboardVersion(existing.id, text, {
+      message: "Updated via JSON import",
+      source: "import",
+    });
+    setImportConflict(null);
+    setShowWelcome(false);
+    onSelectDashboard?.(existing.id);
+  };
+
+  const resolveImportAsCopy = async () => {
+    if (!importConflict) return;
+    const { cleanName, text } = importConflict;
+    const base = cleanName.replace(/\.dashboard\.json$/i, "");
+    let copyName = `${base}_copy.dashboard.json`;
+    let idx = 2;
+    const existingNames = new Set(dashboards.map((d) => String(d.name || "").toLowerCase()));
+    while (existingNames.has(copyName.toLowerCase())) {
+      copyName = `${base}_copy_${idx++}.dashboard.json`;
+    }
+    setImportConflict(null);
+    const created = await addFile({
+      fileType: "dashboard",
+      name: copyName,
+      content: text,
+      open: false,
+    });
+    if (created?.id) {
+      saveDashboardVersion(created.id, text, {
+        message: "Imported as copy",
+        source: "import",
+      });
+      setShowWelcome(false);
+      onSelectDashboard?.(created.id);
     }
   };
 
@@ -225,6 +327,13 @@ export default function DashboardsWorkspace({
 
   return (
     <div className="flex flex-1 min-h-0 min-w-0 gap-1.5 overflow-hidden">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,.dashboard.json"
+        onChange={handleImportFile}
+        className="hidden"
+      />
       {/* Left Dashboards Sidebar */}
       {sidebarOpen ? (
         <aside className="hidden sm:flex flex-col w-60 shrink-0 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden">
@@ -237,13 +346,6 @@ export default function DashboardsWorkspace({
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,.dashboard.json"
-                onChange={handleImportFile}
-                className="hidden"
-              />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -373,7 +475,7 @@ export default function DashboardsWorkspace({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        removeFile(d.id);
+                        requestDeleteDashboard(d);
                       }}
                       className="p-0.5 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-(--color-error) cursor-pointer"
                       title="Delete Dashboard"
@@ -420,22 +522,33 @@ export default function DashboardsWorkspace({
           />
         ) : (
           <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-6 sm:p-10">
-            <div className="max-w-4xl w-full mx-auto space-y-6 my-auto">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-(--color-border)">
-                <div className="flex items-start gap-3">
+            <div className="max-w-5xl w-full mx-auto space-y-6 my-auto">
+              <div className="flex flex-col gap-4 pb-5 border-b border-(--color-border)">
+                <div className="flex items-start gap-3 min-w-0">
                   <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
                     <LayoutDashboard size={24} />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <h2 className="text-lg font-semibold text-(--color-text-primary)">
                       Dashboards &amp; Visual Analytics
                     </h2>
-                    <p className="text-xs text-(--color-text-muted) max-w-lg">
+                    <p className="text-xs text-(--color-text-muted) max-w-2xl">
                       Build interactive BI dashboards powered by DuckDB-WASM, Apache Doris, or Spark SQL with drag-and-drop file uploads, cross-filtering, and AST lineage.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!sidebarOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setSidebarOpen(true)}
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
+                      title="Open Dashboards Sidebar"
+                    >
+                      <PanelLeftOpen size={13} />
+                      Dashboards Sidebar
+                    </button>
+                  )}
                   {isLeftBarHidden && onToggleLeftBar && (
                     <button
                       type="button"
@@ -455,20 +568,18 @@ export default function DashboardsWorkspace({
                     <Upload size={13} />
                     Import JSON
                   </button>
-                  <button
-                    type="button"
-                    disabled={hasBenchmarkDemo || loadingDemo}
-                    onClick={handleLoadBenchmarkDemo}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-(--color-accent) text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-(--color-accent)/10"
-                    title={
-                      hasBenchmarkDemo
-                        ? "Benchmark Demo dashboard is already loaded"
-                        : "Create a self-contained demo dashboard showcasing all widgets & Livy UI benchmarks"
-                    }
-                  >
-                    <Sparkles size={13} />
-                    {hasBenchmarkDemo ? "Benchmark Demo Loaded" : loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
-                  </button>
+                  {!hasBenchmarkDemo && (
+                    <button
+                      type="button"
+                      disabled={loadingDemo}
+                      onClick={handleLoadBenchmarkDemo}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-(--color-accent) text-xs font-medium cursor-pointer disabled:opacity-45"
+                      title="Create a self-contained demo dashboard showcasing all widgets & Livy UI benchmarks"
+                    >
+                      <Sparkles size={13} />
+                      {loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleCreate}
@@ -482,11 +593,36 @@ export default function DashboardsWorkspace({
 
               {dashboards.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-(--color-text-muted)">
-                    Your Dashboards ({dashboards.length})
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-(--color-text-muted)">
+                      Your Dashboards ({dashboards.length})
+                    </div>
+                    {dashboards.length > 3 && (
+                      <div className="relative w-full sm:w-64">
+                        <Search
+                          size={12}
+                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-(--color-text-muted)"
+                        />
+                        <input
+                          value={welcomeSearch}
+                          onChange={(e) => setWelcomeSearch(e.target.value)}
+                          placeholder="Search your dashboards…"
+                          className="w-full pl-7 pr-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-xs text-(--color-text-primary) outline-none focus:border-(--color-accent)"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {dashboards.map((d) => {
+                    {dashboards
+                      .filter((d) => {
+                        const q = welcomeSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          String(d.name || "").toLowerCase().includes(q) ||
+                          String(d.content || "").toLowerCase().includes(q)
+                        );
+                      })
+                      .map((d) => {
                       let title = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
                       let desc = "";
                       let widgetCount = 0;
@@ -517,17 +653,41 @@ export default function DashboardsWorkspace({
                               <span className="text-sm font-semibold text-(--color-text-primary) truncate">
                                 {title}
                               </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  removeFile(d.id);
-                                }}
-                                title="Delete Dashboard"
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-(--color-error)/15 text-(--color-text-muted) hover:text-(--color-error) cursor-pointer transition-opacity"
-                              >
-                                <Trash2 size={12} />
-                              </button>
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setVersionModalId(d.id);
+                                  }}
+                                  title="Version History"
+                                  className="p-1 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-indigo-400 cursor-pointer"
+                                >
+                                  <History size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleExport(d);
+                                  }}
+                                  title="Export JSON"
+                                  className="p-1 rounded hover:bg-(--color-bg-primary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                                >
+                                  <Download size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    requestDeleteDashboard(d);
+                                  }}
+                                  title="Delete Dashboard"
+                                  className="p-1 rounded hover:bg-(--color-error)/15 text-(--color-text-muted) hover:text-(--color-error) cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
                             </div>
                             {desc && (
                               <p className="text-[11px] text-(--color-text-muted) line-clamp-2">
@@ -557,6 +717,132 @@ export default function DashboardsWorkspace({
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setPendingDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-(--color-border)">
+              <div className="flex items-center gap-2 text-sm font-semibold text-(--color-text-primary)">
+                <AlertTriangle size={16} className="text-rose-400" />
+                <span>Delete Dashboard?</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs text-(--color-text-secondary)">
+              <p>
+                Are you sure you want to delete{" "}
+                <strong className="text-(--color-text-primary)">{pendingDelete.title}</strong>?
+              </p>
+              <div className="rounded-lg border border-(--color-border) bg-(--color-bg-primary) px-3 py-2 font-mono text-[11px] text-(--color-text-muted)">
+                {pendingDelete.name} • {pendingDelete.widgetCount} widgets
+              </div>
+              <p className="text-[11px] text-(--color-text-muted)">
+                This removes the dashboard and its local version history.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(null)}
+                  className="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteDashboard}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium cursor-pointer"
+                >
+                  Delete Dashboard
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Duplicate Import Conflict Modal */}
+      {importConflict && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setImportConflict(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-(--color-border)">
+              <div className="flex items-center gap-2 text-sm font-semibold text-(--color-text-primary)">
+                <Upload size={15} className="text-indigo-400" />
+                <span>Dashboard Already Exists</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportConflict(null)}
+                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs text-(--color-text-secondary)">
+              <p>
+                A dashboard matching{" "}
+                <strong className="text-(--color-text-primary)">{importConflict.title}</strong> is already loaded.
+              </p>
+              <div className="rounded-lg border border-(--color-border) bg-(--color-bg-primary) px-3 py-2 font-mono text-[11px] text-(--color-text-muted)">
+                Existing: {importConflict.existing.name} • Incoming: {importConflict.widgetCount} widgets
+              </div>
+              <p className="text-[11px] text-(--color-text-muted)">
+                Replacing updates the existing dashboard in place and saves a pre-import backup in Version History.
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setImportConflict(null)}
+                  className="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={resolveImportAsCopy}
+                  className="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+                >
+                  Import as Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={resolveImportReplace}
+                  className="px-3 py-1.5 rounded-lg bg-(--color-accent) hover:bg-(--color-accent-hover) text-white font-medium cursor-pointer"
+                >
+                  Replace Existing
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dashboard Version History Modal */}
+      {versionModalId && (
+        <DashboardVersionModal
+          dashboard={dashboards.find((d) => d.id === versionModalId) || null}
+          onRestore={(id, content) => updateContent(id, content)}
+          onClose={() => setVersionModalId(null)}
+        />
+      )}
     </div>
   );
 }

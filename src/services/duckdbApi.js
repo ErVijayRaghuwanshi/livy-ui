@@ -3,6 +3,7 @@ import duckdbWasmEh from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
 import duckdbWorkerEh from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
 import duckdbWasmMvp from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 import duckdbWorkerMvp from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
+import { parsePcapBuffer } from "../utils/pcapParser";
 
 let dbInstance = null;
 let workerInstance = null;
@@ -13,6 +14,72 @@ const mountedFiles = new Map(); // virtualPath -> { virtualPath, name, format, s
 const FILES_IDB_NAME = "livy-duckdb-files-db";
 const FILES_IDB_STORE = "files";
 const FILES_IDB_VERSION = 1;
+const DUCKDB_EXTENSIONS_STORAGE_KEY = "livy-duckdb-extensions";
+
+export const DEFAULT_DUCKDB_EXTENSION_PREFS = {
+  autoLoad: true,
+  extensions: [
+    { name: "httpfs", source: "core", enabled: true },
+    { name: "icu", source: "core", enabled: false },
+    { name: "spatial", source: "core", enabled: false },
+    { name: "inet", source: "core", enabled: false },
+    { name: "wireduck", source: "community", enabled: false },
+  ],
+};
+
+export function getDuckDBExtensionPrefs() {
+  try {
+    if (typeof localStorage === "undefined") return DEFAULT_DUCKDB_EXTENSION_PREFS;
+    const raw = localStorage.getItem(DUCKDB_EXTENSIONS_STORAGE_KEY);
+    if (!raw) return DEFAULT_DUCKDB_EXTENSION_PREFS;
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed?.extensions) ? parsed.extensions : DEFAULT_DUCKDB_EXTENSION_PREFS.extensions;
+    return {
+      autoLoad: parsed?.autoLoad !== false,
+      extensions: list.filter((e) => e && typeof e.name === "string" && e.name.trim()),
+    };
+  } catch {
+    return DEFAULT_DUCKDB_EXTENSION_PREFS;
+  }
+}
+
+export function saveDuckDBExtensionPrefs(prefs) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(DUCKDB_EXTENSIONS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function runExtensionInstallLoad(conn, name, source = "core") {
+  const safeName = String(name || "").trim().replace(/[^a-zA-Z0-9_]/g, "");
+  if (!safeName) throw new Error("Invalid DuckDB extension name.");
+  const installSql =
+    source === "community"
+      ? `INSTALL ${safeName} FROM community;`
+      : `INSTALL ${safeName};`;
+  await conn.query(`${installSql} LOAD ${safeName};`);
+}
+
+export async function installAndLoadDuckDBExtension(name, { source = "core", storageMode = "memory", dbName = "livy_local.duckdb" } = {}) {
+  const db = await initDuckDB({ storageMode, dbName });
+  const conn = await db.connect();
+  try {
+    await runExtensionInstallLoad(conn, name, source);
+    return { ok: true };
+  } finally {
+    await conn.close();
+  }
+}
+
+export async function listDuckDBExtensionsStatus(config = {}) {
+  const res = await executeDuckDBQuery({
+    ...config,
+    sql: "SELECT extension_name, loaded, installed, description FROM duckdb_extensions() ORDER BY extension_name",
+  });
+  return res?.data?.["application/json"]?.data || [];
+}
 
 function openFilesIDB() {
   return new Promise((resolve, reject) => {
@@ -256,6 +323,26 @@ export async function initDuckDB(config = {}) {
         console.warn("[DuckDB] Failed to initialize default schema:", schemaErr);
       }
 
+      // Auto-install and load opt-in DuckDB extensions from Settings
+      const extPrefs = getDuckDBExtensionPrefs();
+      if (extPrefs.autoLoad !== false && Array.isArray(extPrefs.extensions)) {
+        const enabledExts = extPrefs.extensions.filter((e) => e.enabled);
+        if (enabledExts.length > 0) {
+          const extConn = await db.connect();
+          try {
+            for (const ext of enabledExts) {
+              try {
+                await runExtensionInstallLoad(extConn, ext.name, ext.source || "core");
+              } catch (extErr) {
+                console.warn(`[DuckDB] Failed to auto-load extension "${ext.name}":`, extErr);
+              }
+            }
+          } finally {
+            await extConn.close();
+          }
+        }
+      }
+
       // Restore any persisted uploaded data files from IndexedDB
       const persisted = await getAllPersistedFilesFromIDB();
       for (const rec of persisted) {
@@ -477,6 +564,7 @@ export function getDataFileFormat(fileName = "") {
   if (lower.endsWith(".json") || lower.endsWith(".ndjson") || lower.endsWith(".jsonl")) return "json";
   if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "excel";
   if (lower.endsWith(".duckdb") || lower.endsWith(".db")) return "duckdb";
+  if (lower.endsWith(".pcap") || lower.endsWith(".pcapng")) return "pcap";
   return "unknown";
 }
 
@@ -499,8 +587,57 @@ export function buildStarterQueryForDataFile(fileName = "", tableName = null) {
       return `SELECT * FROM read_json_auto('${safePath}') LIMIT 100;\n`;
     case "duckdb":
       return `SHOW ALL TABLES;\n`;
+    case "pcap":
+      return `INSTALL wireduck FROM community;\nLOAD wireduck;\nSELECT * FROM read_pcap('${safePath}', protocols := ['frame', 'ip', 'tcp', 'udp', 'dns', 'http']) LIMIT 100;\n`;
     default:
       return `SELECT * FROM '${safePath}' LIMIT 100;\n`;
+  }
+}
+
+const PCAP_NDJSON_COLUMNS_SQL = `{
+  'source_file': 'VARCHAR',
+  'frame.number': 'BIGINT',
+  'frame.time_epoch': 'DOUBLE',
+  'frame.time': 'VARCHAR',
+  'frame.len': 'BIGINT',
+  'frame.cap_len': 'BIGINT',
+  'frame.protocols': 'VARCHAR',
+  'ip.src': 'VARCHAR',
+  'ip.dst': 'VARCHAR',
+  'ip.proto': 'INTEGER',
+  'ip.ttl': 'INTEGER',
+  'tcp.srcport': 'INTEGER',
+  'tcp.dstport': 'INTEGER',
+  'tcp.len': 'BIGINT',
+  'tcp.flags': 'VARCHAR',
+  'udp.srcport': 'INTEGER',
+  'udp.dstport': 'INTEGER',
+  'udp.length': 'INTEGER',
+  'dns.qry.name': 'VARCHAR',
+  'http.request.method': 'VARCHAR',
+  'http.request.uri': 'VARCHAR',
+  'http.host': 'VARCHAR',
+  'http.response.code': 'INTEGER',
+  'http.content_type': 'VARCHAR',
+  'http.media_data_url': 'VARCHAR',
+  'http.payload': 'VARCHAR',
+  'tls.decrypted': 'BOOLEAN'
+}`;
+
+async function addMissingColumnsFromStage(conn, qualified, stageTable) {
+  const targetDesc = await conn.query(`DESCRIBE ${qualified}`);
+  const stageDesc = await conn.query(`DESCRIBE "${stageTable}"`);
+  const existingCols = new Set(
+    targetDesc.toArray().map((r) => String(r.column_name || ""))
+  );
+  for (const r of stageDesc.toArray()) {
+    const colName = String(r.column_name || "");
+    const colType = String(r.column_type || "VARCHAR");
+    if (colName && !existingCols.has(colName)) {
+      await conn.query(
+        `ALTER TABLE ${qualified} ADD COLUMN IF NOT EXISTS "${colName.replace(/"/g, '""')}" ${colType}`
+      );
+    }
   }
 }
 
@@ -515,13 +652,15 @@ async function upsertTableFromSourceSql(
   const safeSchema = String(schemaName || "default").replace(/"/g, '""');
   const qualified = `"${safeSchema}"."${tableName}"`;
   const cleanKey = String(mergeKey || "").trim();
-  if (uploadMode !== "merge" || !cleanKey) {
+  const isAppend = uploadMode === "append";
+  const isMerge = uploadMode === "merge" && Boolean(cleanKey);
+
+  if (!isAppend && !isMerge) {
     await conn.query(`CREATE OR REPLACE TABLE ${qualified} AS ${sourceSelectSql}`);
     return;
   }
 
   const stageTable = `__stage_${tableName}_${Date.now()}`;
-  const safeKey = cleanKey.replace(/"/g, '""');
   await conn.query(`CREATE OR REPLACE TEMP TABLE "${stageTable}" AS ${sourceSelectSql}`);
   try {
     const existsRes = await conn.query(
@@ -532,23 +671,13 @@ async function upsertTableFromSourceSql(
     if (!exists) {
       await conn.query(`CREATE TABLE ${qualified} AS SELECT * FROM "${stageTable}"`);
     } else {
-      await conn.query(
-        `DELETE FROM ${qualified} WHERE "${safeKey}" IN (SELECT DISTINCT "${safeKey}" FROM "${stageTable}")`
-      );
-      const targetDesc = await conn.query(`DESCRIBE ${qualified}`);
-      const stageDesc = await conn.query(`DESCRIBE "${stageTable}"`);
-      const existingCols = new Set(
-        targetDesc.toArray().map((r) => String(r.column_name || ""))
-      );
-      for (const r of stageDesc.toArray()) {
-        const colName = String(r.column_name || "");
-        const colType = String(r.column_type || "VARCHAR");
-        if (colName && !existingCols.has(colName)) {
-          await conn.query(
-            `ALTER TABLE ${qualified} ADD COLUMN IF NOT EXISTS "${colName.replace(/"/g, '""')}" ${colType}`
-          );
-        }
+      if (isMerge) {
+        const safeKey = cleanKey.replace(/"/g, '""');
+        await conn.query(
+          `DELETE FROM ${qualified} WHERE "${safeKey}" IN (SELECT DISTINCT "${safeKey}" FROM "${stageTable}")`
+        );
       }
+      await addMissingColumnsFromStage(conn, qualified, stageTable);
       await conn.query(`INSERT INTO ${qualified} BY NAME SELECT * FROM "${stageTable}"`);
     }
   } finally {
@@ -568,13 +697,18 @@ async function mountIntoDbInstance(
     database = "default",
     uploadMode = "replace",
     mergeKey = "",
+    parser = "auto",
+    parserOptions = {},
+    tlsKeyLogText = "",
+    maxMediaBytes = 50 * 1024 * 1024,
   } = {}
 ) {
   const cleanSchema = String(database || "").trim();
   const targetSchema = cleanSchema && cleanSchema !== "memory" ? cleanSchema : "default";
   const safeSchema = targetSchema.replace(/"/g, '""');
   const fileName = name || file?.name || fileHandle?.name || "dataset.csv";
-  const format = getDataFileFormat(fileName);
+  const detectedFormat = getDataFileFormat(fileName);
+  const format = parser && parser !== "auto" ? parser : detectedFormat;
   const virtualPath = fileName;
   const targetTable = sanitizeDuckDBIdentifier(tableName || fileName);
   const registeredTables = [];
@@ -632,6 +766,79 @@ async function mountIntoDbInstance(
       registeredTables.push(alias);
     } finally {
       await conn.close();
+    }
+  } else if (format === "pcap") {
+    if (!persistedBuffer || persistedBuffer.byteLength === 0) {
+      throw new Error("Unable to read PCAP file contents.");
+    }
+    await db.registerFileBuffer(virtualPath, new Uint8Array(persistedBuffer.slice(0)));
+    if (registerTable) {
+      const conn = await db.connect();
+      try {
+        await conn.query(`CREATE SCHEMA IF NOT EXISTS "${safeSchema}"`);
+        await conn.query(`SET schema = '${targetSchema.replace(/'/g, "''")}'`);
+        const safePath = virtualPath.replace(/'/g, "''");
+        let loadedWithWireduck = false;
+        try {
+          await conn.query("INSTALL wireduck FROM community; LOAD wireduck;");
+          await upsertTableFromSourceSql(
+            conn,
+            targetSchema,
+            targetTable,
+            `SELECT '${fileName.replace(/'/g, "''")}' AS "source_file", * FROM read_pcap('${safePath}', protocols := ['frame', 'ip', 'tcp', 'udp', 'dns', 'http'])`,
+            uploadMode,
+            mergeKey
+          );
+          loadedWithWireduck = true;
+        } catch (wireduckErr) {
+          console.warn(
+            "[DuckDB] wireduck read_pcap unavailable in browser WASM, using built-in PCAP parser:",
+            wireduckErr
+          );
+        }
+        if (!loadedWithWireduck) {
+          const effectiveTlsKeyLog = parserOptions?.tlsKeyLogText ?? tlsKeyLogText;
+          const optMb = Number(parserOptions?.maxMediaMb);
+          const effectiveMaxMediaBytes =
+            Number(parserOptions?.maxMediaBytes) > 0
+              ? Number(parserOptions.maxMediaBytes)
+              : Number.isFinite(optMb) && optMb > 0
+                ? Math.round(optMb * 1024 * 1024)
+                : maxMediaBytes;
+          const packets = await parsePcapBuffer(persistedBuffer, {
+            tlsKeyLogText: effectiveTlsKeyLog,
+            maxMediaBytes: effectiveMaxMediaBytes,
+          });
+          if (packets.length > 0) {
+            const jsonFile = `__pcap_${targetTable}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.ndjson`;
+            const ndjson = packets
+              .map((p) => JSON.stringify({ source_file: fileName, ...p }))
+              .join("\n");
+            const maxJsonObjBytes = Math.max(
+              104857600,
+              Math.ceil((Number(effectiveMaxMediaBytes) || 50 * 1024 * 1024) * 1.5) + 4194304
+            );
+            await db.registerFileText(jsonFile, ndjson);
+            try {
+              await upsertTableFromSourceSql(
+                conn,
+                targetSchema,
+                targetTable,
+                `SELECT * FROM read_json_auto('${jsonFile.replace(/'/g, "''")}', format='newline_delimited', maximum_object_size=${maxJsonObjBytes}, columns=${PCAP_NDJSON_COLUMNS_SQL})`,
+                uploadMode,
+                mergeKey
+              );
+            } finally {
+              try {
+                if (typeof db.dropFile === "function") await db.dropFile(jsonFile);
+              } catch {}
+            }
+          }
+        }
+        registeredTables.push(targetTable);
+      } finally {
+        await conn.close();
+      }
     }
   } else {
     if (resolvedFile && typeof db.registerFileHandle === "function") {
@@ -701,6 +908,10 @@ export async function mountDataFileInDuckDB({
   database = "default",
   uploadMode = "replace",
   mergeKey = "",
+  parser = "auto",
+  parserOptions = {},
+  tlsKeyLogText = "",
+  maxMediaBytes = 50 * 1024 * 1024,
   storageMode = "memory",
   dbName = "livy_local.duckdb",
 } = {}) {
@@ -715,10 +926,14 @@ export async function mountDataFileInDuckDB({
     database,
     uploadMode,
     mergeKey,
+    parser,
+    parserOptions,
+    tlsKeyLogText,
+    maxMediaBytes,
   });
 
   if (persist && persistedBuffer) {
-    if (uploadMode === "merge" && meta.tableName) {
+    if ((uploadMode === "merge" || uploadMode === "append") && meta.tableName) {
       try {
         const schemaStr = String(meta.database || "default").replace(/"/g, '""');
         const tblStr = String(meta.tableName).replace(/"/g, '""');
@@ -753,6 +968,57 @@ export async function mountDataFileInDuckDB({
   }
 
   return meta;
+}
+
+/**
+ * Truncates a DuckDB table (if it exists) and removes its persisted IndexedDB snapshot.
+ */
+export async function clearDuckDBTable({
+  tableName,
+  database = "default",
+  storageMode = "memory",
+  dbName = "livy_local.duckdb",
+} = {}) {
+  const safeTable = sanitizeDuckDBIdentifier(tableName || "");
+  if (!safeTable) return false;
+  const cleanSchema = String(database || "").trim();
+  const targetSchema = cleanSchema && cleanSchema !== "memory" ? cleanSchema : "default";
+  const safeSchema = targetSchema.replace(/"/g, '""');
+
+  const db = await initDuckDB({ storageMode, dbName });
+  const conn = await db.connect();
+  try {
+    const existsRes = await conn.query(
+      `SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_schema = '${targetSchema.replace(/'/g, "''")}' AND table_name = '${safeTable.replace(/'/g, "''")}'`
+    );
+    const exists = Number(existsRes.toArray()[0]?.cnt ?? 0) > 0;
+    if (exists) {
+      await conn.query(`TRUNCATE TABLE "${safeSchema}"."${safeTable}"`);
+    }
+  } finally {
+    await conn.close();
+  }
+
+  for (const [key, meta] of mountedFiles.entries()) {
+    if (
+      meta?.tableName === safeTable &&
+      (meta?.database || "default") === targetSchema
+    ) {
+      mountedFiles.delete(key);
+    }
+  }
+
+  const persisted = await getAllPersistedFilesFromIDB();
+  for (const rec of persisted) {
+    if (
+      rec.virtualPath === `${targetSchema}.${safeTable}` ||
+      (rec.tableName === safeTable && (rec.database || "default") === targetSchema)
+    ) {
+      await deletePersistedFileFromIDB(rec.virtualPath);
+    }
+  }
+
+  return true;
 }
 
 /**

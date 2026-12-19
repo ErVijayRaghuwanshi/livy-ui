@@ -13,6 +13,7 @@ import {
   Search,
   Info,
   LayoutDashboard,
+  Puzzle,
 } from "lucide-react";
 import { useSettings, DEFAULT_SETTINGS } from "../context/SettingsContext";
 import { useLivy } from "../context/LivyContext";
@@ -33,6 +34,7 @@ import GlobalDashboardSettingsSection from "./dashboard/GlobalDashboardSettingsS
 import SparkConfSection from "./Settings/sections/SparkConfSection";
 import DorisManagerSection from "./Settings/sections/DorisManagerSection";
 import PwaManagerSection from "./Settings/sections/PwaManagerSection";
+import DuckDBExtensionsSection from "./Settings/sections/DuckDBExtensionsSection";
 import AboutHistorySection from "./Settings/sections/AboutHistorySection";
 import AiSettingsManager from "./AiChat/AiSettingsManager";
 
@@ -167,6 +169,7 @@ export default function SettingsView({
       { id: "workbench", label: "Workbench", icon: Palette },
       { id: "compute", label: "Spark & Compute", icon: Zap },
       { id: "doris", label: "Apache Doris", icon: Database },
+      { id: "duckdb", label: "DuckDB Extensions", icon: Puzzle },
       { id: "ai", label: "AI & Copilot", icon: Bot },
       { id: "connection", label: "Connection & Hosts", icon: Server },
       { id: "history", label: "Execution & History", icon: History },
@@ -472,6 +475,15 @@ export default function SettingsView({
         title: "Warehouse Directory",
         description: "Directory location for managed database and table files.",
         type: "text",
+      },
+      {
+        key: "duckdb.extensions",
+        category: "duckdb",
+        categoryLabel: "DuckDB Extensions",
+        title: "In-Browser DuckDB-WASM Extensions",
+        description: "Opt-in to DuckDB extensions (such as httpfs, spatial, icu, inet, or community extensions) and auto-install/load them permanently on startup.",
+        type: "duckdbExtensions",
+        commonlyUsed: true,
       },
       {
         key: "doris.manager",
@@ -973,6 +985,9 @@ export default function SettingsView({
                         updateSetting={updateSetting}
                       />
                     )}
+
+                    {/* DuckDB Extensions Manager */}
+                    {def.type === "duckdbExtensions" && <DuckDBExtensionsSection />}
 
                     {/* Apache Doris Manager */}
                     {def.type === "dorisManager" && (

@@ -2428,6 +2428,75 @@ export function MiniDataTable({
   const scrollRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(320);
+  const [hoveredCell, setHoveredCell] = useState(null);
+  const [pinnedCell, setPinnedCell] = useState(false);
+  const [copiedCell, setCopiedCell] = useState(false);
+  const hoverTimerRef = useRef(null);
+  const hideTimerRef = useRef(null);
+
+  const computePopoverPos = (el) => {
+    const rect = el.getBoundingClientRect();
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const maxW = 480;
+    const left = Math.max(12, Math.min(rect.left, vw - maxW - 16));
+    const openAbove = rect.bottom + 220 > vh && rect.top > 220;
+    const top = openAbove ? Math.max(12, rect.top - 8) : Math.min(vh - 220, rect.bottom + 6);
+    return { left, top, openAbove };
+  };
+
+  const scheduleCellTooltip = (col, text, el) => {
+    if (pinnedCell) return;
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    if (!text || text === "NULL") {
+      setHoveredCell(null);
+      return;
+    }
+    const isClipped = el && el.scrollWidth > el.clientWidth + 2;
+    const isLong = text.length > 42 || text.includes("\n");
+    if (!isClipped && !isLong) {
+      setHoveredCell(null);
+      return;
+    }
+    const pos = computePopoverPos(el);
+    hoverTimerRef.current = setTimeout(() => {
+      setCopiedCell(false);
+      setHoveredCell({ col, text, ...pos });
+    }, 150);
+  };
+
+  const openPinnedCell = (col, text, el) => {
+    if (!text || text === "NULL") return;
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    const pos = computePopoverPos(el);
+    setCopiedCell(false);
+    setPinnedCell(true);
+    setHoveredCell({ col, text, ...pos });
+  };
+
+  const scheduleHideTooltip = () => {
+    if (pinnedCell) return;
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      setHoveredCell(null);
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (mapping?.wrapText !== undefined) {
@@ -2654,10 +2723,24 @@ export function MiniDataTable({
                   >
                     {cols.map((c) => {
                       const cw = colWidths[c];
+                      const cellText =
+                        row[c] === null || row[c] === undefined ? "NULL" : String(row[c]);
+                      const isImageDataUrl = cellText.startsWith("data:image/");
+                      const isAudioDataUrl = cellText.startsWith("data:audio/");
+                      const isVideoDataUrl = cellText.startsWith("data:video/");
+                      const isPdfDataUrl = cellText.startsWith("data:application/pdf");
                       return (
                         <td
                           key={c}
                           style={cw ? { width: cw, minWidth: cw, maxWidth: cw } : undefined}
+                          onMouseEnter={(e) => scheduleCellTooltip(c, cellText, e.currentTarget)}
+                          onMouseLeave={scheduleHideTooltip}
+                          onClick={(e) => {
+                            if (cellText.startsWith("data:")) {
+                              e.stopPropagation();
+                              openPinnedCell(c, cellText, e.currentTarget);
+                            }
+                          }}
                           className={`px-2 font-mono text-(--color-text-primary) ${
                             wrapText
                               ? "py-1.5 whitespace-normal break-words align-top"
@@ -2666,7 +2749,27 @@ export function MiniDataTable({
                               : "py-0.5 whitespace-nowrap max-w-[320px] truncate"
                           }`}
                         >
-                          {row[c] === null || row[c] === undefined ? "NULL" : String(row[c])}
+                          {isImageDataUrl ? (
+                            <img
+                              src={cellText}
+                              alt={c}
+                              className="h-5 w-8 object-cover rounded border border-(--color-border) inline-block align-middle bg-black/20"
+                            />
+                          ) : isAudioDataUrl ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[10px]">
+                              Audio
+                            </span>
+                          ) : isVideoDataUrl ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px]">
+                              Video
+                            </span>
+                          ) : isPdfDataUrl ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px]">
+                              PDF
+                            </span>
+                          ) : (
+                            cellText
+                          )}
                         </td>
                       );
                     })}
@@ -2748,6 +2851,103 @@ export function MiniDataTable({
               Wrap: {wrapText ? "ON" : "OFF"}
             </button>
           </div>
+        </div>
+      )}
+      {hoveredCell && (
+        <div
+          onMouseEnter={() => {
+            if (hideTimerRef.current) {
+              clearTimeout(hideTimerRef.current);
+              hideTimerRef.current = null;
+            }
+          }}
+          onMouseLeave={scheduleHideTooltip}
+          style={{
+            left: hoveredCell.left,
+            top: hoveredCell.top,
+            transform: hoveredCell.openAbove ? "translateY(-100%)" : undefined,
+          }}
+          className="fixed z-50 w-[min(480px,calc(100vw-24px))] rounded-lg border border-(--color-border) bg-(--color-bg-elevated) shadow-2xl overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-(--color-border)/70 bg-(--color-bg-secondary) text-[10px] font-mono text-(--color-text-secondary)">
+            <span className="truncate font-semibold">{hoveredCell.col}</span>
+            <div className="flex items-center gap-1 shrink-0">
+              {hoveredCell.text.startsWith("data:") && (
+                <a
+                  href={hoveredCell.text}
+                  download={`capture_${hoveredCell.col}`}
+                  className="px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+                >
+                  Download
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(hoveredCell.text);
+                  setCopiedCell(true);
+                  setTimeout(() => setCopiedCell(false), 1500);
+                }}
+                className="px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+              >
+                {copiedCell ? "Copied!" : "Copy"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPinnedCell((p) => !p)}
+                className={`px-1.5 py-0.5 rounded border cursor-pointer ${
+                  pinnedCell
+                    ? "bg-(--color-accent)/20 border-(--color-accent)/50 text-(--color-accent)"
+                    : "border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-muted)"
+                }`}
+                title={pinnedCell ? "Unpin popover" : "Pin popover open"}
+              >
+                {pinnedCell ? "Pinned" : "Pin"}
+              </button>
+              {pinnedCell && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedCell(false);
+                    setHoveredCell(null);
+                  }}
+                  className="px-1.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) hover:text-(--color-error) text-(--color-text-muted) cursor-pointer"
+                  title="Close"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+          {hoveredCell.text.startsWith("data:image/") ? (
+            <div className="p-2.5 bg-(--color-bg-primary) flex items-center justify-center">
+              <img
+                src={hoveredCell.text}
+                alt={hoveredCell.col}
+                className="max-w-full max-h-56 object-contain rounded border border-(--color-border)/50"
+              />
+            </div>
+          ) : hoveredCell.text.startsWith("data:audio/") ? (
+            <div className="p-3 bg-(--color-bg-primary) flex items-center justify-center">
+              <audio controls src={hoveredCell.text} className="w-full" />
+            </div>
+          ) : hoveredCell.text.startsWith("data:video/") ? (
+            <div className="p-2.5 bg-(--color-bg-primary) flex items-center justify-center">
+              <video controls src={hoveredCell.text} className="max-w-full max-h-56 rounded" />
+            </div>
+          ) : hoveredCell.text.startsWith("data:application/pdf") ? (
+            <div className="p-2 bg-(--color-bg-primary)">
+              <iframe
+                src={hoveredCell.text}
+                title={hoveredCell.col}
+                className="w-full h-56 rounded border border-(--color-border)/50 bg-white"
+              />
+            </div>
+          ) : (
+            <pre className="p-2.5 text-[11px] font-mono text-(--color-text-primary) whitespace-pre-wrap break-all overflow-auto max-h-56 leading-relaxed">
+              {hoveredCell.text}
+            </pre>
+          )}
         </div>
       )}
     </div>
