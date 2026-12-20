@@ -603,3 +603,106 @@ export function moveWidgetToGridPos(widgets = [], widgetId, targetX, targetY) {
   });
   return resolveGridLayout(updated, widgetId);
 }
+
+/**
+ * Returns SQL widgets whose SQL or pagination config depends on any parameter key in `changedKeys`.
+ * @param {Array<object>} widgets
+ * @param {Array<string>} changedKeys
+ * @returns {Array<object>}
+ */
+export function getDependentWidgets(widgets = [], changedKeys = []) {
+  const keys = (changedKeys || []).map((k) => String(k || "").trim()).filter(Boolean);
+  if (keys.length === 0) return [];
+  const patterns = keys.map(
+    (k) => new RegExp(`\\{\\{\\s*${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\}\\}`)
+  );
+  return (widgets || []).filter((w) => {
+    if (!w || isNonSqlWidget(w)) return false;
+    const sql = String(w.sql || "");
+    if (patterns.some((re) => re.test(sql))) return true;
+    const p = w.pagination;
+    if (p && typeof p === "object") {
+      if (p.param && keys.includes(String(p.param))) return true;
+      if (p.limitParam && keys.includes(String(p.limitParam))) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Extracts parameter updates from a widget's query result according to `widget.exportParams`.
+ * Supports shorthand `"paramName": "colName"` or `{ field: "colName", mode: "always" | "if_empty" }`.
+ * @param {object} widget
+ * @param {object} result
+ * @param {object} currentParams
+ * @returns {object|null} Partial parameter updates, or null if nothing changed.
+ */
+export function extractExportedParams(widget, result, currentParams = {}) {
+  const spec = widget?.exportParams;
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return null;
+  const rows = Array.isArray(result?.rows) ? result.rows : [];
+  const firstRow = rows[0] || null;
+
+  const updates = {};
+  let changed = false;
+
+  for (const [paramKey, rule] of Object.entries(spec)) {
+    if (!paramKey) continue;
+    const cfg =
+      typeof rule === "string"
+        ? { field: rule, mode: "always" }
+        : rule && typeof rule === "object"
+        ? { field: rule.field || rule.column || paramKey, mode: rule.mode || "always" }
+        : null;
+    if (!cfg || !cfg.field) continue;
+
+    const currentVal = currentParams?.[paramKey];
+    if (cfg.mode === "if_empty" && currentVal !== undefined && currentVal !== null && String(currentVal).trim() !== "") {
+      continue;
+    }
+
+    const rawVal = firstRow && Object.prototype.hasOwnProperty.call(firstRow, cfg.field)
+      ? firstRow[cfg.field]
+      : undefined;
+    const nextVal = rawVal === null || rawVal === undefined ? "" : String(rawVal);
+
+    // For cursor/always updates, clear to "" when no row/value exists so stale Next/Prev tokens don't stay enabled.
+    if (cfg.mode === "if_empty" && !nextVal) continue;
+    if (String(currentVal ?? "") !== nextVal) {
+      updates[paramKey] = nextVal;
+      changed = true;
+    }
+  }
+
+  return changed ? updates : null;
+}
+
+/**
+ * Resolves `onRowClick.setParams` templates (e.g. `{{row.video_id}}`) against a clicked row object.
+ * @param {object} onRowClick
+ * @param {object} row
+ * @returns {object|null}
+ */
+export function resolveRowClickParams(onRowClick, row) {
+  const setParams = onRowClick?.setParams;
+  if (!setParams || typeof setParams !== "object" || !row || typeof row !== "object") {
+    return null;
+  }
+  const updates = {};
+  let hasAny = false;
+  for (const [paramKey, expr] of Object.entries(setParams)) {
+    if (!paramKey) continue;
+    if (typeof expr === "string") {
+      const resolved = expr.replace(/\{\{\s*row\.([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, col) => {
+        const val = row[col];
+        return val === null || val === undefined ? "" : String(val);
+      });
+      updates[paramKey] = resolved;
+      hasAny = true;
+    } else if (expr !== undefined && expr !== null) {
+      updates[paramKey] = String(expr);
+      hasAny = true;
+    }
+  }
+  return hasAny ? updates : null;
+}

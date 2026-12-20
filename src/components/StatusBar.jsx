@@ -5,7 +5,7 @@ import { resolveHostForEngine } from "../utils/tableCompute";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useSettings } from "../context/SettingsContext";
 import { Keyboard, History, AlertCircle, Check, WrapText } from "lucide-react";
-import { getLanguageForFile } from "./SqlEditor";
+import { getLanguageForFile } from "../utils/fileLanguage";
 
 const stateLabels = {
   [SESSION_STATES.NOT_STARTED]: "No Session",
@@ -57,10 +57,14 @@ export default function StatusBar({
   onToggleSqlValidation,
   onGotoLine,
   isHiddenOnMobile = false,
+  workspaceMode = "sql",
 }) {
   const { activeHost, activeEngine, sessionId, sessionState, isOnline, isServerReachable, isDoris, isDuckDB, refreshSession, unstickSession } = useLivy();
   const { activeResult, activeFile, autoSave, toggleAutoSave } = useSqlFiles();
   const { settings } = useSettings();
+
+  if (workspaceMode === "home") return null;
+  const isDashboardMode = workspaceMode === "dashboards";
 
   const dorisDb = activeHost.database || settings["doris.defaultDatabase"] || "demo_db";
 
@@ -170,7 +174,7 @@ export default function StatusBar({
         </div>
 
         {/* SQL Syntax Status */}
-        {activeFile && (
+        {!isDashboardMode && activeFile && (
           !isSqlValidationEnabled ? (
             <button
               onClick={onToggleSqlValidation}
@@ -202,7 +206,7 @@ export default function StatusBar({
         )}
 
         {/* Row count */}
-        {rowCount !== null && (
+        {!isDashboardMode && rowCount !== null && (
           <span>{rowCount} row{rowCount !== 1 ? "s" : ""}</span>
         )}
       </div>
@@ -210,14 +214,14 @@ export default function StatusBar({
       {/* Right */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
         {/* Language indicator */}
-        {activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (
+        {!isDashboardMode && activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (
           <span className="hidden sm:inline px-1.5 py-0.5 font-medium text-[11px] text-(--color-text-muted) select-none">
             {getLanguageLabel(activeFile.name, activeEngine)}
           </span>
         )}
 
         {/* Cursor position and selection count */}
-        {cursorPosition && (
+        {!isDashboardMode && cursorPosition && (
           <button
             onClick={onGotoLine}
             className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-all cursor-pointer select-none shrink-0"
@@ -243,14 +247,15 @@ export default function StatusBar({
         </button>
 
         {/* Word Wrap Toggle */}
-        <button
-          onClick={onToggleWordWrap}
-          className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-all cursor-pointer"
-          title={`Word Wrap: ${wordWrap ? "ON" : "OFF"} (Alt+Z / ⌥Z)`}
-        >
-          <WrapText size={11} className={wordWrap ? "text-(--color-accent)" : "text-(--color-text-muted)"} />
-          {/* <span>Wrap: <span className={wordWrap ? "text-blue-400 font-medium" : "text-(--color-text-muted)"}>{wordWrap ? "ON" : "OFF"}</span></span> */}
-        </button>
+        {!isDashboardMode && (
+          <button
+            onClick={onToggleWordWrap}
+            className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/40 transition-all cursor-pointer"
+            title={`Word Wrap: ${wordWrap ? "ON" : "OFF"} (Alt+Z / ⌥Z)`}
+          >
+            <WrapText size={11} className={wordWrap ? "text-(--color-accent)" : "text-(--color-text-muted)"} />
+          </button>
+        )}
 
         {/* Query history */}
         {/* <button

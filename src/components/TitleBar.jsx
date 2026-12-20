@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Zap, Search, Sparkles, LayoutDashboard, ChevronDown, Check } from "lucide-react";
+import { Zap, Search, Sparkles, LayoutDashboard, ChevronDown, Check, Settings, Sun, Moon } from "lucide-react";
 import { useLivy } from "../context/LivyContext";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { isDashboardFile } from "../utils/dashboardSchema";
@@ -10,9 +10,14 @@ export default function TitleBar({
   onOpenCommandPalette,
   onOpenComputePanel,
   isAiPanelOpen,
+  isAiEnabled = false,
   onToggleAiPanel,
   isHiddenOnMobile = false,
   hideCommandPalette = false,
+  workspaceMode = "sql",
+  theme = "dark",
+  onToggleTheme,
+  onOpenSettings,
   selectedDashboardId = null,
   onSelectDashboard,
 }) {
@@ -91,8 +96,8 @@ export default function TitleBar({
         <span className="hidden sm:inline tracking-tight text-[12px] font-medium">Livy UI</span>
       </div>
 
-      {/* Center: Command Center Pill (SQL) or Quick Dashboard Switcher (Dashboards) */}
-      {!hideCommandPalette ? (
+      {/* Center: Command Center Pill (SQL) or Quick Dashboard Switcher (Dashboards); empty on Home */}
+      {workspaceMode === "sql" && !hideCommandPalette ? (
         <div className="flex-1 min-w-0 max-w-[460px] sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:px-4 z-10">
           <button
             onClick={onOpenCommandPalette}
@@ -110,7 +115,7 @@ export default function TitleBar({
             </span>
           </button>
         </div>
-      ) : (
+      ) : workspaceMode === "dashboards" ? (
         <div
           ref={dashMenuRef}
           className="relative flex-1 min-w-0 max-w-[420px] sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:px-4 z-50"
@@ -188,21 +193,43 @@ export default function TitleBar({
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
-      {/* Right: AI Copilot toggle */}
-      <div className="hidden sm:flex items-center gap-2 z-10 shrink-0">
-        <button
-          onClick={onToggleAiPanel}
-          className={`hidden sm:flex items-center justify-center p-1.5 min-h-[28px] sm:min-h-0 rounded-md border transition-all cursor-pointer ${
-            isAiPanelOpen
-              ? "bg-purple-500/15 text-purple-500 border-purple-500/40 shadow-[0_0_8px_rgba(168,85,247,0.2)]"
-              : "bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary)/60 text-(--color-text-secondary) hover:text-(--color-text-primary) border-(--color-border)"
-          }`}
-          title={isMac ? "Toggle Chat (⌘⇧A)" : "Toggle Chat (Ctrl+Shift+A)"}
-        >
-          <Sparkles size={13} className={isAiPanelOpen ? "text-purple-500" : "text-(--color-text-muted)"} />
-        </button>
+      {/* Right: Mode-appropriate actions */}
+      <div className="flex items-center gap-1.5 z-10 shrink-0">
+        {workspaceMode === "home" && onToggleTheme && (
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="flex items-center justify-center p-1.5 rounded-md border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary)/60 text-(--color-text-secondary) hover:text-(--color-text-primary) transition-all cursor-pointer"
+            title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          >
+            {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
+          </button>
+        )}
+        {workspaceMode === "home" && onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex items-center justify-center p-1.5 rounded-md border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary)/60 text-(--color-text-secondary) hover:text-(--color-text-primary) transition-all cursor-pointer"
+            title="Settings"
+          >
+            <Settings size={13} />
+          </button>
+        )}
+        {isAiEnabled && workspaceMode !== "home" && (
+          <button
+            onClick={onToggleAiPanel}
+            className={`hidden sm:flex items-center justify-center p-1.5 min-h-[28px] sm:min-h-0 rounded-md border transition-all cursor-pointer ${
+              isAiPanelOpen
+                ? "bg-purple-500/15 text-purple-500 border-purple-500/40 shadow-[0_0_8px_rgba(168,85,247,0.2)]"
+                : "bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary)/60 text-(--color-text-secondary) hover:text-(--color-text-primary) border-(--color-border)"
+            }`}
+            title={isMac ? "Toggle Chat (⌘⇧A)" : "Toggle Chat (Ctrl+Shift+A)"}
+          >
+            <Sparkles size={13} className={isAiPanelOpen ? "text-purple-500" : "text-(--color-text-muted)"} />
+          </button>
+        )}
       </div>
     </div>
   );

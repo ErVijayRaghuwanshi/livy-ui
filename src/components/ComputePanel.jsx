@@ -23,6 +23,7 @@ import {
   EyeOff,
   Lock,
 } from "lucide-react";
+import SidebarPanelHeader from "./SidebarPanelHeader";
 import { useLivy } from "../context/LivyContext";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useSettings } from "../context/SettingsContext";
@@ -360,41 +361,31 @@ export default function ComputePanel({ onClose, onInsertAtCursor, onRunSql, setS
   return (
     <div className="flex flex-col h-full bg-(--color-bg-secondary) select-none overflow-hidden">
       {/* 1. Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-(--color-border) shrink-0">
-        <div className="flex items-center gap-1.5">
-          <Cpu size={13} className="text-(--color-accent)" />
-          <span className="text-[11px] font-bold text-(--color-text-primary) uppercase tracking-wider">
-            Compute
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={handleRefreshAll}
-            className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
-            title="Refresh Compute Status"
-          >
-            <RefreshCw size={12} className={sessionsLoading ? "animate-spin" : ""} />
-          </button>
-          {setShowConnectionModal && (
+      <SidebarPanelHeader
+        title="Compute"
+        icon={Cpu}
+        onCollapse={onClose}
+        actions={
+          <>
             <button
-              onClick={() => setShowConnectionModal(true)}
+              onClick={handleRefreshAll}
               className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
-              title="Manage Connections"
+              title="Refresh Compute Status"
             >
-              <Settings2 size={12} />
+              <RefreshCw size={13} className={sessionsLoading ? "animate-spin" : ""} />
             </button>
-          )}
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
-              title="Close Panel"
-            >
-              <PanelLeftClose size={12} />
-            </button>
-          )}
-        </div>
-      </div>
+            {setShowConnectionModal && (
+              <button
+                onClick={() => setShowConnectionModal(true)}
+                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
+                title="Manage Connections"
+              >
+                <Settings2 size={13} />
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* 2. Scrollable Body */}
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-(--color-border)/30 text-xs">

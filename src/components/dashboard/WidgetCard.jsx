@@ -92,6 +92,8 @@ export default function WidgetCard({
   onResize,
   onRefresh,
   onLoadMore,
+  onPaginate,
+  onRowClick,
   onEdit,
   onDelete,
   onDuplicate,
@@ -545,6 +547,7 @@ export default function WidgetCard({
                 runtimeState?.result?.hasMore !== false
             )}
             onLoadMore={onLoadMore ? () => onLoadMore(widget) : undefined}
+            onRowClick={widget?.onRowClick && onRowClick ? (row) => onRowClick(widget, row) : undefined}
           />
         );
     }
@@ -625,12 +628,15 @@ export default function WidgetCard({
         </div>
 
         <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
-          {widget.type === "table" && data?.rows?.length > 0 && (
+          {widget.type === "table" &&
+            widget.mapping?.showFilter !== false &&
+            widget.showFilter !== false &&
+            data?.rows?.length > 0 && (
             <div className="relative flex items-center mr-0.5">
               <input
                 value={tableFilterText}
                 onChange={(e) => setTableFilterText(e.target.value)}
-                placeholder="Filter (regex)…"
+                placeholder={widget.mapping?.filterPlaceholder || "Filter (regex)…"}
                 title="Filter across all columns (supports Regex)"
                 className="px-2 py-0.5 pr-4 rounded bg-(--color-bg-primary) border border-(--color-border) focus:border-(--color-accent) text-[11px] text-(--color-text-primary) w-28 sm:w-36 focus:w-44 outline-none transition-all"
               />
@@ -914,6 +920,81 @@ export default function WidgetCard({
           {isGridMode ? `${resizeInfo.w}/12 cols × ${resizeInfo.h}u` : `${resizeInfo.colSpan}/4 cols`}
         </div>
       )}
+
+      {/* Declarative Pagination Bar */}
+      {widget?.pagination && onPaginate && !isNonSqlWidget(widget) && (() => {
+        const p = widget.pagination;
+        const pType = p.type || "cursor";
+        const pMode = p.mode || "replace";
+        const isLoading = Boolean(runtimeState?.loading || runtimeState?.loadingMore);
+        const curVal = parameters?.[p.param];
+        const nextToken = p.nextParam ? parameters?.[p.nextParam] : parameters?.next_page_token;
+        const prevToken = p.prevParam ? parameters?.[p.prevParam] : parameters?.prev_page_token;
+        const hasPrev =
+          pType === "cursor"
+            ? Boolean(prevToken)
+            : pType === "page"
+            ? (Number(curVal) || Number(p.start ?? 1)) > Number(p.start ?? 1)
+            : (Number(curVal) || 0) > 0;
+        const hasNext =
+          pType === "cursor" ? Boolean(nextToken) : runtimeState?.result?.hasMore !== false;
+        const canFirst = pType === "cursor" ? Boolean(curVal) : hasPrev;
+        const statusLabel =
+          pType === "cursor"
+            ? curVal
+              ? `Cursor: ${String(curVal).slice(0, 10)}…`
+              : "Page 1"
+            : pType === "page"
+            ? `Page ${Number(curVal) || Number(p.start ?? 1)}`
+            : `Offset ${Number(curVal) || 0}`;
+
+        if (pMode === "append") {
+          return (
+            <div className="flex items-center justify-center px-3 py-1.5 border-t border-(--color-border)/60 bg-(--color-bg-secondary)/60">
+              <button
+                type="button"
+                disabled={isLoading || !hasNext}
+                onClick={() => onPaginate(widget, "next")}
+                className="px-3 py-1 text-[11px] rounded-md border border-(--color-border) bg-(--color-bg-primary) text-(--color-text-primary) hover:bg-(--color-bg-tertiary) disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {isLoading ? "Loading…" : "Load More"}
+              </button>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-t border-(--color-border)/60 bg-(--color-bg-secondary)/60 text-[11px]">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isLoading || !canFirst}
+                onClick={() => onPaginate(widget, "first")}
+                className="px-2 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) text-(--color-text-primary) hover:bg-(--color-bg-tertiary) disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                First
+              </button>
+              <button
+                type="button"
+                disabled={isLoading || !hasPrev}
+                onClick={() => onPaginate(widget, "prev")}
+                className="px-2 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) text-(--color-text-primary) hover:bg-(--color-bg-tertiary) disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Prev
+              </button>
+            </div>
+            <span className="text-(--color-text-muted) font-mono truncate">{statusLabel}</span>
+            <button
+              type="button"
+              disabled={isLoading || !hasNext}
+              onClick={() => onPaginate(widget, "next")}
+              className="px-2.5 py-0.5 rounded border border-(--color-border) bg-(--color-bg-primary) text-(--color-text-primary) hover:bg-(--color-bg-tertiary) disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {isLoading ? "Loading…" : "Next"}
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Free-Style Edge & Corner Resize Handles (Edit Mode only) */}
       {isEditMode && !isMaximizedView && onResize && (

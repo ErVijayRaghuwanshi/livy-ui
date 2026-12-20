@@ -68,8 +68,13 @@ export const DEFAULT_SETTINGS = {
   "query.historyLimit": 50,
   "query.autoFormatOnRun": false,
   "workbench.soundFeedback": true,
+  "workbench.startupSound": true,
   "workbench.hapticFeedback": true,
   "workbench.queryToasts": true,
+
+  // Optional Client-Side Modules (lazy-loaded only when enabled)
+  "features.aiAssistant": false,
+  "features.games": false,
 };
 
 const SettingsContext = createContext(null);

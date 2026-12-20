@@ -11,6 +11,9 @@ import {
   resolveGridLayout,
   moveWidgetToGridPos,
   isNonSqlWidget,
+  getDependentWidgets,
+  extractExportedParams,
+  resolveRowClickParams,
 } from "../../utils/dashboardSchema";
 import {
   runDashboardWidgetQuery,
@@ -166,6 +169,12 @@ export default function DashboardView({
           ...prev,
           [widget.id]: { loading: false, loadingMore: false, error: null, result },
         }));
+        const exported = extractExportedParams(widget, result, paramValuesRef.current);
+        if (exported) {
+          const nextExported = { ...paramValuesRef.current, ...exported };
+          paramValuesRef.current = nextExported;
+          setParamValues(nextExported);
+        }
         setLastRefreshedAt(new Date().toLocaleTimeString());
       } catch (err) {
         setRuntimeByWidget((prev) => ({
@@ -185,9 +194,10 @@ export default function DashboardView({
   const loadMoreWidgetRows = useCallback(
     async (widget) => {
       if (!widget || isNonSqlWidget(widget)) return;
-      const pageMatch = String(widget.sql || "").match(/page=\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/i);
-      if (!pageMatch) return;
-      const pageParam = pageMatch[1];
+      const pageParam =
+        widget?.pagination?.param ||
+        String(widget.sql || "").match(/page=\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/i)?.[1];
+      if (!pageParam) return;
 
       const currentRuntime = runtimeRef.current?.[widget.id];
       const prevResult = currentRuntime?.result || widget.cachedResult;
@@ -268,7 +278,9 @@ export default function DashboardView({
         if (targetVersion <= 0) break;
 
         const visibleSqlWidgets = (widgetsRef.current || []).filter(
-          (w) => !isNonSqlWidget(w) && visibleIdsRef.current.has(w.id)
+          (w) =>
+            !isNonSqlWidget(w) &&
+            (visibleIdsRef.current.has(w.id) || (w.exportParams && typeof w.exportParams === "object"))
         );
         const nextWidget = visibleSqlWidgets.find(
           (w) => (fetchedVersionRef.current[w.id] || 0) < targetVersion
@@ -590,18 +602,90 @@ export default function DashboardView({
     commitModel({ ...model, parameters: nextParams });
   };
 
+  const runWidgetsForParams = useCallback(
+    async (changedKeys = []) => {
+      const deps = getDependentWidgets(widgetsRef.current || [], changedKeys);
+      if (deps.length === 0) return;
+      await Promise.all(
+        deps.map((w) => runWidgetRef.current(w, activeTimeRangeRef.current, activeComputeRef.current))
+      );
+    },
+    []
+  );
+
   const handleBatchParamChange = useCallback(
     async (partialParams = {}, shouldRunAll = false) => {
-      const nextParams = { ...paramValuesRef.current, ...partialParams };
+      const prevParams = paramValuesRef.current || {};
+      const changedKeys = Object.keys(partialParams || {}).filter(
+        (k) => String(prevParams[k] ?? "") !== String(partialParams[k] ?? "")
+      );
+      const nextParams = { ...prevParams, ...partialParams };
       paramValuesRef.current = nextParams;
       setParamValues(nextParams);
       setParamsDirty(!shouldRunAll);
       commitModel({ ...model, parameters: nextParams });
       if (shouldRunAll) {
-        await runAllWidgets();
+        if (changedKeys.length > 0) {
+          await runWidgetsForParams(changedKeys);
+        } else {
+          await runAllWidgets();
+        }
       }
     },
-    [model, commitModel, runAllWidgets]
+    [model, commitModel, runAllWidgets, runWidgetsForParams]
+  );
+
+  const handlePaginateWidget = useCallback(
+    async (widget, direction) => {
+      const cfg = widget?.pagination;
+      if (!cfg || typeof cfg !== "object") return;
+      const type = cfg.type || "cursor";
+      const mode = cfg.mode || "replace";
+
+      if (mode === "append" && direction === "next") {
+        await loadMoreWidgetRows(widget);
+        return;
+      }
+
+      const paramName = cfg.param;
+      if (!paramName) return;
+      const cur = paramValuesRef.current || {};
+
+      let nextVal = null;
+      if (type === "cursor") {
+        if (direction === "first") nextVal = "";
+        else if (direction === "next") nextVal = String(cur[cfg.nextParam || "next_page_token"] ?? "");
+        else if (direction === "prev") nextVal = String(cur[cfg.prevParam || "prev_page_token"] ?? "");
+        if (direction !== "first" && !nextVal) return;
+      } else if (type === "page") {
+        const start = Number(cfg.start ?? 1);
+        const currentPage = Math.max(start, Number(cur[paramName]) || start);
+        if (direction === "first") nextVal = String(start);
+        else if (direction === "next") nextVal = String(currentPage + 1);
+        else if (direction === "prev") nextVal = String(Math.max(start, currentPage - 1));
+      } else if (type === "offset") {
+        const step = Number(cfg.limitParam ? cur[cfg.limitParam] : cfg.step) || Number(cfg.step) || 25;
+        const currentOffset = Math.max(0, Number(cur[paramName]) || 0);
+        if (direction === "first") nextVal = "0";
+        else if (direction === "next") nextVal = String(currentOffset + step);
+        else if (direction === "prev") nextVal = String(Math.max(0, currentOffset - step));
+      }
+
+      if (nextVal === null) return;
+      await handleBatchParamChange({ [paramName]: nextVal }, true);
+    },
+    [handleBatchParamChange, loadMoreWidgetRows]
+  );
+
+  const handleWidgetRowClick = useCallback(
+    async (widget, row) => {
+      const cfg = widget?.onRowClick;
+      if (!cfg) return;
+      const updates = resolveRowClickParams(cfg, row);
+      if (!updates) return;
+      await handleBatchParamChange(updates, cfg.autoRun !== false);
+    },
+    [handleBatchParamChange]
   );
 
   const handleExecuteWidgetSql = useCallback(
@@ -1251,6 +1335,8 @@ export default function DashboardView({
                 onResize={handleResizeWidget}
                 onRefresh={runWidget}
                 onLoadMore={loadMoreWidgetRows}
+                onPaginate={handlePaginateWidget}
+                onRowClick={handleWidgetRowClick}
                 onMove={handleMoveWidget}
                 onDuplicate={handleDuplicateWidget}
                 onMaximize={(w) => setMaximizedWidget(w)}
@@ -1299,6 +1385,8 @@ export default function DashboardView({
               onCloseMaximize={() => setMaximizedWidget(null)}
               onRefresh={runWidget}
               onLoadMore={loadMoreWidgetRows}
+              onPaginate={handlePaginateWidget}
+              onRowClick={handleWidgetRowClick}
               onEdit={(w) => {
                 setMaximizedWidget(null);
                 setEditingWidget(w);

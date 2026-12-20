@@ -24,6 +24,8 @@ import {
 } from "../../utils/dashboardVersioning";
 import DashboardView from "./DashboardView";
 import DashboardVersionModal from "./DashboardVersionModal";
+import SidebarPanelHeader from "../SidebarPanelHeader";
+import SidebarResizeHandle from "../SidebarResizeHandle";
 
 export default function DashboardsWorkspace({
   selectedDashboardId,
@@ -31,9 +33,11 @@ export default function DashboardsWorkspace({
   onOpenInSqlEditor,
   isLeftBarHidden = false,
   onToggleLeftBar,
+  sidebarOpen: controlledSidebarOpen,
+  onToggleSidebar,
 }) {
   const { files, addFile, updateContent, removeFile, renameFile } = useSqlFiles();
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
+  const [internalSidebarOpen, setInternalSidebarOpen] = useState(() => {
     try {
       const saved = localStorage.getItem("livy-dashboards-sidebar-open");
       return saved === null ? true : saved === "true";
@@ -41,6 +45,68 @@ export default function DashboardsWorkspace({
       return true;
     }
   });
+  const isControlled = typeof controlledSidebarOpen === "boolean";
+  const sidebarOpen = isControlled ? controlledSidebarOpen : internalSidebarOpen;
+  const setSidebarOpen = (valOrFn) => {
+    if (isControlled) {
+      const next = typeof valOrFn === "function" ? valOrFn(controlledSidebarOpen) : valOrFn;
+      if (next !== controlledSidebarOpen) onToggleSidebar?.();
+      return;
+    }
+    setInternalSidebarOpen(valOrFn);
+  };
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("livy-dashboards-sidebar-width"));
+      return Number.isFinite(saved) && saved >= 180 && saved <= 520 ? saved : 240;
+    } catch {
+      return 240;
+    }
+  });
+  const [isSidebarDragging, setIsSidebarDragging] = useState(false);
+
+  const handleSidebarResizeStart = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const wasCollapsed = !sidebarOpen;
+    const startW = wasCollapsed ? 0 : sidebarWidth;
+    setIsSidebarDragging(true);
+    let latestW = sidebarWidth;
+    let dragged = false;
+    let didCollapse = wasCollapsed;
+
+    const onMove = (ev) => {
+      const deltaX = ev.clientX - startX;
+      if (Math.abs(deltaX) > 3) dragged = true;
+      const targetWidth = wasCollapsed ? deltaX : startW + deltaX;
+      if (targetWidth < 60) {
+        didCollapse = true;
+        setSidebarOpen(false);
+      } else {
+        didCollapse = false;
+        setSidebarOpen(true);
+        latestW = Math.min(600, Math.max(180, targetWidth));
+        setSidebarWidth(latestW);
+      }
+    };
+    const onUp = () => {
+      setIsSidebarDragging(false);
+      if (!dragged && wasCollapsed) {
+        setSidebarOpen(true);
+        didCollapse = false;
+      }
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (!didCollapse) {
+        try {
+          localStorage.setItem("livy-dashboards-sidebar-width", String(latestW));
+        } catch {}
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
   const [search, setSearch] = useState("");
   const [welcomeSearch, setWelcomeSearch] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -326,7 +392,7 @@ export default function DashboardsWorkspace({
   };
 
   return (
-    <div className="flex flex-1 min-h-0 min-w-0 gap-1.5 overflow-hidden">
+    <div className={`flex flex-1 min-h-0 min-w-0 gap-0 overflow-hidden ${isSidebarDragging ? "select-none" : ""}`}>
       <input
         ref={fileInputRef}
         type="file"
@@ -335,43 +401,38 @@ export default function DashboardsWorkspace({
         className="hidden"
       />
       {/* Left Dashboards Sidebar */}
-      {sidebarOpen ? (
-        <aside className="hidden sm:flex flex-col w-60 shrink-0 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2.5 border-b border-(--color-border)">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-(--color-text-primary)">
-              <LayoutDashboard size={14} className="text-indigo-400" />
-              <span>Dashboards</span>
-              <span className="text-[11px] font-normal text-(--color-text-muted)">
-                ({dashboards.length})
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
-                title="Import Dashboard JSON"
-              >
-                <Upload size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={handleCreate}
-                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-accent) cursor-pointer"
-                title="New Dashboard"
-              >
-                <Plus size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(false)}
-                className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
-                title="Collapse Dashboards Sidebar"
-              >
-                <PanelLeftClose size={14} />
-              </button>
-            </div>
-          </div>
+      {sidebarOpen && (
+        <aside
+          style={{ width: `${sidebarWidth}px`, minWidth: "180px", maxWidth: "600px" }}
+          className="hidden sm:flex flex-col shrink-0 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-xs overflow-hidden h-full"
+        >
+          <SidebarPanelHeader
+            title="Dashboards"
+            count={dashboards.length}
+            icon={LayoutDashboard}
+            iconClassName="text-indigo-400"
+            onCollapse={() => setSidebarOpen(false)}
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
+                  title="Import Dashboard JSON"
+                >
+                  <Upload size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreate}
+                  className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-accent) transition-colors cursor-pointer"
+                  title="New Dashboard"
+                >
+                  <Plus size={13} />
+                </button>
+              </>
+            }
+          />
 
           <div className="p-2 border-b border-(--color-border)/60">
             <div className="relative">
@@ -494,7 +555,20 @@ export default function DashboardsWorkspace({
             )}
           </div>
         </aside>
-      ) : null}
+      )}
+      <SidebarResizeHandle
+        isDragging={isSidebarDragging}
+        onPointerDown={handleSidebarResizeStart}
+        onDoubleClick={() => {
+          setSidebarOpen(true);
+          setSidebarWidth(240);
+          try {
+            localStorage.setItem("livy-dashboards-sidebar-width", "240");
+          } catch {}
+        }}
+        title={!sidebarOpen ? "Click or drag to expand sidebar" : "Drag to resize sidebar width, double-click to reset"}
+        className="hidden sm:flex touch-none"
+      />
 
       {/* Main Dedicated Dashboard Canvas */}
       <div className="flex flex-col flex-1 min-h-0 min-w-0 rounded-xl border border-(--color-border) bg-(--color-bg-primary) shadow-xs overflow-hidden">

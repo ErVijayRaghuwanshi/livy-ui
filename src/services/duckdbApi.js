@@ -9,7 +9,102 @@ let dbInstance = null;
 let workerInstance = null;
 let initPromise = null;
 let activeStorageKey = null;
+let httpfsQueryQueue = Promise.resolve();
 const mountedFiles = new Map(); // virtualPath -> { virtualPath, name, format, size, tableName, registeredTables, registeredAt }
+const remoteJsonCache = new Map(); // url -> { text, fetchedAt }
+const inFlightRemoteFetches = new Map(); // url -> Promise<string>
+const REMOTE_JSON_CACHE_TTL_MS = 10 * 60 * 1000;
+const REMOTE_JSON_LS_PREFIX = "livy-remote-json:";
+
+function readPersistedRemoteJson(url) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(`${REMOTE_JSON_LS_PREFIX}${url}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedRemoteJson(url, text) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(
+      `${REMOTE_JSON_LS_PREFIX}${url}`,
+      JSON.stringify({ text, fetchedAt: Date.now() })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+async function fetchRemoteJsonForDuckDB(url, signal) {
+  const now = Date.now();
+  const mem = remoteJsonCache.get(url);
+  if (mem && now - mem.fetchedAt < REMOTE_JSON_CACHE_TTL_MS) {
+    return mem.text;
+  }
+  const persisted = readPersistedRemoteJson(url);
+  if (persisted?.text && now - Number(persisted.fetchedAt || 0) < REMOTE_JSON_CACHE_TTL_MS) {
+    remoteJsonCache.set(url, persisted);
+    return persisted.text;
+  }
+
+  if (inFlightRemoteFetches.has(url)) {
+    return inFlightRemoteFetches.get(url);
+  }
+
+  const promise = (async () => {
+    try {
+      const resp = await fetch(url, { signal });
+      if (!resp.ok) {
+        if ((resp.status === 403 || resp.status === 429) && persisted?.text) {
+          return persisted.text;
+        }
+        const rateHint =
+          resp.status === 403 || resp.status === 429
+            ? " (API rate limit exceeded — try again later)"
+            : "";
+        const err = new Error(`HTTP ${resp.status} ${resp.statusText}${rateHint} fetching ${url}`);
+        err.isHttpStatus = true;
+        throw err;
+      }
+      const text = await resp.text();
+      remoteJsonCache.set(url, { text, fetchedAt: Date.now() });
+      writePersistedRemoteJson(url, text);
+      return text;
+    } finally {
+      inFlightRemoteFetches.delete(url);
+    }
+  })();
+
+  inFlightRemoteFetches.set(url, promise);
+  return promise;
+}
+
+async function resolveRemoteJsonUrlsInSql(db, sql, signal) {
+  const regex = /read_json(?:_auto)?\s*\(\s*'(https?:\/\/[^']+)'/gi;
+  const matches = [...String(sql || "").matchAll(regex)];
+  if (matches.length === 0) return { sql, tempFiles: [] };
+
+  let nextSql = sql;
+  const tempFiles = [];
+  for (const m of matches) {
+    const url = m[1];
+    const text = await fetchRemoteJsonForDuckDB(url, signal);
+    const tempFile = `__http_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.json`;
+    await db.registerFileText(tempFile, text);
+    tempFiles.push(tempFile);
+    nextSql = nextSql.split(`'${url}'`).join(`'${tempFile}'`);
+  }
+  return { sql: nextSql, tempFiles };
+}
+
+function runSerializedHttpfs(fn) {
+  const next = httpfsQueryQueue.then(fn, fn);
+  httpfsQueryQueue = next.catch(() => {});
+  return next;
+}
 
 const FILES_IDB_NAME = "livy-duckdb-files-db";
 const FILES_IDB_STORE = "files";
@@ -453,7 +548,34 @@ export async function executeDuckDBQuery({
     // Yield a frame so the UI loading spinner paints immediately
     await yieldToMain();
 
-    const arrowTable = await conn.query(sql);
+    const isRemoteHttpfs = /https?:\/\//i.test(sql);
+    let effectiveSql = sql;
+    let tempHttpFiles = [];
+    if (isRemoteHttpfs) {
+      try {
+        const resolved = await resolveRemoteJsonUrlsInSql(db, sql, signal);
+        effectiveSql = resolved.sql;
+        tempHttpFiles = resolved.tempFiles;
+      } catch (fetchErr) {
+        if (fetchErr?.isHttpStatus) {
+          throw fetchErr;
+        }
+        console.warn("[DuckDB] Browser fetch fallback for remote JSON failed, trying httpfs:", fetchErr);
+      }
+    }
+
+    let arrowTable;
+    try {
+      arrowTable = isRemoteHttpfs && tempHttpFiles.length === 0
+        ? await runSerializedHttpfs(() => conn.query(effectiveSql))
+        : await conn.query(effectiveSql);
+    } finally {
+      for (const tf of tempHttpFiles) {
+        try {
+          if (typeof db.dropFile === "function") await db.dropFile(tf);
+        } catch {}
+      }
+    }
     if (aborted) {
       throw new Error("Query cancelled by user");
     }

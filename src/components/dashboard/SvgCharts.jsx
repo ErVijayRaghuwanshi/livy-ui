@@ -2418,6 +2418,7 @@ export function MiniDataTable({
   loadingMore = false,
   canLoadMore = false,
   onLoadMore,
+  onRowClick,
 }) {
   const [sortCol, setSortCol] = useState(null);
   const [sortAsc, setSortAsc] = useState(true);
@@ -2719,7 +2720,10 @@ export function MiniDataTable({
                   <tr
                     key={startIdx + offset}
                     style={wrapText ? undefined : { height: TABLE_ROW_HEIGHT }}
-                    className="border-b border-(--color-border)/50 last:border-b-0 hover:bg-(--color-bg-tertiary)/40"
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={`border-b border-(--color-border)/50 last:border-b-0 hover:bg-(--color-bg-tertiary)/40 ${
+                      onRowClick ? "cursor-pointer" : ""
+                    }`}
                   >
                     {cols.map((c) => {
                       const cw = colWidths[c];

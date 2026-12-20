@@ -605,7 +605,31 @@ export function LivyProvider({ children }) {
   }, [state.sessionId, state.activeHostId, fetchSessions]);
 
   // Network offline/online listeners & periodic checker
+  const [workspaceMode, setWorkspaceMode] = useState(() => {
+    try {
+      const urlMode = new URLSearchParams(window.location.search).get("mode");
+      if (urlMode === "home" || urlMode === "sql" || urlMode === "dashboards") return urlMode;
+      const saved = localStorage.getItem("livy-workspace-mode");
+      return saved === "sql" || saved === "dashboards" ? saved : "home";
+    } catch {
+      return "home";
+    }
+  });
+  const isSqlMode = workspaceMode === "sql";
+
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onModeChange = (e) => {
+      const mode = e?.detail?.workspaceMode;
+      if (mode) setWorkspaceMode(mode);
+    };
+    window.addEventListener("livy-workspace-context-changed", onModeChange);
+    return () => window.removeEventListener("livy-workspace-context-changed", onModeChange);
+  }, []);
+
+  useEffect(() => {
+    // Only poll Spark /sessions automatically when in SQL Studio
+    if (!isSqlMode) return;
     const handleOnline = () => {
       dispatch({ type: "SET_ONLINE", payload: true });
       checkServerReachability();
@@ -635,10 +659,11 @@ export function LivyProvider({ children }) {
       }
       clearInterval(interval);
     };
-  }, [checkServerReachability]);
+  }, [checkServerReachability, isSqlMode]);
 
   // Re-check reachability, fetch sessions, and verify recalled session when active host changes
   useEffect(() => {
+    if (!isSqlMode) return;
     checkServerReachability();
     fetchSessions();
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
@@ -654,14 +679,15 @@ export function LivyProvider({ children }) {
         refreshSession(sid);
       }
     }
-  }, [state.activeHostId, isSessionless]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state.activeHostId, isSessionless, isSqlMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-refresh session state on mount if sessionId exists
   useEffect(() => {
+    if (!isSqlMode) return;
     if (state.sessionId !== null) {
       refreshSession(state.sessionId);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isSqlMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll session state while starting or busy to quickly recover to idle as soon as statements finish
   useEffect(() => {

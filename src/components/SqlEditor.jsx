@@ -85,20 +85,8 @@ if (sqlLanguage && Array.isArray(sqlLanguage.builtinFunctions)) {
   });
 }
 
-export function getLanguageForFile(fileName = "") {
-  const lower = (fileName || "").toLowerCase();
-  if (lower.endsWith(".sql") || lower.endsWith(".sparksql") || lower.endsWith(".hql") || lower.endsWith(".dorisql")) return "sql";
-  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "markdown";
-  if (lower.endsWith(".json")) return "json";
-  if (lower.endsWith(".py")) return "python";
-  if (lower.endsWith(".sh") || lower.endsWith(".bash")) return "shell";
-  if (!lower || lower.startsWith("untitled") || !lower.includes(".")) return "sql";
-  return "plaintext";
-}
-
-export function isSqlFileName(fileName = "") {
-  return getLanguageForFile(fileName) === "sql";
-}
+export { getLanguageForFile, isSqlFileName } from "../utils/fileLanguage";
+import { getLanguageForFile, isSqlFileName } from "../utils/fileLanguage";
 
 export const VSCODE_DARK_CUSTOM = "vscode-dark-custom";
 

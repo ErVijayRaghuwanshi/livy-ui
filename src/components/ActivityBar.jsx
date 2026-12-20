@@ -1,4 +1,4 @@
-import { Folder, Search, Database, Settings, HardDrive, GitBranch, Cpu, Sparkles, LayoutDashboard } from "lucide-react";
+import { Folder, Search, Database, Settings, HardDrive, GitBranch, Cpu, Sparkles, LayoutDashboard, Home } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
@@ -12,9 +12,12 @@ export default function ActivityBar({
   onOpenSettings,
   onOpenWorkspaceModal,
   isAiPanelOpen,
+  isAiEnabled = false,
   onToggleAiPanel,
   workspaceMode = "sql",
   onChangeWorkspaceMode,
+  dashboardSidebarOpen = true,
+  onToggleDashboardSidebar,
 }) {
   const { openSettingsTab, activeTabId, workspace } = useSqlFiles();
 
@@ -39,101 +42,127 @@ export default function ActivityBar({
     <div className="hidden sm:flex flex-col items-center justify-between w-12 h-full bg-(--color-bg-secondary) border-r border-(--color-border) select-none shrink-0 z-40">
       {/* Top Icons */}
       <div className="flex flex-col items-center w-full">
-        {/* Files Tab */}
+        {/* Home / Workspace Switcher */}
         <button
-          onClick={() => handleTabClick("files")}
+          onClick={() => onChangeWorkspaceMode?.("home")}
           className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "files"
-              ? "text-white"
+            workspaceMode === "home"
+              ? "text-(--color-accent)"
               : "text-[#858585] hover:text-white"
           }`}
-          title={isMac ? "Explorer (Files, Open Editors) (⌘⇧E)" : "Explorer (Files, Open Editors) (Ctrl+Shift+E)"}
+          title="Home — Choose Workspace (SQL Studio / Dashboards)"
         >
-          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "files" && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
+          {workspaceMode === "home" && (
+            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-(--color-accent)" />
           )}
-          <Folder size={20} />
+          <Home size={19} />
         </button>
 
-        {/* Search Tab */}
-        <button
-          onClick={() => handleTabClick("search")}
-          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "search"
-              ? "text-white"
-              : "text-[#858585] hover:text-white"
-          }`}
-          title="Search in Files"
-        >
-          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "search" && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
-          )}
-          <Search size={20} />
-        </button>
+        {/* Subtle divider separating global Home switcher from mode icons */}
+        <div className="w-6 h-px bg-(--color-border)/70 my-1" />
 
-        {/* Schema Explorer Tab */}
-        <button
-          onClick={() => handleTabClick("schema")}
-          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "schema"
-              ? "text-white"
-              : "text-[#858585] hover:text-white"
-          }`}
-          title={isMac ? "Schema Explorer (⌘⇧K)" : "Schema Explorer (Ctrl+Shift+K)"}
-        >
-          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "schema" && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
-          )}
-          <Database size={20} />
-        </button>
+        {/* SQL Studio Sidebar Tabs */}
+        {workspaceMode === "sql" && (
+          <>
+            {/* Files Tab */}
+            <button
+              onClick={() => handleTabClick("files")}
+              className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+                !sidebarCollapsed && activeTab === "files"
+                  ? "text-white"
+                  : "text-[#858585] hover:text-white"
+              }`}
+              title={isMac ? "Explorer (Files, Open Editors) (⌘⇧E)" : "Explorer (Files, Open Editors) (Ctrl+Shift+E)"}
+            >
+              {!sidebarCollapsed && activeTab === "files" && (
+                <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
+              )}
+              <Folder size={20} />
+            </button>
 
-        {/* Compute & Session Manager Tab */}
-        <button
-          onClick={() => handleTabClick("compute")}
-          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute"
-              ? "text-white"
-              : "text-[#858585] hover:text-white"
-          }`}
-          title={isMac ? "Compute & Session Manager (Spark & Doris) (⌘⇧M)" : "Compute & Session Manager (Spark & Doris) (Ctrl+Shift+M)"}
-        >
-          {workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute" && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
-          )}
-          <Cpu size={20} />
-        </button>
+            {/* Search Tab */}
+            <button
+              onClick={() => handleTabClick("search")}
+              className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+                !sidebarCollapsed && activeTab === "search"
+                  ? "text-white"
+                  : "text-[#858585] hover:text-white"
+              }`}
+              title="Search in Files"
+            >
+              {!sidebarCollapsed && activeTab === "search" && (
+                <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
+              )}
+              <Search size={20} />
+            </button>
+
+            {/* Schema Explorer Tab */}
+            <button
+              onClick={() => handleTabClick("schema")}
+              className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+                !sidebarCollapsed && activeTab === "schema"
+                  ? "text-white"
+                  : "text-[#858585] hover:text-white"
+              }`}
+              title={isMac ? "Schema Explorer (⌘⇧K)" : "Schema Explorer (Ctrl+Shift+K)"}
+            >
+              {!sidebarCollapsed && activeTab === "schema" && (
+                <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
+              )}
+              <Database size={20} />
+            </button>
+
+            {/* Compute & Session Manager Tab */}
+            <button
+              onClick={() => handleTabClick("compute")}
+              className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+                !sidebarCollapsed && activeTab === "compute"
+                  ? "text-white"
+                  : "text-[#858585] hover:text-white"
+              }`}
+              title={isMac ? "Compute & Session Manager (Spark & Doris) (⌘⇧M)" : "Compute & Session Manager (Spark & Doris) (Ctrl+Shift+M)"}
+            >
+              {!sidebarCollapsed && activeTab === "compute" && (
+                <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-white" />
+              )}
+              <Cpu size={20} />
+            </button>
+          </>
+        )}
 
         {/* Dedicated Dashboards Workspace */}
-        <button
-          onClick={() => onChangeWorkspaceMode?.(workspaceMode === "dashboards" ? "sql" : "dashboards")}
-          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            workspaceMode === "dashboards"
-              ? "text-indigo-400"
-              : "text-[#858585] hover:text-white"
-          }`}
-          title="Dashboards & Data Lineage Workspace"
-        >
-          {workspaceMode === "dashboards" && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-indigo-400" />
-          )}
-          <LayoutDashboard size={20} />
-        </button>
+        {workspaceMode === "dashboards" && (
+          <button
+            onClick={() => onToggleDashboardSidebar?.()}
+            className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+              dashboardSidebarOpen ? "text-indigo-400" : "text-[#858585] hover:text-indigo-300"
+            }`}
+            title={dashboardSidebarOpen ? "Hide Dashboards Explorer" : "Show Dashboards Explorer"}
+          >
+            {dashboardSidebarOpen && (
+              <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-indigo-400" />
+            )}
+            <LayoutDashboard size={20} />
+          </button>
+        )}
 
-        {/* AI Copilot & SQL Agent Tab (Toggles Right Panel) */}
-        {/* <button
-          onClick={onToggleAiPanel}
-          className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
-            isAiPanelOpen
-              ? "text-purple-400"
-              : "text-[#858585] hover:text-purple-300"
-          }`}
-          title={isMac ? "Toggle Chat (⌘⇧A)" : "Toggle Chat (Ctrl+Shift+A)"}
-        >
-          {isAiPanelOpen && (
-            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.8)]" />
-          )}
-          <Sparkles size={20} />
-        </button> */}
+        {/* AI Copilot & SQL Agent Tab (Opt-in via Settings -> features.aiAssistant) */}
+        {isAiEnabled && (
+          <button
+            onClick={onToggleAiPanel}
+            className={`relative flex items-center justify-center w-12 h-12 transition-colors cursor-pointer ${
+              isAiPanelOpen
+                ? "text-purple-400"
+                : "text-[#858585] hover:text-purple-300"
+            }`}
+            title={isMac ? "Toggle Chat (⌘⇧A)" : "Toggle Chat (Ctrl+Shift+A)"}
+          >
+            {isAiPanelOpen && (
+              <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.8)]" />
+            )}
+            <Sparkles size={20} />
+          </button>
+        )}
 
         {/* Local Workspace / Git Directory Sync */}
         <button

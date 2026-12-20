@@ -1,33 +1,48 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { ChevronDown } from "lucide-react";
 import TitleBar from "./components/TitleBar";
 import ActivityBar from "./components/ActivityBar";
 import CommandPalette from "./components/CommandPalette";
 import ConnectionModal from "./components/ConnectionModal";
 import TabBar from "./components/TabBar";
-import SqlEditor from "./components/SqlEditor";
-import ResultTable from "./components/ResultTable";
 import SidebarTabs from "./components/SidebarTabs";
+import SidebarResizeHandle from "./components/SidebarResizeHandle";
 import KeyboardShortcuts from "./components/KeyboardShortcuts";
 import QueryHistory from "./components/QueryHistory";
 import StatusBar from "./components/StatusBar";
 import { useSqlFiles } from "./context/SqlFilesContext";
 import { ToastContainer } from "./components/Toast";
 import WelcomeScreen from "./components/WelcomeScreen";
-import BounceGame from "./components/BounceGame";
-import SnakeGame from "./components/SnakeGame";
+import WorkspaceHome from "./components/WorkspaceHome";
 import SettingsTab from "./components/SettingsTab";
 import SettingsModal from "./components/SettingsModal";
 import WorkspaceModal from "./components/WorkspaceModal";
 import { useSettings } from "./context/SettingsContext";
 import { AiProvider } from "./context/AiContext";
-import AiChatPanel from "./components/AiChat/AiChatPanel";
 import PwaUpdateNotifier from "./components/PwaUpdateNotifier";
-import DashboardView from "./components/dashboard/DashboardView";
-import DashboardsWorkspace from "./components/dashboard/DashboardsWorkspace";
 import { isDashboardFile } from "./utils/dashboardSchema";
+import { playStartupChime } from "./utils/feedback";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useViewport } from "./hooks/useViewport";
+
+// Lazy-load heavy workspace bundles so first-time users on Home only download a lightweight shell
+const SqlEditor = lazy(() => import("./components/SqlEditor"));
+const ResultTable = lazy(() => import("./components/ResultTable"));
+const DashboardView = lazy(() => import("./components/dashboard/DashboardView"));
+const DashboardsWorkspace = lazy(() => import("./components/dashboard/DashboardsWorkspace"));
+const AiChatPanel = lazy(() => import("./components/AiChat/AiChatPanel"));
+const BounceGame = lazy(() => import("./components/BounceGame"));
+const SnakeGame = lazy(() => import("./components/SnakeGame"));
+
+const WORKSPACE_MODES = new Set(["home", "sql", "dashboards"]);
+
+function WorkspaceChunkFallback({ label = "Loading workspace…" }) {
+  return (
+    <div className="flex-1 flex items-center justify-center text-xs text-(--color-text-muted) select-none">
+      {label}
+    </div>
+  );
+}
 
 const SIDEBAR_CACHE_KEY = "livy-ui-explorer-collapsed";
 const THEME_CACHE_KEY = "livy-ui-theme";
@@ -57,11 +72,27 @@ export default function App() {
   const [pendingGame, setPendingGame] = useState(null);
   const [workspaceMode, setWorkspaceMode] = useState(() => {
     try {
-      return localStorage.getItem("livy-workspace-mode") || "sql";
+      const urlMode = new URLSearchParams(window.location.search).get("mode");
+      if (urlMode && WORKSPACE_MODES.has(urlMode)) return urlMode;
+      const saved = localStorage.getItem("livy-workspace-mode");
+      if (saved && (saved === "sql" || saved === "dashboards")) return saved;
+      return "home";
     } catch {
-      return "sql";
+      return "home";
     }
   });
+  const handleSelectWorkspaceMode = useCallback((mode, remember = false) => {
+    const next = WORKSPACE_MODES.has(mode) ? mode : "home";
+    setWorkspaceMode(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("mode", next);
+      window.history.replaceState({}, "", url.toString());
+      if (remember && (next === "sql" || next === "dashboards")) {
+        localStorage.setItem("livy-workspace-mode", next);
+      }
+    } catch {}
+  }, []);
   const [selectedDashboardId, setSelectedDashboardId] = useState(() => {
     try {
       return localStorage.getItem("livy-selected-dashboard-id") || null;
@@ -92,7 +123,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("livy-workspace-mode", workspaceMode);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("mode") !== workspaceMode) {
+        url.searchParams.set("mode", workspaceMode);
+        window.history.replaceState({}, "", url.toString());
+      }
       window.dispatchEvent(
         new CustomEvent("livy-workspace-context-changed", {
           detail: { workspaceMode, selectedDashboardId },
@@ -108,6 +143,23 @@ export default function App() {
       return false;
     }
   });
+  const [dashboardSidebarOpen, setDashboardSidebarOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem("livy-dashboards-sidebar-open");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleDashboardSidebar = useCallback(() => {
+    setDashboardSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("livy-dashboards-sidebar-open", String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -167,6 +219,15 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const { settings } = useSettings();
+  const isAiEnabled = Boolean(settings?.["features.aiAssistant"]);
+  const isGamesEnabled = Boolean(settings?.["features.games"]);
+
+  const startupSoundPlayedRef = useRef(false);
+  useEffect(() => {
+    if (startupSoundPlayedRef.current) return;
+    startupSoundPlayedRef.current = true;
+    playStartupChime(settings);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [showConnectionModal, setShowConnectionModal] = useState(false);
   const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -381,10 +442,14 @@ export default function App() {
         return;
       }
 
-      // Ctrl+B / Cmd+B — toggle sidebar
+      // Ctrl+B / Cmd+B — toggle active mode's left sidebar
       if (ctrl && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === "b" || e.code === "KeyB")) {
         e.preventDefault();
-        setSidebarCollapsed((p) => !p);
+        if (workspaceMode === "dashboards") {
+          handleToggleDashboardSidebar();
+        } else if (workspaceMode === "sql") {
+          setSidebarCollapsed((p) => !p);
+        }
         return;
       }
 
@@ -814,7 +879,7 @@ export default function App() {
         onClose={() => setShowWorkspaceModal(false)}
       />
       <TitleBar
-        hideCommandPalette={workspaceMode === "dashboards"}
+        hideCommandPalette={workspaceMode !== "sql"}
         selectedDashboardId={selectedDashboardId}
         onSelectDashboard={setSelectedDashboardId}
         onOpenCommandPalette={() => {
@@ -826,6 +891,10 @@ export default function App() {
           setSidebarCollapsed(false);
         }}
         isAiPanelOpen={isAiPanelOpen}
+        isAiEnabled={isAiEnabled}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenSettings={() => handleOpenSettings("commonlyUsed")}
         onToggleAiPanel={() => {
           setIsAiPanelOpen((p) => {
             const next = !p;
@@ -837,12 +906,12 @@ export default function App() {
         }}
         isHiddenOnMobile={hideMobileChrome}
         workspaceMode={workspaceMode}
-        onChangeWorkspaceMode={setWorkspaceMode}
+        onChangeWorkspaceMode={handleSelectWorkspaceMode}
       />
 
       <div className={`flex flex-1 min-h-0 bg-(--color-bg-workbench) ${isSidebarDragging || isAiDragging ? "select-none" : ""}`}>
-        {/* Activity Bar on the far left (hidden when user enables Hide Left Bar in Dashboards) */}
-        {!(workspaceMode === "dashboards" && hideLeftBarInDashboard) && (
+        {/* Activity Bar on the far left (hidden on Home or when user enables Hide Left Bar in Dashboards) */}
+        {workspaceMode !== "home" && !(workspaceMode === "dashboards" && hideLeftBarInDashboard) && (
           <ActivityBar
             activeTab={activeSidebarTab}
             setActiveTab={setActiveSidebarTab}
@@ -860,8 +929,11 @@ export default function App() {
             onOpenSettings={() => handleOpenSettings("commonlyUsed")}
             onOpenWorkspaceModal={() => setShowWorkspaceModal(true)}
             isAiPanelOpen={isAiPanelOpen}
+            isAiEnabled={isAiEnabled}
             workspaceMode={workspaceMode}
-            onChangeWorkspaceMode={setWorkspaceMode}
+            onChangeWorkspaceMode={handleSelectWorkspaceMode}
+            dashboardSidebarOpen={dashboardSidebarOpen}
+            onToggleDashboardSidebar={handleToggleDashboardSidebar}
             onToggleAiPanel={() => {
               setIsAiPanelOpen((p) => {
                 const next = !p;
@@ -876,21 +948,27 @@ export default function App() {
 
         {/* Floating Workspace Islands Container */}
         <div className="flex flex-1 min-h-0 min-w-0 p-[2px] gap-0 overflow-hidden">
-          {workspaceMode === "dashboards" ? (
-            <DashboardsWorkspace
-              selectedDashboardId={selectedDashboardId}
-              onSelectDashboard={setSelectedDashboardId}
-              isLeftBarHidden={hideLeftBarInDashboard}
-              onToggleLeftBar={() => setHideLeftBarInDashboard((v) => !v)}
-              onOpenInSqlEditor={async (sql, title) => {
-                await addFile({
-                  name: `${(title || "widget").replace(/[^a-zA-Z0-9_-]/g, "_")}.sql`,
-                  content: sql || "-- Empty query\nSELECT 1;\n",
-                  target: "browser",
-                });
-                setWorkspaceMode("sql");
-              }}
-            />
+          {workspaceMode === "home" ? (
+            <WorkspaceHome onSelectMode={handleSelectWorkspaceMode} />
+          ) : workspaceMode === "dashboards" ? (
+            <Suspense fallback={<WorkspaceChunkFallback label="Loading Dashboards…" />}>
+              <DashboardsWorkspace
+                selectedDashboardId={selectedDashboardId}
+                onSelectDashboard={setSelectedDashboardId}
+                isLeftBarHidden={hideLeftBarInDashboard}
+                onToggleLeftBar={() => setHideLeftBarInDashboard((v) => !v)}
+                sidebarOpen={dashboardSidebarOpen}
+                onToggleSidebar={handleToggleDashboardSidebar}
+                onOpenInSqlEditor={async (sql, title) => {
+                  await addFile({
+                    name: `${(title || "widget").replace(/[^a-zA-Z0-9_-]/g, "_")}.sql`,
+                    content: sql || "-- Empty query\nSELECT 1;\n",
+                    target: "browser",
+                  });
+                  handleSelectWorkspaceMode("sql");
+                }}
+              />
+            </Suspense>
           ) : (
             <>
           {/* Sidebar tabs: Slide-over overlay drawer on phone/tablet (< 1024px), inline on desktop */}
@@ -945,43 +1023,12 @@ export default function App() {
                 onOpenWorkspaceModal={() => setShowWorkspaceModal(true)}
               />
 
-              <div
+              <SidebarResizeHandle
+                isDragging={isSidebarDragging || isCornerHovered}
                 onMouseDown={handleSidebarMouseDown}
                 onDoubleClick={handleSidebarDoubleClick}
-                className={`dg-sidebar-resize-handle group ${isSidebarDragging || isCornerHovered ? "is-dragging" : ""}`}
                 title={sidebarCollapsed ? "Click or drag to expand sidebar" : "Drag to resize sidebar width, double-click to reset"}
-              >
-                {/* Hit area */}
-                <div className="absolute -inset-x-2 inset-y-0 z-10" />
-
-                {/* Thin blue line - visible only on hover or dragging */}
-                <div
-                  className={`h-full w-[2px] rounded-full transition-opacity duration-150 ${
-                    isSidebarDragging || isCornerHovered
-                      ? "bg-(--color-accent) opacity-100"
-                      : "bg-(--color-accent) opacity-0 group-hover:opacity-100"
-                  }`}
-                />
-
-                {/* VS Code authentic 3-dot sash hint (vertical grip between sidebar and editor) */}
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-[3px] pointer-events-none">
-                  <div
-                    className={`w-[2.5px] h-[2.5px] rounded-full transition-colors duration-150 ${
-                      isSidebarDragging || isCornerHovered ? "bg-white" : "bg-[#6e6e6e] group-hover:bg-white"
-                    }`}
-                  />
-                  <div
-                    className={`w-[2.5px] h-[2.5px] rounded-full transition-colors duration-150 ${
-                      isSidebarDragging || isCornerHovered ? "bg-white" : "bg-[#6e6e6e] group-hover:bg-white"
-                    }`}
-                  />
-                  <div
-                    className={`w-[2.5px] h-[2.5px] rounded-full transition-colors duration-150 ${
-                      isSidebarDragging || isCornerHovered ? "bg-white" : "bg-[#6e6e6e] group-hover:bg-white"
-                    }`}
-                  />
-                </div>
-              </div>
+              />
             </>
           )}
 
@@ -1000,23 +1047,30 @@ export default function App() {
                     initialCategory={settingsCategory}
                     onOpenAsModal={() => setIsSettingsOpen(true)}
                   />
-                ) : activeGames[activeFile.id] === 'bounce' ? (
-                  <BounceGame
-                    onClose={() => {
-                      setActiveGames((prev) => ({ ...prev, [activeFile.id]: null }));
-                    }}
-                    theme={theme}
-                  />
-                ) : activeGames[activeFile.id] === 'snake' ? (
-                  <SnakeGame
-                    onClose={() => {
-                      setActiveGames((prev) => ({ ...prev, [activeFile.id]: null }));
-                    }}
-                  />
+                ) : isGamesEnabled && activeGames[activeFile.id] === 'bounce' ? (
+                  <Suspense fallback={<WorkspaceChunkFallback label="Loading game…" />}>
+                    <BounceGame
+                      onClose={() => {
+                        setActiveGames((prev) => ({ ...prev, [activeFile.id]: null }));
+                      }}
+                      theme={theme}
+                    />
+                  </Suspense>
+                ) : isGamesEnabled && activeGames[activeFile.id] === 'snake' ? (
+                  <Suspense fallback={<WorkspaceChunkFallback label="Loading game…" />}>
+                    <SnakeGame
+                      onClose={() => {
+                        setActiveGames((prev) => ({ ...prev, [activeFile.id]: null }));
+                      }}
+                    />
+                  </Suspense>
                 ) : isDashboardFile(activeFile) ? (
-                  <DashboardView file={activeFile} />
+                  <Suspense fallback={<WorkspaceChunkFallback label="Loading Dashboard…" />}>
+                    <DashboardView file={activeFile} />
+                  </Suspense>
                 ) : (
-                  <SqlEditor
+                  <Suspense fallback={<WorkspaceChunkFallback label="Loading SQL Studio…" />}>
+                    <SqlEditor
                     ref={editorRef}
                     onCursorPositionChange={setCursorPosition}
                     onSyntaxErrorsChange={setSyntaxErrors}
@@ -1073,9 +1127,10 @@ export default function App() {
                       }
                     }}
                     onRestoreTab={restoreLastClosedTab}
-                    onTriggerBounce={handleTriggerBounce}
-                    onTriggerSnake={handleTriggerSnake}
+                    onTriggerBounce={isGamesEnabled ? handleTriggerBounce : undefined}
+                    onTriggerSnake={isGamesEnabled ? handleTriggerSnake : undefined}
                   />
+                  </Suspense>
                 )
               ) : (
                 <WelcomeScreen
@@ -1177,12 +1232,14 @@ export default function App() {
                       className="flex flex-col shrink-0 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-xs overflow-hidden"
                       style={{ height: resultHeight }}
                     >
-                      <ResultTable 
-                        result={activeResult} 
-                        onClose={handleCloseResultPanel}
-                        onMaximizeToggle={handleToggleMaximizeResultPanel}
-                        isMaximized={isResultMaximized}
-                      />
+                      <Suspense fallback={<WorkspaceChunkFallback label="Loading results…" />}>
+                        <ResultTable 
+                          result={activeResult} 
+                          onClose={handleCloseResultPanel}
+                          onMaximizeToggle={handleToggleMaximizeResultPanel}
+                          isMaximized={isResultMaximized}
+                        />
+                      </Suspense>
                     </div>
                   )}
                 </>
@@ -1192,8 +1249,8 @@ export default function App() {
             </>
           )}
 
-          {/* Right-Side AI Copilot Panel: Available in both SQL and Dashboards modes */}
-          {isAiPanelOpen && (
+          {/* Right-Side AI Copilot Panel: Opt-in via Settings -> features.aiAssistant */}
+          {isAiEnabled && isAiPanelOpen && workspaceMode !== "home" && (
             isCompact ? (
               <div
                 className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px] animate-in fade-in duration-150"
@@ -1204,13 +1261,15 @@ export default function App() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex flex-col bg-(--color-bg-secondary) rounded-xl border border-(--color-border) shadow-2xl overflow-hidden h-full">
-                    <AiChatPanel
-                      onClose={() => setIsAiPanelOpen(false)}
-                      onOpenSettings={() => {
-                        setIsAiPanelOpen(false);
-                        handleOpenSettings("ai");
-                      }}
-                    />
+                    <Suspense fallback={<WorkspaceChunkFallback label="Loading AI Assistant…" />}>
+                      <AiChatPanel
+                        onClose={() => setIsAiPanelOpen(false)}
+                        onOpenSettings={() => {
+                          setIsAiPanelOpen(false);
+                          handleOpenSettings("ai");
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               </div>
@@ -1234,10 +1293,12 @@ export default function App() {
                   style={{ width: `${aiPanelWidth}px`, minWidth: "280px", maxWidth: "750px" }}
                   className="flex flex-col bg-(--color-bg-secondary) rounded-xl border border-(--color-border) shadow-xs shrink-0 overflow-hidden h-full z-20"
                 >
-                  <AiChatPanel
-                    onClose={() => setIsAiPanelOpen(false)}
-                    onOpenSettings={() => handleOpenSettings("ai")}
-                  />
+                  <Suspense fallback={<WorkspaceChunkFallback label="Loading AI Assistant…" />}>
+                    <AiChatPanel
+                      onClose={() => setIsAiPanelOpen(false)}
+                      onOpenSettings={() => handleOpenSettings("ai")}
+                    />
+                  </Suspense>
                 </div>
               </>
             )
@@ -1257,22 +1318,27 @@ export default function App() {
         onGotoLine={() => editorRef.current?.triggerGotoLine?.()}
         isHiddenOnMobile={hideMobileChrome}
         workspaceMode={workspaceMode}
-        onChangeWorkspaceMode={setWorkspaceMode}
+        onChangeWorkspaceMode={handleSelectWorkspaceMode}
       />
-      <MobileBottomNav
-        activeTab={activeSidebarTab}
-        setActiveTab={setActiveSidebarTab}
-        sidebarCollapsed={sidebarCollapsed}
-        setSidebarCollapsed={setSidebarCollapsed}
-        isSettingsOpen={isSettingsOpen}
-        onOpenSettings={() => handleOpenSettings("commonlyUsed")}
-        isAiPanelOpen={isAiPanelOpen}
-        onToggleAiPanel={() => setIsAiPanelOpen((p) => !p)}
-        onCloseAiPanel={() => setIsAiPanelOpen(false)}
-        isHiddenOnMobile={hideMobileChrome}
-        workspaceMode={workspaceMode}
-        onChangeWorkspaceMode={setWorkspaceMode}
-      />
+      {workspaceMode !== "home" && (
+        <MobileBottomNav
+          activeTab={activeSidebarTab}
+          setActiveTab={setActiveSidebarTab}
+          sidebarCollapsed={sidebarCollapsed}
+          setSidebarCollapsed={setSidebarCollapsed}
+          isSettingsOpen={isSettingsOpen}
+          onOpenSettings={() => handleOpenSettings("commonlyUsed")}
+          isAiPanelOpen={isAiPanelOpen}
+          isAiEnabled={isAiEnabled}
+          onToggleAiPanel={() => setIsAiPanelOpen((p) => !p)}
+          onCloseAiPanel={() => setIsAiPanelOpen(false)}
+          isHiddenOnMobile={hideMobileChrome}
+          workspaceMode={workspaceMode}
+          onChangeWorkspaceMode={handleSelectWorkspaceMode}
+          dashboardSidebarOpen={dashboardSidebarOpen}
+          onToggleDashboardSidebar={handleToggleDashboardSidebar}
+        />
+      )}
       {hideMobileChrome && (
         <button
           type="button"

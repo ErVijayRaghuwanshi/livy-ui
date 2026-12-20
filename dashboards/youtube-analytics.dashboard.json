@@ -1,0 +1,669 @@
+{
+  "version": 1,
+  "title": "YouTube Data API v3 (Channel & Video Intelligence)",
+  "description": "100% declarative YouTube Data API v3 analytics dashboard powered by DuckDB read_json_auto. Paste your API key to search channels, inspect profile metrics, browse recent video thumbnails, timeline, and raw JSON payloads.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "yt_api_key": "",
+    "channel_id": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+    "video_id": "",
+    "max_results": "25",
+    "page_token": ""
+  },
+  "widgets": [
+    {
+      "id": "yt-intro-md",
+      "title": "Setup & Quota Guide",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### YouTube Data API v3\n1. Create a key in **Google Cloud Console → APIs & Services → Credentials** with **YouTube Data API v3** enabled.\n2. Restrict the key by **HTTP referrer** (e.g. your app origin) for safety.\n3. Paste it into **API Key & Target Settings** and click **Apply & Load**.\n\n**Pagination:** Copy `next_page_token` / `prev_page_token` from **Pagination Tokens** into **Page Token** and click **Apply & Load**. Leave empty for page 1.\n\n**Video Analytics & Comments:** Use **Search YouTube Videos** (or paste a `video_id` from **Recent Videos Table**) to load views, likes, comments, engagement rate, and top comments.\n\n**Quota Tips (10,000 units/day default):**\n- `channels.list` = **1 unit** (shared across Profile, KPIs, and JSON Inspector)\n- `videos.list` = **1 unit** (shared across Video Card, 4 KPIs, and Engagement Chart)\n- `commentThreads.list` = **1 unit** (shared across Top Comments Feed and Table)\n- `search.list` = **100 units** (debounced at `600ms`, `minChars: 3`, and shared across Gallery, Timeline, Table, and Pagination Tokens)\n- Responses are cached in-browser for **10 minutes**.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Setup instructions, security reminder, and YouTube Data API v3 quota breakdown."
+    },
+    {
+      "id": "yt-config-form",
+      "title": "API Key & Target Settings",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply & Load",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "yt_api_key",
+            "label": "YouTube Data API v3 Key",
+            "inputType": "text",
+            "defaultValue": "",
+            "placeholder": "AIzaSy...",
+            "required": true
+          },
+          {
+            "name": "channel_id",
+            "label": "Channel ID",
+            "inputType": "text",
+            "defaultValue": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+            "placeholder": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+            "required": true
+          },
+          {
+            "name": "max_results",
+            "label": "Recent Videos Limit",
+            "inputType": "select",
+            "defaultValue": "25",
+            "options": [
+              "10",
+              "25",
+              "50"
+            ],
+            "required": false
+          },
+          {
+            "name": "page_token",
+            "label": "Page Token (optional)",
+            "inputType": "text",
+            "defaultValue": "",
+            "placeholder": "Paste nextPageToken / prevPageToken…",
+            "required": false
+          },
+          {
+            "name": "video_id",
+            "label": "Video ID (for analytics & comments)",
+            "inputType": "text",
+            "defaultValue": "",
+            "placeholder": "Paste video_id from table or search…",
+            "required": false
+          }
+        ]
+      },
+      "mapping": {},
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Enter your YouTube Data API v3 key, optional channel ID, and recent video limit."
+    },
+    {
+      "id": "yt-channel-search",
+      "title": "Search YouTube Channels",
+      "type": "debounce_search",
+      "sql": "WITH s AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=10&q={{query}}&key={{yt_api_key}}')\n)\nSELECT\n  CAST(item.id.channelId AS VARCHAR) AS channel_id,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.snippet.description AS VARCHAR) AS description,\n  COALESCE(CAST(item.snippet.thumbnails.high.url AS VARCHAR), CAST(item.snippet.thumbnails.default.url AS VARCHAR)) AS thumbnail_url\nFROM s\nWHERE item.id.channelId IS NOT NULL",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "searchConfig": {
+        "queryParam": "query",
+        "targetParam": "channel_id",
+        "valueField": "channel_id",
+        "avatarField": "thumbnail_url",
+        "titleField": "title",
+        "subtitleField": "channel_id",
+        "badgeField": "description",
+        "placeholder": "Search channels (e.g. Fireship, DuckDB)…",
+        "initialQuery": "",
+        "debounceMs": 600,
+        "minChars": 3,
+        "autoRunDashboard": true
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Debounced channel search via search.list (100 quota units/call). Click any result to update channel_id."
+    },
+    {
+      "id": "yt-profile-card",
+      "title": "Channel Profile Card",
+      "type": "profile_card",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id={{channel_id}}&key={{yt_api_key}}')\n)\nSELECT\n  CAST(item.id AS VARCHAR) AS channel_id,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.snippet.customUrl AS VARCHAR) AS handle,\n  CAST(item.snippet.description AS VARCHAR) AS description,\n  CAST(item.snippet.country AS VARCHAR) AS country,\n  LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 10) AS published_date,\n  COALESCE(CAST(item.snippet.thumbnails.high.url AS VARCHAR), CAST(item.snippet.thumbnails.default.url AS VARCHAR)) AS avatar_url,\n  CAST(item.brandingSettings.image.bannerExternalUrl AS VARCHAR) AS cover_url,\n  TRY_CAST(item.statistics.subscriberCount AS BIGINT) AS subscribers,\n  TRY_CAST(item.statistics.viewCount AS BIGINT) AS views,\n  TRY_CAST(item.statistics.videoCount AS BIGINT) AS videos\nFROM c\nLIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "avatarField": "avatar_url",
+        "coverField": "cover_url",
+        "titleField": "title",
+        "subtitleField": "handle",
+        "bioField": "description",
+        "statsFields": [
+          {
+            "field": "subscribers",
+            "label": "Subscribers"
+          },
+          {
+            "field": "views",
+            "label": "Views"
+          },
+          {
+            "field": "videos",
+            "label": "Videos"
+          }
+        ],
+        "metaFields": [
+          {
+            "field": "channel_id",
+            "label": "Channel ID"
+          },
+          {
+            "field": "country",
+            "label": "Country"
+          },
+          {
+            "field": "published_date",
+            "label": "Joined"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "YouTube channel banner, avatar, handle, description, and lifetime statistics."
+    },
+    {
+      "id": "yt-kpi-subscribers",
+      "title": "Subscribers",
+      "type": "kpi",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id={{channel_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.subscriberCount AS BIGINT) AS value FROM c LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 0,
+        "y": 11,
+        "w": 4,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total channel subscriber count (shares deduplicated channels.list fetch)."
+    },
+    {
+      "id": "yt-kpi-views",
+      "title": "Total Channel Views",
+      "type": "kpi",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id={{channel_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.viewCount AS BIGINT) AS value FROM c LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 4,
+        "y": 11,
+        "w": 4,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Lifetime channel video views (shares deduplicated channels.list fetch)."
+    },
+    {
+      "id": "yt-kpi-videos",
+      "title": "Total Videos",
+      "type": "kpi",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id={{channel_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.videoCount AS BIGINT) AS value FROM c LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 8,
+        "y": 11,
+        "w": 4,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total public videos uploaded by the channel (shares deduplicated channels.list fetch)."
+    },
+    {
+      "id": "yt-media-gallery",
+      "title": "Recent Videos Gallery",
+      "type": "media_gallery",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&channelId={{channel_id}}&order=date&type=video&maxResults={{max_results}}&pageToken={{page_token}}&key={{yt_api_key}}')\n)\nSELECT\n  COALESCE(CAST(item.snippet.thumbnails.high.url AS VARCHAR), CAST(item.snippet.thumbnails.medium.url AS VARCHAR)) AS image_url,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 10) AS subtitle,\n  'Video' AS badge,\n  'https://www.youtube.com/watch?v=' || CAST(item.id.videoId AS VARCHAR) AS link\nFROM v\nWHERE item.id.videoId IS NOT NULL",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "imageField": "image_url",
+        "titleField": "title",
+        "subtitleField": "subtitle",
+        "badgeField": "badge",
+        "linkField": "link"
+      },
+      "layout": {
+        "x": 0,
+        "y": 14,
+        "w": 7,
+        "h": 10,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "description": "High-resolution video thumbnails linking directly to youtube.com/watch?v=..."
+    },
+    {
+      "id": "yt-upload-timeline",
+      "title": "Upload Timeline",
+      "type": "timeline",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&channelId={{channel_id}}&order=date&type=video&maxResults={{max_results}}&pageToken={{page_token}}&key={{yt_api_key}}')\n)\nSELECT\n  REPLACE(LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 19), 'T', ' ') AS timestamp,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.snippet.description AS VARCHAR) AS description,\n  'info' AS status,\n  CAST(item.snippet.channelTitle AS VARCHAR) AS actor\nFROM v\nWHERE item.id.videoId IS NOT NULL\nORDER BY timestamp DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "timeField": "timestamp",
+        "titleField": "title",
+        "descriptionField": "description",
+        "statusField": "status",
+        "actorField": "actor"
+      },
+      "layout": {
+        "x": 7,
+        "y": 14,
+        "w": 5,
+        "h": 10,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "description": "Chronological feed of recent channel uploads (shares deduplicated search.list fetch)."
+    },
+    {
+      "id": "yt-videos-table",
+      "title": "Recent Videos Table",
+      "type": "table",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&channelId={{channel_id}}&order=date&type=video&maxResults={{max_results}}&pageToken={{page_token}}&key={{yt_api_key}}')\n)\nSELECT\n  LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 10) AS published_date,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.id.videoId AS VARCHAR) AS video_id,\n  'https://www.youtube.com/watch?v=' || CAST(item.id.videoId AS VARCHAR) AS watch_url,\n  CAST(item.snippet.description AS VARCHAR) AS description\nFROM v\nWHERE item.id.videoId IS NOT NULL\nORDER BY published_date DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Searchable table of recent video uploads with automated cursor pagination and click-to-inspect analytics.",
+      "pagination": {
+        "type": "cursor",
+        "param": "page_token",
+        "nextParam": "next_page_token",
+        "prevParam": "prev_page_token",
+        "mode": "replace"
+      },
+      "exportParams": {
+        "video_id": {
+          "field": "video_id",
+          "mode": "if_empty"
+        }
+      },
+      "onRowClick": {
+        "setParams": {
+          "video_id": "{{row.video_id}}"
+        },
+        "autoRun": true
+      }
+    },
+    {
+      "id": "yt-page-tokens",
+      "title": "Pagination Tokens (search.list)",
+      "type": "table",
+      "sql": "SELECT\n  json_extract_string(to_json(t), '$.prevPageToken') AS prev_page_token,\n  json_extract_string(to_json(t), '$.nextPageToken') AS next_page_token,\n  TRY_CAST(t.pageInfo.totalResults AS BIGINT) AS total_results,\n  TRY_CAST(t.pageInfo.resultsPerPage AS BIGINT) AS results_per_page\nFROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&channelId={{channel_id}}&order=date&type=video&maxResults={{max_results}}&pageToken={{page_token}}&key={{yt_api_key}}') t",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "exportParams": {
+        "next_page_token": "next_page_token",
+        "prev_page_token": "prev_page_token"
+      },
+      "mapping": {
+        "showFilter": false
+      },
+      "layout": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 3,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Automatically exports prev_page_token and next_page_token for cursor pagination buttons on Recent Videos Table."
+    },
+    {
+      "id": "yt-json-inspector",
+      "title": "Raw Channel JSON Inspector",
+      "type": "json_inspector",
+      "sql": "SELECT items AS payload\nFROM read_json_auto('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,brandingSettings&id={{channel_id}}&key={{yt_api_key}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "jsonField": "payload"
+      },
+      "layout": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 6,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Collapsible, searchable JSON tree of the raw YouTube channels.list payload."
+    },
+    {
+      "id": "yt-video-search",
+      "title": "Search YouTube Videos (Analytics Picker)",
+      "type": "debounce_search",
+      "sql": "WITH s AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q={{query}}&key={{yt_api_key}}')\n)\nSELECT\n  CAST(item.id.videoId AS VARCHAR) AS video_id,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.snippet.channelTitle AS VARCHAR) AS channel_title,\n  LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 10) AS published_date,\n  COALESCE(CAST(item.snippet.thumbnails.high.url AS VARCHAR), CAST(item.snippet.thumbnails.default.url AS VARCHAR)) AS thumbnail_url\nFROM s\nWHERE item.id.videoId IS NOT NULL",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "searchConfig": {
+        "queryParam": "query",
+        "targetParam": "video_id",
+        "valueField": "video_id",
+        "avatarField": "thumbnail_url",
+        "titleField": "title",
+        "subtitleField": "channel_title",
+        "badgeField": "published_date",
+        "placeholder": "Search videos for likes, comments & engagement…",
+        "initialQuery": "",
+        "debounceMs": 600,
+        "minChars": 3,
+        "autoRunDashboard": true
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 40,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Debounced video search via search.list (100 quota units/call). Click any video to load engagement & comments."
+    },
+    {
+      "id": "yt-video-card",
+      "title": "Selected Video Details",
+      "type": "profile_card",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT\n  CAST(item.id AS VARCHAR) AS video_id,\n  CAST(item.snippet.title AS VARCHAR) AS title,\n  CAST(item.snippet.channelTitle AS VARCHAR) AS channel_title,\n  CAST(item.snippet.description AS VARCHAR) AS description,\n  item.snippet.tags AS tags,\n  CAST(item.contentDetails.duration AS VARCHAR) AS duration,\n  LEFT(CAST(item.snippet.publishedAt AS VARCHAR), 10) AS published_date,\n  COALESCE(CAST(item.snippet.thumbnails.high.url AS VARCHAR), CAST(item.snippet.thumbnails.medium.url AS VARCHAR)) AS cover_url,\n  TRY_CAST(item.statistics.viewCount AS BIGINT) AS views,\n  TRY_CAST(item.statistics.likeCount AS BIGINT) AS likes,\n  TRY_CAST(item.statistics.commentCount AS BIGINT) AS comments\nFROM v\nLIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "coverField": "cover_url",
+        "titleField": "title",
+        "subtitleField": "channel_title",
+        "bioField": "description",
+        "tagsField": "tags",
+        "statsFields": [
+          {
+            "field": "views",
+            "label": "Views"
+          },
+          {
+            "field": "likes",
+            "label": "Likes"
+          },
+          {
+            "field": "comments",
+            "label": "Comments"
+          }
+        ],
+        "metaFields": [
+          {
+            "field": "video_id",
+            "label": "Video ID"
+          },
+          {
+            "field": "duration",
+            "label": "Duration"
+          },
+          {
+            "field": "published_date",
+            "label": "Published"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 40,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Thumbnail, title, channel, duration, tags, and core counters for the selected video (1 unit, deduplicated)."
+    },
+    {
+      "id": "yt-video-kpi-views",
+      "title": "Video Views",
+      "type": "kpi",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.viewCount AS BIGINT) AS value FROM v LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 0,
+        "y": 46,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total views for the selected video (shares deduplicated videos.list fetch)."
+    },
+    {
+      "id": "yt-video-kpi-likes",
+      "title": "Video Likes",
+      "type": "kpi",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.likeCount AS BIGINT) AS value FROM v LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 3,
+        "y": 46,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total likes for the selected video (shares deduplicated videos.list fetch)."
+    },
+    {
+      "id": "yt-video-kpi-comments",
+      "title": "Video Comments",
+      "type": "kpi",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT TRY_CAST(item.statistics.commentCount AS BIGINT) AS value FROM v LIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 6,
+        "y": 46,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total comment count for the selected video (shares deduplicated videos.list fetch)."
+    },
+    {
+      "id": "yt-video-kpi-engagement",
+      "title": "Engagement Rate (%)",
+      "type": "kpi",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT\n  ROUND(\n    100.0 * (COALESCE(TRY_CAST(item.statistics.likeCount AS DOUBLE), 0) + COALESCE(TRY_CAST(item.statistics.commentCount AS DOUBLE), 0))\n    / NULLIF(TRY_CAST(item.statistics.viewCount AS DOUBLE), 0),\n    2\n  ) AS value\nFROM v\nLIMIT 1",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 9,
+        "y": 46,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "((likes + comments) / views) * 100 for the selected video."
+    },
+    {
+      "id": "yt-video-engagement-bar",
+      "title": "Engagement Breakdown (Likes vs Comments)",
+      "type": "bar",
+      "sql": "WITH v AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id={{video_id}}&key={{yt_api_key}}')\n)\nSELECT 'Likes' AS metric, COALESCE(TRY_CAST(item.statistics.likeCount AS BIGINT), 0) AS count FROM v\nUNION ALL\nSELECT 'Comments' AS metric, COALESCE(TRY_CAST(item.statistics.commentCount AS BIGINT), 0) AS count FROM v",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "metric",
+        "yField": "count"
+      },
+      "layout": {
+        "x": 0,
+        "y": 49,
+        "w": 5,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Comparison of likes vs comments on the selected video (shares deduplicated videos.list fetch)."
+    },
+    {
+      "id": "yt-comments-timeline",
+      "title": "Top Comments Feed",
+      "type": "timeline",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId={{video_id}}&order=relevance&maxResults=25&key={{yt_api_key}}')\n)\nSELECT\n  REPLACE(LEFT(CAST(item.snippet.topLevelComment.snippet.publishedAt AS VARCHAR), 19), 'T', ' ') AS timestamp,\n  CAST(item.snippet.topLevelComment.snippet.authorDisplayName AS VARCHAR) || '  (' || COALESCE(CAST(item.snippet.topLevelComment.snippet.likeCount AS VARCHAR), '0') || ' likes)' AS title,\n  CAST(item.snippet.topLevelComment.snippet.textOriginal AS VARCHAR) AS description,\n  'info' AS status,\n  CAST(item.snippet.topLevelComment.snippet.authorDisplayName AS VARCHAR) AS actor\nFROM c\nLIMIT 25",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "timeField": "timestamp",
+        "titleField": "title",
+        "descriptionField": "description",
+        "statusField": "status",
+        "actorField": "actor"
+      },
+      "layout": {
+        "x": 5,
+        "y": 49,
+        "w": 7,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Top comments ranked by relevance from commentThreads.list (1 quota unit, deduplicated)."
+    },
+    {
+      "id": "yt-comments-table",
+      "title": "Top Comments Table",
+      "type": "table",
+      "sql": "WITH c AS (\n  SELECT UNNEST(items) AS item\n  FROM read_json_auto('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId={{video_id}}&order=relevance&maxResults=25&key={{yt_api_key}}')\n)\nSELECT\n  LEFT(CAST(item.snippet.topLevelComment.snippet.publishedAt AS VARCHAR), 10) AS published_date,\n  CAST(item.snippet.topLevelComment.snippet.authorDisplayName AS VARCHAR) AS author,\n  TRY_CAST(item.snippet.topLevelComment.snippet.likeCount AS BIGINT) AS likes,\n  TRY_CAST(item.snippet.totalReplyCount AS BIGINT) AS replies,\n  CAST(item.snippet.topLevelComment.snippet.textOriginal AS VARCHAR) AS comment\nFROM c\nORDER BY likes DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Searchable, sortable table of top comments with likes and reply counts (shares deduplicated commentThreads.list fetch)."
+    }
+  ]
+}

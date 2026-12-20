@@ -53,6 +53,8 @@ export function extractTableReferences(sql) {
   while ((match = pattern.exec(cleaned)) !== null) {
     const raw = match[1];
     if (!raw) continue;
+    // Skip table-valued function calls such as read_json_auto(...), read_pcap(...), unnest(...)
+    if (/^\s*\(/.test(cleaned.slice(match.index + match[0].length))) continue;
     const normalized = normalizeTableKey(raw);
     if (!normalized || IGNORED_KEYWORDS.has(normalized)) continue;
     if (!seen.has(normalized)) {

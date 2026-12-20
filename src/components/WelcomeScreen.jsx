@@ -27,16 +27,6 @@ export default function WelcomeScreen({
       shortcut: [mod, alt, "M"],
       onClick: onCreateMarkdownFile,
     },
-    ...(onCreateDashboardFile
-      ? [
-          {
-            icon: LayoutDashboard,
-            label: "New Analytics Dashboard",
-            shortcut: [],
-            onClick: onCreateDashboardFile,
-          },
-        ]
-      : []),
     ...(hasClosedTabs && onRestoreTab
       ? [
           {

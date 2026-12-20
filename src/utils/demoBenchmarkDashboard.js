@@ -795,6 +795,55 @@ export function createBenchmarkDemoDashboard() {
           ]
         ),
       },
+      {
+        id: "demo-33-release-tree",
+        title: "GitHub Release Tree (Live Public API)",
+        description: "Hierarchical tree of Livy UI GitHub releases grouped by major version via DuckDB read_json_auto.",
+        type: "tree",
+        sql: "SELECT 'v' || SPLIT_PART(REPLACE(CAST(tag_name AS VARCHAR), 'v', ''), '.', 1) || '.x' AS major_branch, CAST(tag_name AS VARCHAR) AS release_tag, 1 AS releases FROM read_json_auto('https://api.github.com/repos/ErVijayRaghuwanshi/livy-ui/releases?per_page=30') ORDER BY published_at DESC",
+        compute: { engine: "duckdb", hostId: null, database: "" },
+        mapping: { xField: "major_branch", yField: "release_tag", valueField: "releases" },
+        layout: { x: 0, y: 80, w: 6, h: 6, colSpan: 2, rowSpan: 1 },
+        cachedResult: cached(
+          [
+            { name: "major_branch", type: "varchar" },
+            { name: "release_tag", type: "varchar" },
+            { name: "releases", type: "integer" },
+          ],
+          [
+            { major_branch: "v4.x", release_tag: "v4.0.0", releases: 1 },
+            { major_branch: "v3.x", release_tag: "v3.0.0", releases: 1 },
+            { major_branch: "v2.x", release_tag: "v2.0.0", releases: 1 },
+            { major_branch: "v1.x", release_tag: "v1.4.6", releases: 1 },
+            { major_branch: "v1.x", release_tag: "v1.4.5", releases: 1 },
+            { major_branch: "v1.x", release_tag: "v1.4.4", releases: 1 },
+          ]
+        ),
+      },
+      {
+        id: "demo-34-release-notes",
+        title: "GitHub Release Notes (Live Public API)",
+        description: "Live release tags, publish dates, and full release notes from ErVijayRaghuwanshi/livy-ui via DuckDB read_json_auto (hover release_notes to inspect).",
+        type: "table",
+        sql: "SELECT CAST(tag_name AS VARCHAR) AS tag_name, LEFT(CAST(published_at AS VARCHAR), 10) AS published_date, CAST(author.login AS VARCHAR) AS author, CAST(body AS VARCHAR) AS release_notes, CAST(html_url AS VARCHAR) AS release_url FROM read_json_auto('https://api.github.com/repos/ErVijayRaghuwanshi/livy-ui/releases?per_page=30') ORDER BY published_at DESC",
+        compute: { engine: "duckdb", hostId: null, database: "" },
+        mapping: {},
+        layout: { x: 6, y: 80, w: 6, h: 6, colSpan: 2, rowSpan: 1 },
+        cachedResult: cached(
+          [
+            { name: "tag_name", type: "varchar" },
+            { name: "published_date", type: "varchar" },
+            { name: "author", type: "varchar" },
+            { name: "release_notes", type: "varchar" },
+            { name: "release_url", type: "varchar" },
+          ],
+          [
+            { tag_name: "v4.0.0", published_date: "2026-11-25", author: "ErVijayRaghuwanshi", release_notes: "Client-side browser vector memory & semantic search", release_url: "https://github.com/ErVijayRaghuwanshi/livy-ui/releases/tag/v4.0.0" },
+            { tag_name: "v3.0.0", published_date: "2026-11-07", author: "ErVijayRaghuwanshi", release_notes: "Apache Doris manager & SQL dialect support", release_url: "https://github.com/ErVijayRaghuwanshi/livy-ui/releases/tag/v3.0.0" },
+            { tag_name: "v2.0.0", published_date: "2026-09-06", author: "ErVijayRaghuwanshi", release_notes: "AI Copilot, Monaco editor & multi-session workbench", release_url: "https://github.com/ErVijayRaghuwanshi/livy-ui/releases/tag/v2.0.0" },
+          ]
+        ),
+      },
     ],
   };
 }

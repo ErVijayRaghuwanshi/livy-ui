@@ -1,4 +1,4 @@
-import { Folder, Search, Database, Cpu, Sparkles, Settings, LayoutDashboard } from "lucide-react";
+import { Folder, Search, Database, Cpu, Sparkles, Settings, LayoutDashboard, Home } from "lucide-react";
 
 export default function MobileBottomNav({
   activeTab,
@@ -8,11 +8,14 @@ export default function MobileBottomNav({
   isSettingsOpen,
   onOpenSettings,
   isAiPanelOpen,
+  isAiEnabled = false,
   onToggleAiPanel,
   onCloseAiPanel,
   isHiddenOnMobile = false,
   workspaceMode = "sql",
   onChangeWorkspaceMode,
+  dashboardSidebarOpen = true,
+  onToggleDashboardSidebar,
 }) {
   const handleSidebarTab = (tab) => {
     if (workspaceMode !== "sql") {
@@ -40,49 +43,67 @@ export default function MobileBottomNav({
 
   const items = [
     {
-      id: "files",
-      label: "Files",
-      icon: Folder,
-      active: !sidebarCollapsed && activeTab === "files",
-      onClick: () => handleSidebarTab("files"),
+      id: "home",
+      label: "Home",
+      icon: Home,
+      active: workspaceMode === "home",
+      onClick: () => onChangeWorkspaceMode?.("home"),
     },
-    {
-      id: "search",
-      label: "Search",
-      icon: Search,
-      active: !sidebarCollapsed && activeTab === "search",
-      onClick: () => handleSidebarTab("search"),
-    },
-    {
-      id: "schema",
-      label: "Schema",
-      icon: Database,
-      active: !sidebarCollapsed && activeTab === "schema",
-      onClick: () => handleSidebarTab("schema"),
-    },
-    {
-      id: "compute",
-      label: "Compute",
-      icon: Cpu,
-      active: workspaceMode === "sql" && !sidebarCollapsed && activeTab === "compute",
-      onClick: () => handleSidebarTab("compute"),
-    },
-    {
-      id: "dashboards",
-      label: "Dashboards",
-      icon: LayoutDashboard,
-      active: workspaceMode === "dashboards",
-      onClick: () =>
-        onChangeWorkspaceMode?.(workspaceMode === "dashboards" ? "sql" : "dashboards"),
-    },
-    {
-      id: "ai",
-      label: "AI Chat",
-      icon: Sparkles,
-      active: isAiPanelOpen,
-      isAi: true,
-      onClick: handleAiClick,
-    },
+    ...(workspaceMode === "sql"
+      ? [
+          {
+            id: "files",
+            label: "Files",
+            icon: Folder,
+            active: !sidebarCollapsed && activeTab === "files",
+            onClick: () => handleSidebarTab("files"),
+          },
+          {
+            id: "search",
+            label: "Search",
+            icon: Search,
+            active: !sidebarCollapsed && activeTab === "search",
+            onClick: () => handleSidebarTab("search"),
+          },
+          {
+            id: "schema",
+            label: "Schema",
+            icon: Database,
+            active: !sidebarCollapsed && activeTab === "schema",
+            onClick: () => handleSidebarTab("schema"),
+          },
+          {
+            id: "compute",
+            label: "Compute",
+            icon: Cpu,
+            active: !sidebarCollapsed && activeTab === "compute",
+            onClick: () => handleSidebarTab("compute"),
+          },
+        ]
+      : []),
+    ...(workspaceMode === "dashboards"
+      ? [
+          {
+            id: "dashboards",
+            label: "Dashboards",
+            icon: LayoutDashboard,
+            active: dashboardSidebarOpen,
+            onClick: () => onToggleDashboardSidebar?.(),
+          },
+        ]
+      : []),
+    ...(isAiEnabled
+      ? [
+          {
+            id: "ai",
+            label: "AI Chat",
+            icon: Sparkles,
+            active: isAiPanelOpen,
+            isAi: true,
+            onClick: handleAiClick,
+          },
+        ]
+      : []),
     {
       id: "settings",
       label: "Settings",

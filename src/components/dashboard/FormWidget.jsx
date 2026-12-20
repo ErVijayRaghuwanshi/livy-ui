@@ -265,12 +265,14 @@ export default function FormWidget({
       fields.map(async (f) => {
         if (
           !f?.name ||
-          f.inputType === "checkbox" ||
-          f.inputType === "toggle" ||
-          f.inputType === "range" ||
-          f.inputType === "button" ||
-          f.inputType === "date" ||
-          f.inputType === "textarea"
+          (!f.optionsSql &&
+            (f.inputType === "checkbox" ||
+              f.inputType === "toggle" ||
+              f.inputType === "range" ||
+              f.inputType === "number" ||
+              f.inputType === "button" ||
+              f.inputType === "date" ||
+              f.inputType === "textarea"))
         ) {
           return [f?.name, null];
         }

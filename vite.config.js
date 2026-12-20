@@ -4,6 +4,35 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const basePath = process.env.VITE_BASE_PATH || '/livy-ui/';
+const baseNoSlash = basePath.length > 1 && basePath.endsWith('/') ? basePath.slice(0, -1) : null;
+
+const redirectBaseNoSlash = () => ({
+  name: "redirect-base-no-slash",
+  configureServer(server) {
+    if (!baseNoSlash) return;
+    server.middlewares.use((req, res, next) => {
+      if (req.url === baseNoSlash || req.url?.startsWith(`${baseNoSlash}?`)) {
+        const suffix = req.url.slice(baseNoSlash.length);
+        res.writeHead(302, { Location: `${basePath}${suffix}` });
+        res.end();
+        return;
+      }
+      next();
+    });
+  },
+  configurePreviewServer(server) {
+    if (!baseNoSlash) return;
+    server.middlewares.use((req, res, next) => {
+      if (req.url === baseNoSlash || req.url?.startsWith(`${baseNoSlash}?`)) {
+        const suffix = req.url.slice(baseNoSlash.length);
+        res.writeHead(302, { Location: `${basePath}${suffix}` });
+        res.end();
+        return;
+      }
+      next();
+    });
+  },
+});
 
 export default defineConfig({
   base: basePath,
@@ -11,6 +40,7 @@ export default defineConfig({
     host: true, 
   },
   plugins: [
+    redirectBaseNoSlash(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -22,7 +52,8 @@ export default defineConfig({
         "robots.txt",
         "sitemap.xml",
         "pwa-192.png",
-        "pwa-512.png"
+        "pwa-512.png",
+        "startup.m4a"
       ],
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024, // 15 MB

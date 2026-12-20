@@ -14,7 +14,11 @@ import {
   FolderOpen,
   GitBranch,
   HardDrive,
+  Search,
+  Database,
+  Settings,
 } from "lucide-react";
+import SidebarPanelHeader from "./SidebarPanelHeader";
 import FileExplorer from "./FileExplorer";
 import SchemaExplorer from "./SchemaExplorer";
 import SearchPanel from "./SearchPanel";
@@ -114,18 +118,11 @@ const SidebarTabs = forwardRef(({
         style={panelStyle}
         className={panelClass}
       >
-        <div className="flex items-center justify-between px-3 py-2 border-b border-(--color-border) bg-(--color-bg-secondary)/10">
-          <span className="text-[11px] font-bold text-(--color-text-primary) uppercase tracking-wider">
-            Settings
-          </span>
-          <button
-            onClick={() => setCollapsed(true)}
-            className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-secondary) transition-colors cursor-pointer"
-            title="Collapse Sidebar (Ctrl+B)"
-          >
-            <PanelLeftClose size={13} />
-          </button>
-        </div>
+        <SidebarPanelHeader
+          title="Settings"
+          icon={Settings}
+          onCollapse={() => setCollapsed(true)}
+        />
         <SettingsPanel
           theme={theme}
           toggleTheme={toggleTheme}
@@ -143,18 +140,11 @@ const SidebarTabs = forwardRef(({
         style={panelStyle}
         className={panelClass}
       >
-        <div className="flex items-center justify-between px-3 py-2 border-b border-(--color-border) bg-(--color-bg-secondary)/10">
-          <span className="text-[11px] font-bold text-(--color-text-primary) uppercase tracking-wider">
-            Search
-          </span>
-          <button
-            onClick={() => setCollapsed(true)}
-            className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-secondary) transition-colors cursor-pointer"
-            title="Collapse Sidebar (Ctrl+B)"
-          >
-            <PanelLeftClose size={13} />
-          </button>
-        </div>
+        <SidebarPanelHeader
+          title="Search"
+          icon={Search}
+          onCollapse={() => setCollapsed(true)}
+        />
         <SearchPanel />
       </div>
     );
@@ -167,11 +157,11 @@ const SidebarTabs = forwardRef(({
         style={panelStyle}
         className={panelClass}
       >
-        <div className="flex items-center justify-between px-3 py-2 border-b border-(--color-border) bg-(--color-bg-secondary)/10">
-          <span className="text-[11px] font-bold text-(--color-text-primary) uppercase tracking-wider">
-            Schema Explorer
-          </span>
-          <div className="flex items-center gap-1">
+        <SidebarPanelHeader
+          title="Schema Explorer"
+          icon={Database}
+          onCollapse={() => setCollapsed(true)}
+          actions={
             <button
               onClick={() => refreshSchema()}
               disabled={!isReady || loading._dbs}
@@ -184,15 +174,8 @@ const SidebarTabs = forwardRef(({
                 <RefreshCw size={13} />
               )}
             </button>
-            <button
-              onClick={() => setCollapsed(true)}
-              className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-secondary) transition-colors cursor-pointer"
-              title="Collapse Sidebar (Ctrl+B)"
-            >
-              <PanelLeftClose size={13} />
-            </button>
-          </div>
-        </div>
+          }
+        />
         <div className="flex-1 min-h-0">
           <SchemaExplorer ref={schemaExplorerRef} onInsertAtCursor={onInsertAtCursor} showHeader={false} />
         </div>
@@ -226,18 +209,11 @@ const SidebarTabs = forwardRef(({
       className={panelClass}
     >
       {/* Explorer Top Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-(--color-border) bg-(--color-bg-secondary)/10">
-        <span className="text-[11px] font-bold text-(--color-text-primary) uppercase tracking-wider">
-          Explorer
-        </span>
-        <button
-          onClick={() => setCollapsed(true)}
-          className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-secondary) transition-colors cursor-pointer"
-          title="Collapse Sidebar (Ctrl+B)"
-        >
-          <PanelLeftClose size={13} />
-        </button>
-      </div>
+      <SidebarPanelHeader
+        title="Explorer"
+        icon={FolderOpen}
+        onCollapse={() => setCollapsed(true)}
+      />
 
       {/* 1. OPEN EDITORS Section */}
       <div className={`flex flex-col border-b border-(--color-border) ${expandedSections.openEditors ? "max-h-[220px] shrink-0" : "h-auto"}`}>

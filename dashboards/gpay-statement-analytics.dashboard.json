@@ -1,0 +1,615 @@
+{
+  "version": 1,
+  "title": "Google Pay Transaction Statement Analytics (Jun – Nov 2026)",
+  "description": "Interactive DuckDB-WASM dashboard for Google Pay UPI statement PDF (gpay_transactions): 254 verified transactions (₹4,38,626.92 sent, ₹46,000.00 received), monthly cashflow, category & account splits, heatmaps, Sankey flows, and full ledger.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "direction": "ALL",
+    "payment_method": "ALL",
+    "category": "ALL",
+    "merchant": "ALL",
+    "min_amount": "0",
+    "limit": "300"
+  },
+  "widgets": [
+    {
+      "id": "gpay-intro-md",
+      "title": "Google Pay Statement Analytics",
+      "description": "Overview and usage guide for the Google Pay statement dashboard.",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Google Pay Statement (Jun – Nov 2026)\n- **Source**: Drop `gpay_transactions.csv` into **Upload Transactions CSV** (`gpay_transactions`, deduplicated by `upi_txn_id`).\n- **Coverage**: 254 verified UPI transactions (₹4,38,626.92 sent · ₹46,000.00 received · exact match to PDF statement header).\n- **Accounts**: Axis Bank `6876` (savings/UPI) & Axis Bank `XX97` (RuPay credit card).",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-file-upload",
+      "title": "Upload Transactions CSV (gpay_transactions)",
+      "description": "Drag-and-drop CSV/Excel uploader that merges Google Pay transactions by upi_txn_id.",
+      "type": "file_upload",
+      "sql": "",
+      "fileUploadConfig": {
+        "targetTable": "gpay_transactions",
+        "targetParam": "",
+        "acceptedExtensions": ".csv,.xlsx,.xls,.tsv,.parquet,.json",
+        "helperText": "Drop gpay_transactions.csv (or future statement exports) — matching upi_txn_id rows are cleanly merged without duplicates.",
+        "autoRunDashboard": true,
+        "uploadMode": "merge",
+        "mergeKey": "upi_txn_id",
+        "parser": "auto"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-filter-form",
+      "title": "Statement Filters",
+      "description": "Interactive parameter controls to slice direction, account, category, merchant, and minimum amount.",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "direction",
+            "label": "Direction",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Sent",
+              "Received"
+            ]
+          },
+          {
+            "name": "payment_method",
+            "label": "Payment Method",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "RuPay Credit Card (XX97)",
+              "Axis Bank 6876"
+            ]
+          },
+          {
+            "name": "category",
+            "label": "Category",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL"
+            ],
+            "optionsSql": "SELECT DISTINCT category AS val FROM gpay_transactions WHERE category IS NOT NULL ORDER BY 1"
+          },
+          {
+            "name": "merchant",
+            "label": "Merchant / Recipient Contains",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "min_amount",
+            "label": "Min Amount (INR)",
+            "inputType": "text",
+            "defaultValue": "0",
+            "required": false
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-kpi-sent",
+      "title": "Total Sent (INR)",
+      "description": "Total outgoing UPI spend matching active filters.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN direction = 'Sent' THEN amount ELSE 0 END), 0), 2) AS total_sent FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "total_sent",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "rose",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-kpi-received",
+      "title": "Total Received (INR)",
+      "description": "Total incoming UPI transfers matching active filters.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN direction = 'Received' THEN amount ELSE 0 END), 0), 2) AS total_received FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "total_received",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 2,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-kpi-net",
+      "title": "Net Cashflow (INR)",
+      "description": "Incoming transfers minus outgoing payments.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN direction = 'Received' THEN amount ELSE -amount END), 0), 2) AS net_cashflow FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "net_cashflow",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 4,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-kpi-count",
+      "title": "Transactions",
+      "description": "Total number of transactions matching active filters.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT COUNT(*) AS txn_count FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "txn_count",
+        "format": "number",
+        "suffix": "txns",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-kpi-avg-spend",
+      "title": "Avg Outgoing Txn (INR)",
+      "description": "Average outgoing transaction value.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(AVG(CASE WHEN direction = 'Sent' THEN amount END), 0), 2) AS avg_sent FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "avg_sent",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "amber",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 8,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-gauge-rupay-share",
+      "title": "RuPay CC Share (% of Txns)",
+      "description": "Share of filtered transactions paid via Axis Bank XX97 RuPay credit card.",
+      "type": "gauge",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN payment_method LIKE '%RuPay%' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS rupay_pct FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "rupay_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "x": 10,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-bar-monthly",
+      "title": "Monthly Sent vs Received (INR)",
+      "description": "Monthly cashflow totals comparing outgoing spend and incoming transfers.",
+      "type": "bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT month,\n       ROUND(SUM(CASE WHEN direction = 'Sent' THEN amount ELSE 0 END), 2) AS sent_inr,\n       ROUND(SUM(CASE WHEN direction = 'Received' THEN amount ELSE 0 END), 2) AS received_inr\nFROM filtered\nGROUP BY month\nORDER BY month ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "month",
+        "yFields": [
+          "sent_inr",
+          "received_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-pie-payment-method",
+      "title": "Spend by Payment Method (INR)",
+      "description": "Share of outgoing transaction value by payment instrument.",
+      "type": "pie",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT payment_method,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY payment_method\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "labelField": "payment_method",
+        "valueField": "total_inr"
+      },
+      "layout": {
+        "x": 8,
+        "y": 8,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-area-daily-spend",
+      "title": "Daily Outgoing Spend Trend (INR)",
+      "description": "Daily sum of outgoing UPI payments over time.",
+      "type": "area",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       ROUND(SUM(CASE WHEN direction = 'Sent' THEN amount ELSE 0 END), 2) AS daily_sent_inr\nFROM filtered\nGROUP BY txn_date\nORDER BY txn_date ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "txn_date",
+        "yFields": [
+          "daily_sent_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-hbar-category",
+      "title": "Outgoing Spend by Category (INR)",
+      "description": "Ranked spending categories derived from merchant/counterparty names.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT category,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY category\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "total_inr"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-hbar-top-amount",
+      "title": "Top 12 Recipients by Total Amount (INR)",
+      "description": "Highest-value outgoing payees across the selected period.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT counterparty,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY counterparty\nORDER BY total_inr DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "counterparty",
+        "yFields": [
+          "total_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-hbar-top-freq",
+      "title": "Top 12 Most Frequent Recipients (Count)",
+      "description": "Payees with the highest number of UPI transactions.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT counterparty,\n       COUNT(*) AS txns\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY counterparty\nORDER BY txns DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "counterparty",
+        "yFields": [
+          "txns"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 18,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-calendar-activity",
+      "title": "Daily Spending Calendar Heatmap",
+      "description": "Calendar view of daily transaction counts.",
+      "type": "calendar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       COUNT(*) AS txns\nFROM filtered\nGROUP BY txn_date\nORDER BY txn_date ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "txn_date",
+        "valueField": "txns"
+      },
+      "layout": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-heatmap-dow-hour",
+      "title": "Transaction Activity (Day x Hour)",
+      "description": "Frequency of UPI transactions grouped by weekday and hour of day.",
+      "type": "heatmap",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT day_of_week,\n       LPAD(CAST(hour AS VARCHAR), 2, '0') || ':00' AS hour_of_day,\n       COUNT(*) AS txns\nFROM filtered\nGROUP BY day_of_week, hour",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "day_of_week",
+        "yField": "hour_of_day",
+        "valueField": "txns"
+      },
+      "layout": {
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-sankey-flow",
+      "title": "Payment Method -> Category Money Flow (INR)",
+      "description": "Flow of outgoing INR from each payment account into spending categories.",
+      "type": "sankey",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT payment_method AS source,\n       category AS target,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY payment_method, category\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "source",
+        "yField": "target",
+        "valueField": "total_inr"
+      },
+      "layout": {
+        "x": 0,
+        "y": 28,
+        "w": 7,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-bar-size-buckets",
+      "title": "Transaction Size Distribution (Count)",
+      "description": "Number of outgoing transactions grouped by INR amount bracket.",
+      "type": "bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CASE\n         WHEN amount <= 25 THEN '1. <= 25'\n         WHEN amount <= 100 THEN '2. 26 - 100'\n         WHEN amount <= 500 THEN '3. 101 - 500'\n         WHEN amount <= 2500 THEN '4. 501 - 2,500'\n         WHEN amount <= 15000 THEN '5. 2,501 - 15,000'\n         ELSE '6. > 15,000'\n       END AS amount_bucket,\n       COUNT(*) AS txns\nFROM filtered\nWHERE direction = 'Sent'\nGROUP BY amount_bucket\nORDER BY amount_bucket ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "amount_bucket",
+        "yFields": [
+          "txns"
+        ]
+      },
+      "layout": {
+        "x": 7,
+        "y": 28,
+        "w": 5,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-table-high-value",
+      "title": "High-Value Transactions (>= 1,000 INR)",
+      "description": "Largest payments and incoming transfers sorted by amount descending.",
+      "type": "table",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       txn_time,\n       direction,\n       category,\n       counterparty,\n       amount,\n       payment_method,\n       upi_txn_id\nFROM filtered\nWHERE amount >= 1000\nORDER BY amount DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 6,
+        "colSpan": 4,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "gpay-table-ledger",
+      "title": "Full Google Pay Transaction Ledger",
+      "description": "Searchable, filterable record of every extracted UPI transaction.",
+      "type": "table",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(upi_txn_id AS VARCHAR) AS upi_txn_id,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(payment_method AS VARCHAR) AS payment_method\n  FROM gpay_transactions\n  WHERE $__timeFilter(txn_date, date)\n  AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n  AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n  AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n  AND ('{{merchant}}' = 'ALL' OR LOWER(CAST(counterparty AS VARCHAR)) LIKE '%' || LOWER('{{merchant}}') || '%')\n  AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       txn_time,\n       direction,\n       category,\n       counterparty,\n       amount,\n       payment_method,\n       upi_txn_id\nFROM filtered\nORDER BY txn_ts DESC\nLIMIT {{limit}}",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8,
+        "colSpan": 4,
+        "rowSpan": 2
+      }
+    }
+  ]
+}

@@ -18,6 +18,56 @@ function getAudioContext() {
   return sharedAudioCtx;
 }
 
+let startupAudioRef = null;
+
+/**
+ * Plays the bundled startup sound (`public/startup.mp3`) if enabled via `workbench.startupSound`.
+ * Gracefully defers to first valid user gesture (`click`, `touchstart`, `keydown`) if browser
+ * autoplay policy blocks immediate playback.
+ * @param {Object} [settings]
+ */
+export function playStartupChime(settings = {}) {
+  if (settings?.["workbench.startupSound"] === false) return;
+  if (typeof window === "undefined" || typeof Audio === "undefined") return;
+  if (window.__livyStartupSoundStarted) return;
+  window.__livyStartupSoundStarted = true;
+
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
+  if (!startupAudioRef) {
+    startupAudioRef = window.__livyStartupAudio || new Audio(`${base}startup.m4a`);
+    startupAudioRef.volume = 0.85;
+    startupAudioRef.preload = "auto";
+  }
+
+  const audio = startupAudioRef;
+  audio.currentTime = 0;
+
+  const cleanup = (handler) => {
+    window.removeEventListener("click", handler, true);
+    window.removeEventListener("touchstart", handler, true);
+    window.removeEventListener("keydown", handler, true);
+  };
+
+  audio.play().catch((err) => {
+    if (err?.name && err.name !== "NotAllowedError") {
+      console.warn("[Livy UI] Startup sound failed to play:", err.message || err);
+      return;
+    }
+    const playOnce = () => {
+      cleanup(playOnce);
+      audio.currentTime = 0;
+      audio.play().catch((e) => {
+        if (e?.name && e.name !== "NotAllowedError") {
+          console.warn("[Livy UI] Startup sound failed to play:", e.message || e);
+        }
+      });
+    };
+    window.addEventListener("click", playOnce, { capture: true, passive: true });
+    window.addEventListener("touchstart", playOnce, { capture: true, passive: true });
+    window.addEventListener("keydown", playOnce, { capture: true, passive: true });
+  });
+}
+
 function playTone(ctx, freq, startOffset, duration, type = "sine", peakGain = 0.06) {
   const now = ctx.currentTime + startOffset;
   const osc = ctx.createOscillator();
