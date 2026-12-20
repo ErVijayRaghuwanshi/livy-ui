@@ -97,8 +97,8 @@
       ]
     }
     </script>
-    <script type="module" crossorigin src="/livy-ui/assets/index-B3wfxp1_.js"></script>
-    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-B_NMN4wE.js">
+    <script type="module" crossorigin src="/livy-ui/assets/index-BZi_0OWd.js"></script>
+    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-DZrzenRW.js">
     <link rel="stylesheet" crossorigin href="/livy-ui/assets/monaco-ljxm07l1.css">
     <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-CW56nBZH.css">
   <link rel="manifest" href="/livy-ui/manifest.webmanifest"></head>
@@ -228,6 +228,9 @@
         var audio = new Audio("/livy-ui/startup.m4a");
         audio.volume = 0.85;
         audio.preload = "auto";
+        audio.addEventListener("ended", function () {
+          window.__livyStartupAudio = null;
+        }, { once: true });
         window.__livyStartupAudio = audio;
         audio.play().catch(function (err) {
           if (err && err.name && err.name !== "NotAllowedError") return;
