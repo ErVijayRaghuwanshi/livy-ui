@@ -14,7 +14,71 @@ const mountedFiles = new Map(); // virtualPath -> { virtualPath, name, format, s
 const remoteJsonCache = new Map(); // url -> { text, fetchedAt }
 const inFlightRemoteFetches = new Map(); // url -> Promise<string>
 const REMOTE_JSON_CACHE_TTL_MS = 10 * 60 * 1000;
+const REMOTE_JSON_MAX_MEM_ENTRIES = 30;
+const REMOTE_JSON_MAX_LS_ENTRIES = 20;
+const REMOTE_JSON_MAX_ENTRY_BYTES = 512 * 1024;
 const REMOTE_JSON_LS_PREFIX = "livy-remote-json:";
+
+function pruneRemoteJsonMemCache(now = Date.now()) {
+  for (const [k, v] of remoteJsonCache.entries()) {
+    if (!v || now - Number(v.fetchedAt || 0) >= REMOTE_JSON_CACHE_TTL_MS) {
+      remoteJsonCache.delete(k);
+    }
+  }
+  while (remoteJsonCache.size > REMOTE_JSON_MAX_MEM_ENTRIES) {
+    const oldestKey = remoteJsonCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    remoteJsonCache.delete(oldestKey);
+  }
+}
+
+function pruneRemoteJsonLocalStorage(now = Date.now()) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const entries = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(REMOTE_JSON_LS_PREFIX)) continue;
+      let fetchedAt = 0;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k) || "null");
+        fetchedAt = Number(parsed?.fetchedAt || 0);
+      } catch {
+        localStorage.removeItem(k);
+        continue;
+      }
+      if (!fetchedAt || now - fetchedAt >= REMOTE_JSON_CACHE_TTL_MS) {
+        localStorage.removeItem(k);
+      } else {
+        entries.push({ k, fetchedAt });
+      }
+    }
+    if (entries.length > REMOTE_JSON_MAX_LS_ENTRIES) {
+      entries.sort((a, b) => a.fetchedAt - b.fetchedAt);
+      const toRemove = entries.length - REMOTE_JSON_MAX_LS_ENTRIES;
+      for (let i = 0; i < toRemove; i++) {
+        localStorage.removeItem(entries[i].k);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearRemoteJsonCache() {
+  remoteJsonCache.clear();
+  try {
+    if (typeof localStorage === "undefined") return;
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(REMOTE_JSON_LS_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function readPersistedRemoteJson(url) {
   try {
@@ -29,6 +93,8 @@ function readPersistedRemoteJson(url) {
 function writePersistedRemoteJson(url, text) {
   try {
     if (typeof localStorage === "undefined") return;
+    if (typeof text === "string" && text.length > REMOTE_JSON_MAX_ENTRY_BYTES) return;
+    pruneRemoteJsonLocalStorage();
     localStorage.setItem(
       `${REMOTE_JSON_LS_PREFIX}${url}`,
       JSON.stringify({ text, fetchedAt: Date.now() })
@@ -71,6 +137,7 @@ async function fetchRemoteJsonForDuckDB(url, signal) {
       }
       const text = await resp.text();
       remoteJsonCache.set(url, { text, fetchedAt: Date.now() });
+      pruneRemoteJsonMemCache();
       writePersistedRemoteJson(url, text);
       return text;
     } finally {
@@ -440,9 +507,21 @@ export async function initDuckDB(config = {}) {
 
       // Restore any persisted uploaded data files from IndexedDB
       const persisted = await getAllPersistedFilesFromIDB();
+      // Prefer canonical merged snapshots (`schema.table`) over stale raw file records for the same table
+      const canonicalTableKeys = new Set(
+        persisted
+          .filter((rec) => rec?.tableName && rec.virtualPath === `${rec.database || "default"}.${rec.tableName}`)
+          .map((rec) => `${rec.database || "default"}.${rec.tableName}`)
+      );
+
       for (const rec of persisted) {
         try {
           const recSchema = rec.database || "default";
+          const canonicalKey = rec.tableName ? `${recSchema}.${rec.tableName}` : null;
+          if (canonicalKey && canonicalTableKeys.has(canonicalKey) && rec.virtualPath !== canonicalKey) {
+            deletePersistedFileFromIDB(rec.virtualPath).catch(() => {});
+            continue;
+          }
           if (storageMode === "opfs" && rec.tableName) {
             const checkConn = await db.connect();
             let alreadyInOpfs = false;
@@ -1055,11 +1134,33 @@ export async function mountDataFileInDuckDB({
   });
 
   if (persist && persistedBuffer) {
-    if ((uploadMode === "merge" || uploadMode === "append") && meta.tableName) {
+    const schemaName = meta.database || "default";
+    const canonicalKey = meta.tableName ? `${schemaName}.${meta.tableName}` : null;
+
+    const cleanupStaleTableRecords = async (keepVirtualPath) => {
+      if (!meta.tableName) return;
       try {
-        const schemaStr = String(meta.database || "default").replace(/"/g, '""');
-        const tblStr = String(meta.tableName).replace(/"/g, '""');
-        const snapPath = `__persist_${meta.database || "default"}_${meta.tableName}.parquet`;
+        const allRecs = await getAllPersistedFilesFromIDB();
+        for (const r of allRecs) {
+          if (
+            r?.tableName === meta.tableName &&
+            (r.database || "default") === schemaName &&
+            r.virtualPath !== keepVirtualPath
+          ) {
+            await deletePersistedFileFromIDB(r.virtualPath);
+            mountedFiles.delete(r.virtualPath);
+          }
+        }
+      } catch {
+        // ignore IDB cleanup errors
+      }
+    };
+
+    if ((uploadMode === "merge" || uploadMode === "append") && meta.tableName) {
+      const schemaStr = String(schemaName).replace(/"/g, '""');
+      const tblStr = String(meta.tableName).replace(/"/g, '""');
+      const snapPath = `__persist_${schemaName}_${meta.tableName}.parquet`;
+      try {
         const conn = await db.connect();
         try {
           await conn.query(
@@ -1071,21 +1172,27 @@ export async function mountDataFileInDuckDB({
         const snapBuf = await db.copyFileToBuffer(snapPath);
         await savePersistedFileToIDB({
           ...meta,
-          virtualPath: `${meta.database || "default"}.${meta.tableName}`,
+          virtualPath: canonicalKey,
           name: `${meta.tableName}.parquet`,
           format: "parquet",
           size: snapBuf.byteLength,
           buffer: snapBuf.buffer,
         });
+        await cleanupStaleTableRecords(canonicalKey);
       } catch (snapErr) {
         console.warn("[DuckDB] Failed to snapshot merged table to IndexedDB:", snapErr);
         await savePersistedFileToIDB({ ...meta, buffer: persistedBuffer });
+      } finally {
+        try {
+          if (typeof db.dropFile === "function") await db.dropFile(snapPath);
+        } catch {}
       }
     } else {
       await savePersistedFileToIDB({
         ...meta,
         buffer: persistedBuffer,
       });
+      await cleanupStaleTableRecords(meta.virtualPath);
     }
   }
 

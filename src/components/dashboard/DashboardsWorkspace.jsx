@@ -64,9 +64,23 @@ export default function DashboardsWorkspace({
     }
   });
   const [isSidebarDragging, setIsSidebarDragging] = useState(false);
+  const dragCleanupRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (dragCleanupRef.current) {
+        dragCleanupRef.current();
+        dragCleanupRef.current = null;
+      }
+    };
+  }, []);
 
   const handleSidebarResizeStart = (e) => {
     e.preventDefault();
+    if (dragCleanupRef.current) {
+      dragCleanupRef.current();
+      dragCleanupRef.current = null;
+    }
     const startX = e.clientX;
     const wasCollapsed = !sidebarOpen;
     const startW = wasCollapsed ? 0 : sidebarWidth;
@@ -89,20 +103,25 @@ export default function DashboardsWorkspace({
         setSidebarWidth(latestW);
       }
     };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      dragCleanupRef.current = null;
+    };
     const onUp = () => {
+      cleanup();
       setIsSidebarDragging(false);
       if (!dragged && wasCollapsed) {
         setSidebarOpen(true);
         didCollapse = false;
       }
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
       if (!didCollapse) {
         try {
           localStorage.setItem("livy-dashboards-sidebar-width", String(latestW));
         } catch {}
       }
     };
+    dragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
   };

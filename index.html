@@ -224,6 +224,9 @@
         var audio = new Audio("%BASE_URL%startup.m4a");
         audio.volume = 0.85;
         audio.preload = "auto";
+        audio.addEventListener("ended", function () {
+          window.__livyStartupAudio = null;
+        }, { once: true });
         window.__livyStartupAudio = audio;
         audio.play().catch(function (err) {
           if (err && err.name && err.name !== "NotAllowedError") return;

@@ -40,6 +40,10 @@ export function playStartupChime(settings = {}) {
   }
 
   const audio = startupAudioRef;
+  audio.addEventListener("ended", () => {
+    startupAudioRef = null;
+    if (typeof window !== "undefined") window.__livyStartupAudio = null;
+  }, { once: true });
   audio.currentTime = 0;
 
   const cleanup = (handler) => {
