@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <link rel="preload" as="audio" href="/livy-ui/startup.m4a" type="audio/mp4" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
     
@@ -96,18 +97,152 @@
       ]
     }
     </script>
-    <script type="module" crossorigin src="/livy-ui/assets/index-DkFFfh_N.js"></script>
-    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-Dmno2s59.js">
-    <link rel="modulepreload" crossorigin href="/livy-ui/assets/dt-sql-parser-BnYZDau5.js">
+    <script type="module" crossorigin src="/livy-ui/assets/index-B3wfxp1_.js"></script>
+    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-B_NMN4wE.js">
     <link rel="stylesheet" crossorigin href="/livy-ui/assets/monaco-ljxm07l1.css">
-    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-L9UlIpOV.css">
+    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-CW56nBZH.css">
   <link rel="manifest" href="/livy-ui/manifest.webmanifest"></head>
-  <body>
+  <body style="margin:0;background:#0b1120;">
+    <style>
+      #livy-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 42%, #172554 0%, #0f172a 48%, #090d16 100%);
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        user-select: none;
+        overflow: hidden;
+      }
+      .livy-splash-logo-wrap {
+        position: relative;
+        width: 84px;
+        height: 84px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 18px;
+      }
+      .livy-splash-ring {
+        position: absolute;
+        inset: -8px;
+        border-radius: 26px;
+        background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, rgba(59, 130, 246, 0) 70%);
+        animation: livyPulse 2s ease-in-out infinite;
+      }
+      .livy-splash-badge {
+        position: relative;
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        background: linear-gradient(145deg, #131c31, #0b1120);
+        border: 1px solid rgba(96, 165, 250, 0.3);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 24px rgba(59, 130, 246, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: livyFloat 2.6s ease-in-out infinite;
+      }
+      .livy-splash-bolt {
+        width: 38px;
+        height: 38px;
+        filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.65));
+        animation: livyGlow 1.8s ease-in-out infinite;
+      }
+      .livy-splash-title {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #f8fafc;
+        margin: 0 0 6px;
+      }
+      .livy-splash-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        margin: 0 0 20px;
+        letter-spacing: 0.01em;
+      }
+      .livy-splash-bar {
+        width: 168px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.16);
+        overflow: hidden;
+      }
+      .livy-splash-bar-fill {
+        width: 45%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa, #818cf8);
+        animation: livySlide 1.35s ease-in-out infinite;
+      }
+      @keyframes livyPulse {
+        0%, 100% { transform: scale(0.92); opacity: 0.65; }
+        50% { transform: scale(1.18); opacity: 1; }
+      }
+      @keyframes livyFloat {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+      }
+      @keyframes livyGlow {
+        0%, 100% { opacity: 0.85; transform: scale(0.98); }
+        50% { opacity: 1; transform: scale(1.04); }
+      }
+      @keyframes livySlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(240%); }
+      }
+    </style>
     <div id="root">
+      <div id="livy-splash" role="status" aria-label="Loading Livy UI">
+        <div class="livy-splash-logo-wrap">
+          <div class="livy-splash-ring"></div>
+          <div class="livy-splash-badge">
+            <svg class="livy-splash-bolt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+              <path d="M13 3L4 14h7l-1 7 9-11h-7l1-7z" fill="#3b82f6" stroke="#93c5fd" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+        <h1 class="livy-splash-title">Livy UI</h1>
+        <p class="livy-splash-sub">Loading workspace…</p>
+        <div class="livy-splash-bar"><div class="livy-splash-bar-fill"></div></div>
+      </div>
+    </div>
+    <noscript>
       <main style="min-height:100vh;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;padding:2rem;max-width:48rem;margin:0 auto;">
         <h1>Livy UI — Web SQL Editor &amp; AI Workbench for Apache Spark &amp; Apache Doris</h1>
         <p>Modern, high-performance web-based SQL IDE and AI Copilot for Apache Spark (via Apache Livy) and Apache Doris, with interactive schema exploration, tab-wise &amp; table-wise compute routing, visual diffs, and offline PWA support.</p>
       </main>
-    </div>
+    </noscript>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("livy-ui-user-settings");
+          if (raw && JSON.parse(raw)["workbench.startupSound"] === false) return;
+        } catch (e) {}
+        if (window.__livyStartupSoundStarted) return;
+        window.__livyStartupSoundStarted = true;
+        var audio = new Audio("/livy-ui/startup.m4a");
+        audio.volume = 0.85;
+        audio.preload = "auto";
+        window.__livyStartupAudio = audio;
+        audio.play().catch(function (err) {
+          if (err && err.name && err.name !== "NotAllowedError") return;
+          var playOnce = function () {
+            window.removeEventListener("click", playOnce, true);
+            window.removeEventListener("touchstart", playOnce, true);
+            window.removeEventListener("keydown", playOnce, true);
+            audio.currentTime = 0;
+            audio.play().catch(function () {});
+          };
+          window.addEventListener("click", playOnce, { capture: true, passive: true });
+          window.addEventListener("touchstart", playOnce, { capture: true, passive: true });
+          window.addEventListener("keydown", playOnce, { capture: true, passive: true });
+        });
+      })();
+    </script>
   </body>
 </html>
