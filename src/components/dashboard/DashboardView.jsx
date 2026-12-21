@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw, History } from "lucide-react";
+import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw, History, Search } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { useSqlFiles } from "../../context/SqlFilesContext";
@@ -60,6 +60,7 @@ export default function DashboardView({
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [maximizedWidget, setMaximizedWidget] = useState(null);
+  const [widgetSearch, setWidgetSearch] = useState("");
 
   useEffect(() => {
     if (!maximizedWidget) return;
@@ -454,6 +455,26 @@ export default function DashboardView({
     [layoutMode, model.widgets]
   );
 
+  const visibleWidgets = useMemo(() => {
+    const q = widgetSearch.trim().toLowerCase();
+    if (!q) return resolvedWidgets;
+    return resolvedWidgets.filter(
+      (w) =>
+        String(w?.title || "").toLowerCase().includes(q) ||
+        String(w?.type || "").toLowerCase().includes(q) ||
+        String(w?.description || "").toLowerCase().includes(q)
+    );
+  }, [resolvedWidgets, widgetSearch]);
+
+  const engineHosts = useMemo(() => {
+    const targetEngine = model?.compute?.engine || "auto";
+    if (targetEngine === "auto" || targetEngine === "duckdb") return [];
+    return (hosts || []).filter((h) => {
+      const hEngine = h?.type || h?.engine || "spark";
+      return hEngine === targetEngine;
+    });
+  }, [hosts, model?.compute?.engine]);
+
   const handleStartPanelDrag = useCallback(
     (e, sourceId) => {
       if (!isEditMode || !sourceId) return;
@@ -812,6 +833,52 @@ export default function DashboardView({
                 <option value="doris">🐬 Doris</option>
                 <option value="duckdb">🦆 DuckDB</option>
               </select>
+              {engineHosts.length > 0 && (
+                <select
+                  value={model?.compute?.hostId || ""}
+                  onChange={(e) => {
+                    const nextHostId = e.target.value || null;
+                    const nextCompute = {
+                      ...(model?.compute || {}),
+                      hostId: nextHostId,
+                    };
+                    activeComputeRef.current = nextCompute;
+                    commitModel({ ...model, compute: nextCompute });
+                    runAllWidgets(null, nextCompute);
+                  }}
+                  className="px-1.5 py-1 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) text-(--color-text-primary) text-[11px] outline-none cursor-pointer hover:border-(--color-accent)/60 max-w-[160px] truncate"
+                  title="Select target instance/connection for this dashboard"
+                >
+                  <option value="">Default Instance</option>
+                  {engineHosts.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name || h.url || h.id}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {resolvedWidgets.length > 1 && (
+                <div className="relative hidden md:flex items-center">
+                  <Search size={11} className="absolute left-2 text-(--color-text-muted) pointer-events-none" />
+                  <input
+                    value={widgetSearch}
+                    onChange={(e) => setWidgetSearch(e.target.value)}
+                    placeholder="Filter widgets…"
+                    title="Filter widgets by title, type, or description"
+                    className="pl-6 pr-6 py-1 rounded-lg bg-(--color-bg-secondary) border border-(--color-border) focus:border-(--color-accent) text-[11px] text-(--color-text-primary) w-32 focus:w-44 outline-none transition-all"
+                  />
+                  {widgetSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setWidgetSearch("")}
+                      className="absolute right-1.5 text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                      title="Clear widget filter"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+              )}
               <TimeRangePicker
                 value={timeRange}
                 onChange={(nextRange) => {
@@ -1317,7 +1384,19 @@ export default function DashboardView({
                 className="hidden lg:block pointer-events-none lg:[grid-column:var(--w-col-start)/span_var(--w-col-span)] lg:[grid-row:var(--w-row-start)/span_var(--w-row-span)] rounded-xl border-2 border-dashed border-(--color-accent) bg-(--color-accent)/10 z-10"
               />
             )}
-            {resolvedWidgets.map((widget) => (
+            {visibleWidgets.length === 0 && widgetSearch.trim() !== "" ? (
+              <div className="col-span-full flex flex-col items-center justify-center py-14 gap-2 text-xs text-(--color-text-muted)">
+                <span>No widgets match "{widgetSearch.trim()}".</span>
+                <button
+                  type="button"
+                  onClick={() => setWidgetSearch("")}
+                  className="px-3 py-1 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-primary) hover:border-(--color-accent)/60 cursor-pointer"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            ) : (
+              visibleWidgets.map((widget) => (
               <WidgetCard
                 key={widget.id}
                 widget={widget}
@@ -1358,7 +1437,8 @@ export default function DashboardView({
                 onExecuteWidgetSql={handleExecuteWidgetSql}
                 onRunAll={runAllWidgets}
               />
-            ))}
+            ))
+            )}
           </div>
         </>
       )}

@@ -34,13 +34,19 @@ export default function TitleBar({
         let title = String(f.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
         let engine = "auto";
         let widgetCount = 0;
+        let widgetTitles = [];
         try {
           const parsed = JSON.parse(f.content || "{}");
           if (parsed.title) title = parsed.title;
           if (parsed.compute?.engine) engine = parsed.compute.engine;
-          if (Array.isArray(parsed.widgets)) widgetCount = parsed.widgets.length;
+          if (Array.isArray(parsed.widgets)) {
+            widgetCount = parsed.widgets.length;
+            widgetTitles = parsed.widgets
+              .map((w) => String(w?.title || "").trim())
+              .filter(Boolean);
+          }
         } catch {}
-        return { id: f.id, name: f.name, title, engine, widgetCount };
+        return { id: f.id, name: f.name, title, engine, widgetCount, widgetTitles };
       });
   }, [files]);
 
@@ -51,10 +57,16 @@ export default function TitleBar({
 
   const filteredDashboards = useMemo(() => {
     const q = dashSearch.trim().toLowerCase();
-    if (!q) return dashboards;
-    return dashboards.filter(
-      (d) => d.title.toLowerCase().includes(q) || String(d.name || "").toLowerCase().includes(q)
-    );
+    if (!q) return dashboards.map((d) => ({ ...d, matchedWidgets: [] }));
+    return dashboards
+      .map((d) => {
+        const titleMatch =
+          d.title.toLowerCase().includes(q) || String(d.name || "").toLowerCase().includes(q);
+        const matchedWidgets = d.widgetTitles.filter((wt) => wt.toLowerCase().includes(q));
+        if (!titleMatch && matchedWidgets.length === 0) return null;
+        return { ...d, matchedWidgets };
+      })
+      .filter(Boolean);
   }, [dashboards, dashSearch]);
 
   useEffect(() => {
@@ -147,7 +159,7 @@ export default function TitleBar({
                     autoFocus
                     value={dashSearch}
                     onChange={(e) => setDashSearch(e.target.value)}
-                    placeholder="Filter dashboards…"
+                    placeholder="Filter dashboards or widgets…"
                     className="w-full bg-transparent text-xs text-(--color-text-primary) outline-none"
                   />
                 </div>
@@ -174,9 +186,17 @@ export default function TitleBar({
                             : "text-(--color-text-primary) hover:bg-(--color-bg-tertiary)"
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <LayoutDashboard size={12} className="shrink-0 text-indigo-400" />
-                          <span className="truncate font-medium">{d.title}</span>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <LayoutDashboard size={12} className="shrink-0 text-indigo-400" />
+                            <span className="truncate font-medium">{d.title}</span>
+                          </div>
+                          {d.matchedWidgets.length > 0 && (
+                            <span className="pl-5 truncate text-[10px] text-(--color-text-muted)">
+                              Widget: {d.matchedWidgets.slice(0, 2).join(", ")}
+                              {d.matchedWidgets.length > 2 ? ` +${d.matchedWidgets.length - 2}` : ""}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-mono text-(--color-text-muted)">
                           <span>{d.widgetCount}w</span>

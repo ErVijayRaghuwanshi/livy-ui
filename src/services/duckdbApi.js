@@ -1,4 +1,10 @@
-import * as duckdb from "@duckdb/duckdb-wasm";
+let duckdbModulePromise = null;
+async function loadDuckDB() {
+  if (!duckdbModulePromise) {
+    duckdbModulePromise = import("@duckdb/duckdb-wasm");
+  }
+  return duckdbModulePromise;
+}
 import duckdbWasmEh from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
 import duckdbWorkerEh from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
 import duckdbWasmMvp from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
@@ -450,6 +456,7 @@ export async function initDuckDB(config = {}) {
         workerInstance = null;
       }
 
+      const duckdb = await loadDuckDB();
       const bundle = await duckdb.selectBundle(LOCAL_BUNDLES);
       const worker = new Worker(bundle.mainWorker, { type: "module" });
       workerInstance = worker;
@@ -1043,6 +1050,7 @@ async function mountIntoDbInstance(
     }
   } else {
     if (resolvedFile && typeof db.registerFileHandle === "function") {
+      const duckdb = await loadDuckDB();
       await db.registerFileHandle(
         virtualPath,
         resolvedFile,

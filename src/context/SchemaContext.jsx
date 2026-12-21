@@ -3,7 +3,6 @@ import { useLivy } from "./LivyContext";
 import { SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
 import * as livyApi from "../services/livyApi";
 import * as dorisApi from "../services/dorisApi";
-import * as duckdbApi from "../services/duckdbApi";
 
 const SchemaContext = createContext(null);
 
@@ -41,6 +40,7 @@ export function SchemaProvider({ children }) {
     setLoading((p) => ({ ...p, _dbs: true }));
     try {
       if (isDuckDB) {
+        const duckdbApi = await import("../services/duckdbApi");
         const dbs = await duckdbApi.getDuckDBDatabases(activeHost);
         setDatabases(dbs);
       } else if (isDoris) {
@@ -68,6 +68,7 @@ export function SchemaProvider({ children }) {
     setLoading((p) => ({ ...p, [db]: true }));
     try {
       if (isDuckDB) {
+        const duckdbApi = await import("../services/duckdbApi");
         const tbls = await duckdbApi.getDuckDBTables(db, activeHost);
         setTables((p) => ({ ...p, [db]: tbls }));
       } else if (isDoris) {
@@ -103,6 +104,7 @@ export function SchemaProvider({ children }) {
     setLoading((p) => ({ ...p, [key]: true }));
     try {
       if (isDuckDB) {
+        const duckdbApi = await import("../services/duckdbApi");
         const cols = await duckdbApi.getDuckDBColumns(db, table, activeHost);
         setColumns((p) => ({ ...p, [key]: cols }));
       } else if (isDoris) {

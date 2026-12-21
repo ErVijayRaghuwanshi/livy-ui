@@ -30,6 +30,7 @@ import {
   TimelineWidget,
   JsonInspectorWidget,
 } from "./IntelligenceWidgets";
+import { TextMarqueeWidget, DigitalDisplayWidget } from "./TextDisplayWidgets";
 import {
   KpiCard,
   StatCard,
@@ -339,6 +340,13 @@ export default function WidgetCard({
       );
     }
 
+    if (widget.type === "text_marquee" && !String(widget.sql || "").trim()) {
+      return <TextMarqueeWidget data={null} mapping={widget.mapping} parameters={parameters} />;
+    }
+    if (widget.type === "digital_display" && !String(widget.sql || "").trim()) {
+      return <DigitalDisplayWidget data={null} mapping={widget.mapping} parameters={parameters} />;
+    }
+
     if (!data) {
       return (
         <div className="flex flex-col items-center justify-center h-full min-h-[100px] gap-2 text-xs text-(--color-text-muted)">
@@ -530,6 +538,10 @@ export default function WidgetCard({
         return <TimelineWidget data={data} mapping={widget.mapping} />;
       case "json_inspector":
         return <JsonInspectorWidget data={data} mapping={widget.mapping} />;
+      case "text_marquee":
+        return <TextMarqueeWidget data={data} mapping={widget.mapping} parameters={parameters} />;
+      case "digital_display":
+        return <DigitalDisplayWidget data={data} mapping={widget.mapping} parameters={parameters} />;
       case "table":
       default:
         return (

@@ -129,6 +129,8 @@ export default function DashboardsWorkspace({
   const [search, setSearch] = useState("");
   const [welcomeSearch, setWelcomeSearch] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
+  const [isImportDragOver, setIsImportDragOver] = useState(false);
   const [importConflict, setImportConflict] = useState(null);
   const [versionModalId, setVersionModalId] = useState(null);
   const [showWelcome, setShowWelcome] = useState(() => {
@@ -351,8 +353,19 @@ export default function DashboardsWorkspace({
     if (!pendingDelete?.id) return;
     const targetId = pendingDelete.id;
     setPendingDelete(null);
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      next.add(targetId);
+      return next;
+    });
+    await new Promise((r) => setTimeout(r, 280));
     deleteDashboardVersions(targetId);
     await removeFile(targetId);
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(targetId);
+      return next;
+    });
   };
 
   const resolveImportReplace = () => {
@@ -479,7 +492,7 @@ export default function DashboardsWorkspace({
                     isActive
                       ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium border border-(--color-border)"
                       : "text-(--color-text-secondary) hover:bg-(--color-bg-tertiary)/50 hover:text-(--color-text-primary) border border-transparent"
-                  }`}
+                  } ${deletingIds.has(d.id) ? "livy-deleting" : ""}`}
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <LayoutDashboard
@@ -690,7 +703,7 @@ export default function DashboardsWorkspace({
                     <div className="text-xs font-semibold uppercase tracking-wide text-(--color-text-muted)">
                       Your Dashboards ({dashboards.length})
                     </div>
-                    {dashboards.length > 3 && (
+                    {dashboards.length >= 2 && (
                       <div className="relative w-full sm:w-64">
                         <Search
                           size={12}
@@ -699,7 +712,7 @@ export default function DashboardsWorkspace({
                         <input
                           value={welcomeSearch}
                           onChange={(e) => setWelcomeSearch(e.target.value)}
-                          placeholder="Search your dashboards…"
+                          placeholder="Search by title or widget…"
                           className="w-full pl-7 pr-2 py-1 rounded-md bg-(--color-bg-secondary) border border-(--color-border) text-xs text-(--color-text-primary) outline-none focus:border-(--color-accent)"
                         />
                       </div>
@@ -739,7 +752,9 @@ export default function DashboardsWorkspace({
                               handleSelectDashboard(d.id);
                             }
                           }}
-                          className="group flex flex-col justify-between p-3.5 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) hover:border-(--color-accent)/60 hover:bg-(--color-bg-tertiary)/40 transition-colors cursor-pointer text-left space-y-2.5"
+                          className={`group flex flex-col justify-between p-3.5 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) hover:border-(--color-accent)/60 hover:bg-(--color-bg-tertiary)/40 transition-colors cursor-pointer text-left space-y-2.5 ${
+                            deletingIds.has(d.id) ? "livy-deleting" : ""
+                          }`}
                         >
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
@@ -797,6 +812,49 @@ export default function DashboardsWorkspace({
                         </div>
                       );
                     })}
+
+                    {/* Import Dashboard JSON CTA Card */}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsImportDragOver(true);
+                      }}
+                      onDragLeave={() => setIsImportDragOver(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsImportDragOver(false);
+                        const file = e.dataTransfer?.files?.[0];
+                        if (file) {
+                          handleImportFile({ target: { files: [file], value: "" } });
+                        }
+                      }}
+                      className={`flex flex-col items-center justify-center gap-2 p-4 min-h-[112px] rounded-xl border border-dashed transition-all cursor-pointer text-center ${
+                        isImportDragOver
+                          ? "border-(--color-accent) bg-(--color-accent)/10 text-(--color-accent)"
+                          : "border-(--color-border) bg-(--color-bg-secondary)/40 hover:border-(--color-accent)/60 hover:bg-(--color-bg-tertiary)/40 text-(--color-text-muted) hover:text-(--color-text-primary)"
+                      }`}
+                    >
+                      <div className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border)">
+                        <Upload size={16} />
+                      </div>
+                      <span className="text-xs font-medium">Import Dashboard JSON</span>
+                      <span className="text-[10px] opacity-75">Click or drop a .dashboard.json file</span>
+                    </button>
+
+                    {/* New Dashboard CTA Card */}
+                    <button
+                      type="button"
+                      onClick={handleCreate}
+                      className="flex flex-col items-center justify-center gap-2 p-4 min-h-[112px] rounded-xl border border-dashed border-(--color-border) bg-(--color-bg-secondary)/40 hover:border-indigo-400/60 hover:bg-indigo-500/5 text-(--color-text-muted) hover:text-(--color-text-primary) transition-all cursor-pointer text-center"
+                    >
+                      <div className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border)">
+                        <Plus size={16} />
+                      </div>
+                      <span className="text-xs font-medium">New Dashboard</span>
+                      <span className="text-[10px] opacity-75">Start from a blank canvas</span>
+                    </button>
                   </div>
                 </div>
               ) : (

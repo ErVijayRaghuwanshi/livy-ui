@@ -1,33 +1,54 @@
-import { SparkSQL, GenericSQL, HiveSQL, MySQL, PostgreSQL } from "dt-sql-parser";
+const loadedParsers = {};
+const inFlightParserLoads = {};
 
-let sparkParser = null;
-let genericParser = null;
-let hiveParser = null;
-let mysqlParser = null;
-let postgresParser = null;
+function normalizeDialectKey(dialect = "spark") {
+  const d = String(dialect || "spark").toLowerCase();
+  if (d === "spark") return "spark";
+  if (d === "hive") return "hive";
+  if (d === "doris" || d === "mysql") return "mysql";
+  if (d === "duckdb" || d === "postgresql" || d === "postgres") return "postgres";
+  return "generic";
+}
+
+export function preloadSqlParser(dialect = "spark") {
+  const key = normalizeDialectKey(dialect);
+  if (loadedParsers[key]) return Promise.resolve(loadedParsers[key]);
+  if (inFlightParserLoads[key]) return inFlightParserLoads[key];
+
+  const load = (async () => {
+    try {
+      if (key === "spark") {
+        const { SparkSQL } = await import("dt-sql-parser/dist/parser/spark/index.js");
+        loadedParsers.spark = new SparkSQL();
+      } else if (key === "hive") {
+        const { HiveSQL } = await import("dt-sql-parser/dist/parser/hive/index.js");
+        loadedParsers.hive = new HiveSQL();
+      } else if (key === "mysql") {
+        const { MySQL } = await import("dt-sql-parser/dist/parser/mysql/index.js");
+        loadedParsers.mysql = new MySQL();
+      } else if (key === "postgres") {
+        const { PostgreSQL } = await import("dt-sql-parser/dist/parser/postgresql/index.js");
+        loadedParsers.postgres = new PostgreSQL();
+      } else {
+        const { GenericSQL } = await import("dt-sql-parser/dist/parser/generic/index.js");
+        loadedParsers.generic = new GenericSQL();
+      }
+      return loadedParsers[key];
+    } finally {
+      delete inFlightParserLoads[key];
+    }
+  })();
+
+  inFlightParserLoads[key] = load;
+  return load;
+}
 
 function getParser(dialect = "spark") {
-  switch (dialect.toLowerCase()) {
-    case "spark":
-      if (!sparkParser) sparkParser = new SparkSQL();
-      return sparkParser;
-    case "hive":
-      if (!hiveParser) hiveParser = new HiveSQL();
-      return hiveParser;
-    case "doris":
-    case "mysql":
-      if (!mysqlParser) mysqlParser = new MySQL();
-      return mysqlParser;
-    case "duckdb":
-    case "postgresql":
-    case "postgres":
-      if (!postgresParser) postgresParser = new PostgreSQL();
-      return postgresParser;
-    case "generic":
-    default:
-      if (!genericParser) genericParser = new GenericSQL();
-      return genericParser;
-  }
+  const key = normalizeDialectKey(dialect);
+  if (loadedParsers[key]) return loadedParsers[key];
+  // Lazy-load the dialect chunk on demand; return null on the first frame so UI stays instant
+  preloadSqlParser(key).catch(() => {});
+  return null;
 }
 
 // Multi-entry LRU validation cache so switching to Lineage or across tabs is instant
@@ -231,6 +252,9 @@ export function validateSql(sql, dialect = "spark") {
     const isDorisDialect = d === "mysql" || d === "doris";
     const isDuckDBDialect = d === "duckdb";
     const parser = getParser(dialect);
+    if (!parser) {
+      return { isValid: true, errors: [], loading: true };
+    }
 
     // Apply placeholder masking + Doris / DuckDB extension masking
     let preparedSql = maskPlaceholdersForValidation(sql);

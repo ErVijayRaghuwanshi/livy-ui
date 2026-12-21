@@ -1,9 +1,16 @@
 import { useEffect, useRef, useMemo, useState } from "react";
 import { marked } from "marked";
-import mermaid from "mermaid";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { FileText } from "lucide-react";
+
+let mermaidModulePromise = null;
+async function loadMermaid() {
+  if (!mermaidModulePromise) {
+    mermaidModulePromise = import("mermaid").then((m) => m.default || m);
+  }
+  return mermaidModulePromise;
+}
 
 // Global cache for rendered Mermaid SVGs: key = `${theme}::${trimmedCode}`
 const mermaidSvgCache = new Map();
@@ -127,24 +134,28 @@ export default function MarkdownPreview({
 
     let isCancelled = false;
 
-    // Configure mermaid with current theme
-    try {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: theme === "light" ? "default" : "dark",
-        securityLevel: "loose",
-        fontFamily: "'JetBrains Mono', 'Fira Code', -apple-system, BlinkMacSystemFont, sans-serif",
-      });
-    } catch (e) {
-      console.warn("[Mermaid] init error:", e);
-    }
-
     const renderMermaidAndDecorations = async () => {
       if (!containerRef.current) return;
 
-      // 1. Render all unrendered .mermaid containers
+      // 1. Render all unrendered .mermaid containers (lazy-load mermaid only when needed)
       const mermaidNodes = containerRef.current.querySelectorAll(".mermaid:not([data-processed='true'])");
       let newlyCached = false;
+      let mermaid = null;
+
+      if (mermaidNodes.length > 0) {
+        try {
+          mermaid = await loadMermaid();
+          if (isCancelled) return;
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: theme === "light" ? "default" : "dark",
+            securityLevel: "loose",
+            fontFamily: "'JetBrains Mono', 'Fira Code', -apple-system, BlinkMacSystemFont, sans-serif",
+          });
+        } catch (e) {
+          console.warn("[Mermaid] lazy load/init error:", e);
+        }
+      }
 
       for (let i = 0; i < mermaidNodes.length; i++) {
         if (isCancelled) return;
@@ -164,6 +175,8 @@ export default function MarkdownPreview({
           node.classList.add("mermaid-diagram");
           continue;
         }
+
+        if (!mermaid) continue;
 
         const id = `mermaid-${Math.random().toString(36).slice(2, 9)}-${i}`;
 

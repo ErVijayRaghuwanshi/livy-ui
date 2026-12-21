@@ -57,7 +57,21 @@ export default defineConfig({
       ],
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024, // 15 MB
-        globIgnores: ["**/*.wasm"],
+        globIgnores: [
+          "**/*.wasm",
+          "assets/elk-*.js",
+          "assets/cynefin-*.js",
+          "assets/cytoscape*.js",
+          "assets/usecaseDiagram-*.js",
+          "assets/architectureDiagram-*.js",
+          "assets/katex-*.js",
+          "assets/xlsx-*.js",
+          "assets/monaco-*.js",
+          "assets/SparkSqlParser-*.js",
+          "assets/HiveSqlParser-*.js",
+          "assets/MySqlParser-*.js",
+          "assets/PostgreSqlParser-*.js",
+        ],
         runtimeCaching: [
           {
             urlPattern: /\.wasm$/i,
@@ -73,12 +87,26 @@ export default defineConfig({
               },
             },
           },
+          {
+            urlPattern: /\/assets\/(elk|cynefin|cytoscape|usecaseDiagram|architectureDiagram|katex|xlsx|monaco|.*SqlParser)-.*\.js$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "livy-lazy-chunks-cache",
+              expiration: {
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
         ],
       },
       manifest: {
-        name: "Livy UI - SQL & AI Workbench",
+        name: "Livy UI — SQL Studio & Declarative BI Dashboards",
         short_name: "Livy UI",
-        description: "Web-based SQL editor and AI workbench for Apache Spark and Apache Doris.",
+        description: "Browser SQL Studio & declarative BI dashboards for Apache Spark, Apache Doris, and DuckDB-Wasm.",
         theme_color: "#0f172a",
         background_color: "#0f172a",
         display: "standalone",
@@ -156,7 +184,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          "dt-sql-parser": ["dt-sql-parser"],
           "monaco": ["monaco-editor"],
         },
       },

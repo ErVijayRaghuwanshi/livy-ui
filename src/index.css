@@ -682,3 +682,79 @@ button,
 .chat-markdown tr:nth-child(even) {
   background-color: rgba(255, 255, 255, 0.02);
 }
+
+/* Animated Text / Marquee & Digital Display Widgets */
+@keyframes livy-marquee-left {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes livy-marquee-right {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes livy-marquee-bounce {
+  0%, 100% { transform: translateX(-12%); }
+  50% { transform: translateX(12%); }
+}
+
+@keyframes livy-text-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes livy-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes livy-flip-tile {
+  0% { transform: perspective(220px) rotateX(65deg); opacity: 0.55; }
+  100% { transform: perspective(220px) rotateX(0deg); opacity: 1; }
+}
+
+@keyframes livy-neon-flicker {
+  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.78; }
+}
+
+.livy-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.livy-marquee-pause:hover .livy-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livy-marquee-track {
+    animation: none !important;
+  }
+}
+
+/* Smooth dashboard card/item delete exit transition */
+@keyframes livy-delete-out {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+  }
+}
+
+.livy-deleting {
+  animation: livy-delete-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livy-deleting {
+    animation-duration: 1ms;
+  }
+}

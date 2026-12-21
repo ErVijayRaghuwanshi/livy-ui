@@ -56,6 +56,21 @@ export default function WidgetEditorModal({
   const [gaugeMax, setGaugeMax] = useState(100);
   const [gaugeSuffix, setGaugeSuffix] = useState("%");
   const [clockTimezone, setClockTimezone] = useState("");
+  // Text Marquee & Digital Display states
+  const [tdText, setTdText] = useState("LIVY UI • LIVE ANALYTICS TICKER");
+  const [tdAnimation, setTdAnimation] = useState("scroll_left");
+  const [tdFontStyle, setTdFontStyle] = useState("mono");
+  const [tdDisplayStyle, setTdDisplayStyle] = useState("seven_segment");
+  const [tdDisplayMode, setTdDisplayMode] = useState("clock");
+  const [tdSize, setTdSize] = useState(28);
+  const [tdSpeedSec, setTdSpeedSec] = useState(18);
+  const [tdColor, setTdColor] = useState("#34d399");
+  const [tdBgColor, setTdBgColor] = useState("#090d16");
+  const [tdLabel, setTdLabel] = useState("");
+  const [tdPauseOnHover, setTdPauseOnHover] = useState(true);
+  const [tdNeonGlow, setTdNeonGlow] = useState(false);
+  const [tdAutoFit, setTdAutoFit] = useState(true);
+  const [tdShowGhost, setTdShowGhost] = useState(true);
 
   // Grafana-style Stat / KPI config
   const [statValueSize, setStatValueSize] = useState("xl");
@@ -120,7 +135,14 @@ export default function WidgetEditorModal({
     setTitle(widget?.title || "New Widget");
     setDescription(widget?.description || "");
     setType(widget?.type || "bar");
-    setSql(widget?.sql || "SELECT 1 AS category, 100 AS value");
+    const initialType = widget?.type || "bar";
+    setSql(
+      widget
+        ? String(widget.sql || "")
+        : initialType === "text_marquee" || initialType === "digital_display"
+        ? ""
+        : "SELECT 1 AS category, 100 AS value"
+    );
     setMarkdown(widget?.markdown || "### Notes\nWrite markdown here.");
     setEngine(widget?.compute?.engine || "auto");
     setDatabase(widget?.compute?.database || "");
@@ -139,6 +161,20 @@ export default function WidgetEditorModal({
     setGaugeMax(widget?.mapping?.max ?? 100);
     setGaugeSuffix(widget?.mapping?.suffix ?? "%");
     setClockTimezone(widget?.mapping?.timezone || "");
+    setTdText(widget?.mapping?.text || "LIVY UI • LIVE ANALYTICS TICKER");
+    setTdAnimation(widget?.mapping?.animation || "scroll_left");
+    setTdFontStyle(widget?.mapping?.fontStyle || "mono");
+    setTdDisplayStyle(widget?.mapping?.displayStyle || "seven_segment");
+    setTdDisplayMode(widget?.mapping?.mode || (widget?.sql ? "value" : "clock"));
+    setTdSize(widget?.mapping?.fontSize ?? widget?.mapping?.digitSize ?? (widget?.type === "digital_display" ? 40 : 24));
+    setTdSpeedSec(widget?.mapping?.speedSec ?? 18);
+    setTdColor(widget?.mapping?.color || (widget?.type === "digital_display" ? "#f59e0b" : "#34d399"));
+    setTdBgColor(widget?.mapping?.bgColor || "#090d16");
+    setTdLabel(widget?.mapping?.label || "");
+    setTdPauseOnHover(widget?.mapping?.pauseOnHover !== false);
+    setTdNeonGlow(Boolean(widget?.mapping?.neonGlow));
+    setTdAutoFit(widget?.mapping?.autoFit !== false);
+    setTdShowGhost(widget?.mapping?.showGhostSegments !== false);
 
     setStatValueSize(widget?.mapping?.valueSize || "xl");
     setStatAlign(widget?.mapping?.align || "left");
@@ -420,6 +456,35 @@ export default function WidgetEditorModal({
           ? {
               timezone: clockTimezone.trim(),
             }
+          : type === "text_marquee"
+          ? {
+              text: tdText,
+              animation: tdAnimation,
+              fontStyle: tdFontStyle,
+              fontSize: Number(tdSize) || 24,
+              autoFit: tdAutoFit,
+              speedSec: Number(tdSpeedSec) || 18,
+              color: tdColor,
+              bgColor: tdBgColor,
+              pauseOnHover: tdPauseOnHover,
+              neonGlow: tdNeonGlow,
+              textField: valueField.trim() || "text",
+              badgeField: labelField.trim(),
+            }
+          : type === "digital_display"
+          ? {
+              displayStyle: tdDisplayStyle,
+              mode: tdDisplayMode,
+              digitSize: Number(tdSize) || 40,
+              autoFit: tdAutoFit,
+              color: tdColor,
+              bgColor: tdBgColor,
+              label: tdLabel.trim(),
+              timezone: clockTimezone.trim(),
+              showGhostSegments: tdShowGhost,
+              valueField: valueField.trim() || "val",
+              labelField: labelField.trim(),
+            }
           : type === "gauge" || type === "grade_gauge"
           ? {
               valueField: valueField.trim(),
@@ -461,8 +526,12 @@ export default function WidgetEditorModal({
             })()
           : { xField: xField.trim(), yFields, ...(labelField.trim() ? { labelField: labelField.trim() } : {}) },
       layout: {
+        ...(widget?.layout || {}),
         colSpan: Number(colSpan) || 2,
-        rowSpan: 1,
+        rowSpan: widget?.layout?.rowSpan || 1,
+        ...(widget?.layout && Number(colSpan) && Number(colSpan) !== Number(widget.layout.colSpan)
+          ? { w: Math.min(12, Math.max(1, Number(colSpan) * 3)) }
+          : {}),
       },
       ...(previewResult ? { cachedResult: previewResult } : {}),
     };
@@ -580,6 +649,213 @@ export default function WidgetEditorModal({
                 className="p-2.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
               />
             </label>
+          ) : type === "text_marquee" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Static Text (used when SQL is empty; supports {"{{param}}"})
+                <input
+                  value={tdText}
+                  onChange={(e) => setTdText(e.target.value)}
+                  placeholder="LIVY UI • LIVE ANALYTICS TICKER"
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                />
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Animation
+                  <select
+                    value={tdAnimation}
+                    onChange={(e) => setTdAnimation(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="scroll_left">Scroll Left</option>
+                    <option value="scroll_right">Scroll Right</option>
+                    <option value="bounce">Bounce</option>
+                    <option value="typewriter">Typewriter</option>
+                    <option value="fade_cycle">Fade Cycle (SQL Rows)</option>
+                    <option value="pulse">Pulse</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Font Style
+                  <select
+                    value={tdFontStyle}
+                    onChange={(e) => setTdFontStyle(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="mono">Monospace</option>
+                    <option value="sans">Sans Serif</option>
+                    <option value="seven_segment">7-Segment Style</option>
+                    <option value="dot_matrix">LED Dot Matrix</option>
+                    <option value="neon">Neon Sign</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Font Size (px)
+                  <input
+                    type="number"
+                    min={12}
+                    max={72}
+                    value={tdSize}
+                    onChange={(e) => setTdSize(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Speed (sec)
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={tdSpeedSec}
+                    onChange={(e) => setTdSpeedSec(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Text Color
+                  <input
+                    type="color"
+                    value={tdColor}
+                    onChange={(e) => setTdColor(e.target.value)}
+                    className="h-8 w-full rounded bg-(--color-bg-primary) border border-(--color-border) cursor-pointer"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Background
+                  <input
+                    type="color"
+                    value={tdBgColor}
+                    onChange={(e) => setTdBgColor(e.target.value)}
+                    className="h-8 w-full rounded bg-(--color-bg-primary) border border-(--color-border) cursor-pointer"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs text-(--color-text-secondary) cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={tdPauseOnHover}
+                    onChange={(e) => setTdPauseOnHover(e.target.checked)}
+                  />
+                  <span>Pause animation on hover</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-(--color-text-secondary) cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={tdNeonGlow}
+                    onChange={(e) => setTdNeonGlow(e.target.checked)}
+                  />
+                  <span>Neon Glow Effect</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-(--color-text-secondary) cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={tdAutoFit}
+                    onChange={(e) => setTdAutoFit(e.target.checked)}
+                  />
+                  <span>Auto-fit to widget height</span>
+                </label>
+              </div>
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Optional SQL Query (leave blank for static text)
+                <textarea
+                  rows={3}
+                  value={sql}
+                  onChange={(e) => setSql(e.target.value)}
+                  placeholder="SELECT title AS text, 'NEW' AS badge FROM ..."
+                  className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+                />
+              </label>
+            </div>
+          ) : type === "digital_display" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Display Style
+                  <select
+                    value={tdDisplayStyle}
+                    onChange={(e) => setTdDisplayStyle(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="seven_segment">7-Segment LED</option>
+                    <option value="split_flap">Split-Flap Board</option>
+                    <option value="neon_mono">Neon Monospace</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Source Mode
+                  <select
+                    value={tdDisplayMode}
+                    onChange={(e) => setTdDisplayMode(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="clock">Live Clock (HH:MM:SS)</option>
+                    <option value="value">Value (SQL or Static)</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Digit Size (px)
+                  <input
+                    type="number"
+                    min={20}
+                    max={84}
+                    value={tdSize}
+                    onChange={(e) => setTdSize(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  LED Color
+                  <input
+                    type="color"
+                    value={tdColor}
+                    onChange={(e) => setTdColor(e.target.value)}
+                    className="h-8 w-full rounded bg-(--color-bg-primary) border border-(--color-border) cursor-pointer"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Background
+                  <input
+                    type="color"
+                    value={tdBgColor}
+                    onChange={(e) => setTdBgColor(e.target.value)}
+                    className="h-8 w-full rounded bg-(--color-bg-primary) border border-(--color-border) cursor-pointer"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Caption Label
+                  <input
+                    value={tdLabel}
+                    onChange={(e) => setTdLabel(e.target.value)}
+                    placeholder="e.g. ACTIVE SESSIONS"
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+              </div>
+              {tdDisplayStyle === "seven_segment" && (
+                <label className="inline-flex items-center gap-2 text-xs text-(--color-text-secondary) cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={tdShowGhost}
+                    onChange={(e) => setTdShowGhost(e.target.checked)}
+                  />
+                  <span>Show dimmed ghost (unlit) segments</span>
+                </label>
+              )}
+              {tdDisplayMode === "value" && (
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Optional SQL Query (leave blank for static value)
+                  <textarea
+                    rows={3}
+                    value={sql}
+                    onChange={(e) => setSql(e.target.value)}
+                    placeholder="SELECT COUNT(*) AS val FROM pcap_packets"
+                    className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+                  />
+                </label>
+              )}
+            </div>
           ) : type === "gauge_clock" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
               <label className="flex flex-col gap-1 text-(--color-text-secondary)">

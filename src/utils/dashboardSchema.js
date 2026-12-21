@@ -133,6 +133,8 @@ export const WIDGET_TYPES = [
   { id: "reel_player", label: "Reel / Video Player" },
   { id: "timeline", label: "Event Timeline" },
   { id: "json_inspector", label: "JSON / Struct Inspector" },
+  { id: "text_marquee", label: "Animated Text / Ticker" },
+  { id: "digital_display", label: "Digital / 7-Segment Display" },
   { id: "markdown", label: "Markdown Note" },
   { id: "form", label: "Custom Form" },
   { id: "debounce_search", label: "Debounced Search & Picker" },
@@ -157,7 +159,15 @@ export const NON_SQL_WIDGET_TYPES = new Set([
 export function isNonSqlWidget(widgetOrType) {
   if (!widgetOrType) return false;
   const t = typeof widgetOrType === "string" ? widgetOrType : widgetOrType.type;
-  return NON_SQL_WIDGET_TYPES.has(t);
+  if (NON_SQL_WIDGET_TYPES.has(t)) return true;
+  if (
+    typeof widgetOrType === "object" &&
+    (t === "text_marquee" || t === "digital_display") &&
+    !String(widgetOrType.sql || "").trim()
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /**

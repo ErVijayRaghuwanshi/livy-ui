@@ -6,7 +6,6 @@ import { getTabComputeKey, learnComputeIntent } from "../utils/computeResolver";
 import { useSettings } from "./SettingsContext";
 import * as livyApi from "../services/livyApi";
 import { testDorisConnection } from "../services/dorisApi";
-import { testDuckDBConnection } from "../services/duckdbApi";
 
 const LivyContext = createContext(null);
 
@@ -365,6 +364,7 @@ export function LivyProvider({ children }) {
     const currentHost = state.hosts.find((h) => h.id === state.activeHostId) || DEFAULT_HOST;
     const hostEngine = resolveHostEngine(currentHost);
     if (hostEngine === DATA_SOURCE_TYPES.DUCKDB) {
+      const { testDuckDBConnection } = await import("../services/duckdbApi");
       const res = await testDuckDBConnection(currentHost);
       dispatch({ type: "SET_SERVER_REACHABLE", payload: res.success });
       dispatch({
