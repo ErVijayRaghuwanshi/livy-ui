@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <link rel="preload" as="audio" href="/livy-ui/startup.m4a" type="audio/mp4" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+    <link rel="preload" as="audio" href="/livy-ui/startup.m4a" type="audio/mp4" />
     
     <!-- Primary Meta Tags -->
-    <title>Livy UI — SQL IDE & AI Workbench for Spark & Doris</title>
-    <meta name="title" content="Livy UI — SQL IDE & AI Workbench for Spark & Doris" />
-    <meta name="description" content="Modern web SQL editor & AI Copilot for Apache Spark (Livy) and Apache Doris. Interactive schema explorer, smart tab/table compute, diffs & offline PWA." />
-    <meta name="keywords" content="Apache Spark, Apache Livy, Apache Doris, Doris SQL, Spark SQL, AI SQL Editor, Data Engineering, Web SQL IDE, DeepAgents, Copilot, Big Data Analytics, PWA SQL Editor" />
+    <title>Livy UI — SQL Studio &amp; BI Dashboards (Spark, Doris, DuckDB)</title>
+    <meta name="title" content="Livy UI — SQL Studio &amp; BI Dashboards (Spark, Doris, DuckDB)" />
+    <meta name="description" content="Browser SQL Studio &amp; declarative BI dashboards for Spark, Doris &amp; DuckDB-Wasm. Query REST APIs, PCAP/CSV/Parquet files, cross-filter &amp; work offline." />
+    <meta name="keywords" content="Apache Spark, Apache Livy, Apache Doris, DuckDB-Wasm, SQL Studio, Declarative BI Dashboards, dashboard.json, PCAP Analytics, REST API Analytics, Data Lineage, ECharts, Cross-Filtering, Web SQL IDE, AI Copilot, Offline PWA" />
     <meta name="author" content="Er Vijay Raghuwanshi" />
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="FI2pIGGMUXAMzddV-8nwMPP-dqP9RkPfg98Mfd1dTWo" />
@@ -33,24 +33,25 @@
     
     <!-- Open Graph / Facebook / LinkedIn / Slack -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Livy UI" />
     <meta property="og:url" content="https://ervijayraghuwanshi.github.io/livy-ui/" />
-    <meta property="og:title" content="Livy UI — SQL IDE & AI Workbench for Spark & Doris" />
-    <meta property="og:description" content="Modern web SQL editor & AI Copilot for Apache Spark (Livy) and Apache Doris. Interactive schema explorer, smart tab/table compute, diffs & offline PWA." />
+    <meta property="og:title" content="Livy UI — SQL Studio &amp; BI Dashboards (Spark, Doris, DuckDB)" />
+    <meta property="og:description" content="Browser SQL Studio &amp; declarative BI dashboards for Spark, Doris &amp; DuckDB-Wasm. Query REST APIs, PCAP/CSV/Parquet files, cross-filter &amp; work offline." />
     <meta property="og:image" content="https://ervijayraghuwanshi.github.io/livy-ui/livy-ui.png" />
     <meta property="og:image:secure_url" content="https://ervijayraghuwanshi.github.io/livy-ui/livy-ui.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1551" />
     <meta property="og:image:height" content="1837" />
-    <meta property="og:image:alt" content="Livy UI - Modern Web SQL Editor & AI Workbench" />
+    <meta property="og:image:alt" content="Livy UI — SQL Studio &amp; Declarative BI Dashboards" />
     
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://ervijayraghuwanshi.github.io/livy-ui/" />
-    <meta name="twitter:title" content="Livy UI — SQL IDE & AI Workbench for Spark & Doris" />
-    <meta name="twitter:description" content="Modern web SQL editor & AI Copilot for Apache Spark (Livy) and Apache Doris. Interactive schema explorer, smart tab/table compute, diffs & offline PWA." />
+    <meta name="twitter:title" content="Livy UI — SQL Studio &amp; BI Dashboards (Spark, Doris, DuckDB)" />
+    <meta name="twitter:description" content="Browser SQL Studio &amp; declarative BI dashboards for Spark, Doris &amp; DuckDB-Wasm. Query REST APIs, PCAP/CSV/Parquet files, cross-filter &amp; work offline." />
     <meta name="twitter:image" content="https://ervijayraghuwanshi.github.io/livy-ui/livy-ui.png" />
-    <meta name="twitter:image:alt" content="Livy UI - Web SQL Editor & AI Workbench" />
+    <meta name="twitter:image:alt" content="Livy UI — SQL Studio &amp; Declarative BI Dashboards" />
     
     <!-- Canonical URL -->
     <link rel="canonical" href="https://ervijayraghuwanshi.github.io/livy-ui/" />
@@ -70,10 +71,12 @@
           "@type": "WebApplication",
           "name": "Livy UI",
           "url": "https://ervijayraghuwanshi.github.io/livy-ui/",
+          "softwareVersion": "6.2.0",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "All",
           "browserRequirements": "Requires JavaScript. Requires HTML5.",
-          "description": "Modern web SQL editor and AI Copilot for Apache Spark (via Apache Livy) and Apache Doris.",
+          "description": "Browser-based SQL Studio and declarative BI dashboards for Apache Spark (via Apache Livy), Apache Doris, and in-browser DuckDB-Wasm.",
+          "sameAs": "https://github.com/ErVijayRaghuwanshi/livy-ui",
           "author": {
             "@type": "Person",
             "name": "Er Vijay Raghuwanshi",
@@ -85,22 +88,22 @@
             "priceCurrency": "USD"
           },
           "featureList": [
-            "Apache Spark interactive SQL queries via Apache Livy",
-            "Apache Doris MPP analytical queries via Frontend HTTP API",
-            "AI DeepAgents Copilot with Ollama, Gemini, and OpenAI",
-            "Tab-wise & table-wise smart compute routing",
-            "Interactive Schema Explorer & Autocomplete",
-            "Visual Diff Code Staging and Tab Management",
-            "Offline-capable Progressive Web App (PWA)"
+            "SQL Studio for Apache Spark (Livy), Apache Doris, and in-browser DuckDB-Wasm",
+            "Declarative .dashboard.json BI dashboards with 35+ visualization and display widgets",
+            "Live REST API analytics with automated cursor/page/offset pagination and request deduplication",
+            "Client-side CSV, Parquet, Excel, JSON, and PCAP/PCAPNG file analytics via DuckDB-Wasm",
+            "Cross-filtering, click-to-inspect row binding, and interactive SQL data lineage",
+            "Opt-in client-side AI Copilot (Ollama, Gemini, OpenAI) and visual diff editor",
+            "Code-split, offline-capable Progressive Web App (PWA)"
           ]
         }
       ]
     }
     </script>
-    <script type="module" crossorigin src="/livy-ui/assets/index-BZi_0OWd.js"></script>
-    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-DZrzenRW.js">
+    <script type="module" crossorigin src="/livy-ui/assets/index-DJNdYcGa.js"></script>
+    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-apjhSNlo.js">
     <link rel="stylesheet" crossorigin href="/livy-ui/assets/monaco-ljxm07l1.css">
-    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-CW56nBZH.css">
+    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-C_-yoCYc.css">
   <link rel="manifest" href="/livy-ui/manifest.webmanifest"></head>
   <body style="margin:0;background:#0b1120;">
     <style>
@@ -213,8 +216,8 @@
     </div>
     <noscript>
       <main style="min-height:100vh;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;padding:2rem;max-width:48rem;margin:0 auto;">
-        <h1>Livy UI — Web SQL Editor &amp; AI Workbench for Apache Spark &amp; Apache Doris</h1>
-        <p>Modern, high-performance web-based SQL IDE and AI Copilot for Apache Spark (via Apache Livy) and Apache Doris, with interactive schema exploration, tab-wise &amp; table-wise compute routing, visual diffs, and offline PWA support.</p>
+        <h1>Livy UI — SQL Studio &amp; Declarative BI Dashboards</h1>
+        <p>Browser-based SQL Studio and declarative .dashboard.json BI dashboards for Apache Spark (via Apache Livy), Apache Doris, and in-browser DuckDB-Wasm — with REST API analytics, PCAP/CSV/Parquet/Excel uploads, cross-filtering, data lineage, and offline PWA support.</p>
       </main>
     </noscript>
     <script>
