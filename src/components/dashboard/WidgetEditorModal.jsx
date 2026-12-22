@@ -119,6 +119,8 @@ export default function WidgetEditorModal({
   const [uploadParser, setUploadParser] = useState("auto");
   const [uploadParserOptions, setUploadParserOptions] = useState({});
   const [customMappingJson, setCustomMappingJson] = useState("{}");
+  const [reelAspectRatio, setReelAspectRatio] = useState("auto");
+  const [reelObjectFit, setReelObjectFit] = useState("contain");
   const [searchConfigJson, setSearchConfigJson] = useState("{}");
 
   // HTTPFS Data Source widget config
@@ -256,6 +258,8 @@ export default function WidgetEditorModal({
     setUploadParser(uc.parser || "auto");
     setUploadParserOptions(uc.parserOptions && typeof uc.parserOptions === "object" ? uc.parserOptions : {});
     setCustomMappingJson(JSON.stringify(widget?.mapping || {}, null, 2));
+    setReelAspectRatio(widget?.mapping?.aspectRatio || "auto");
+    setReelObjectFit(widget?.mapping?.objectFit === "cover" ? "cover" : "contain");
     setSearchConfigJson(JSON.stringify(widget?.searchConfig || {}, null, 2));
 
     const hc = widget?.httpfsConfig || {};
@@ -539,12 +543,19 @@ export default function WidgetEditorModal({
             type === "timeline" ||
             type === "json_inspector"
           ? (() => {
+              let base = widget?.mapping || {};
               try {
                 const parsed = JSON.parse(customMappingJson || "{}");
-                return parsed && typeof parsed === "object" ? parsed : widget?.mapping || {};
-              } catch {
-                return widget?.mapping || {};
+                if (parsed && typeof parsed === "object") base = parsed;
+              } catch {}
+              if (type === "reel_player") {
+                return {
+                  ...base,
+                  aspectRatio: reelAspectRatio || "auto",
+                  objectFit: reelObjectFit === "cover" ? "cover" : "contain",
+                };
               }
+              return base;
             })()
           : { xField: xField.trim(), yFields, ...(labelField.trim() ? { labelField: labelField.trim() } : {}) },
       layout: {
@@ -1024,15 +1035,47 @@ export default function WidgetEditorModal({
             type === "reel_player" ||
             type === "timeline" ||
             type === "json_inspector" ? (
-            <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-              Widget Field Mapping (JSON)
-              <textarea
-                value={customMappingJson}
-                onChange={(e) => setCustomMappingJson(e.target.value)}
-                rows={5}
-                className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
-              />
-            </label>
+            <div className="space-y-3">
+              {type === "reel_player" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Aspect Ratio
+                    <select
+                      value={reelAspectRatio}
+                      onChange={(e) => setReelAspectRatio(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                    >
+                      <option value="auto">Auto (fit video width)</option>
+                      <option value="16:9">16:9 (Landscape)</option>
+                      <option value="9:16">9:16 (Vertical Reel)</option>
+                      <option value="4:3">4:3 (Classic)</option>
+                      <option value="3:4">3:4 (Portrait)</option>
+                      <option value="1:1">1:1 (Square)</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Media Fit
+                    <select
+                      value={reelObjectFit}
+                      onChange={(e) => setReelObjectFit(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                    >
+                      <option value="contain">Fit inside frame (contain)</option>
+                      <option value="cover">Fill frame edge-to-edge (cover)</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Widget Field Mapping (JSON)
+                <textarea
+                  value={customMappingJson}
+                  onChange={(e) => setCustomMappingJson(e.target.value)}
+                  rows={5}
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+                />
+              </label>
+            </div>
           ) : type === "file_upload" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

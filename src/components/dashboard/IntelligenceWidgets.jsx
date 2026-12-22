@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   BadgeCheck,
   ChevronLeft,
@@ -17,7 +17,31 @@ import {
   User,
   Film,
   Image as ImageIcon,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Play,
+  Pause,
+  Repeat,
+  Volume2,
+  VolumeX,
+  SkipForward,
 } from "lucide-react";
+
+const REEL_ASPECT_OPTIONS = [
+  { id: "auto", label: "Auto", ratio: null },
+  { id: "16:9", label: "16:9", ratio: "16 / 9" },
+  { id: "9:16", label: "9:16", ratio: "9 / 16" },
+  { id: "4:3", label: "4:3", ratio: "4 / 3" },
+  { id: "3:4", label: "3:4", ratio: "3 / 4" },
+  { id: "1:1", label: "1:1", ratio: "1 / 1" },
+];
+
+function normalizeAspectRatio(val) {
+  if (!val) return "auto";
+  const key = String(val).trim().toLowerCase();
+  return REEL_ASPECT_OPTIONS.some((o) => o.id === key) ? key : "auto";
+}
 
 function formatCompact(val) {
   if (val === null || val === undefined || val === "") return "—";
@@ -168,11 +192,109 @@ export function ProfileCardWidget({ data, mapping = {} }) {
 }
 
 /**
- * Declarative Visual Media / Badge / Cover Gallery Grid with lightbox modal.
+ * Declarative Visual Media / Badge / Cover Gallery Grid with zoomable lightbox & optional slideshow.
  */
 export function MediaGalleryWidget({ data, mapping = {} }) {
   const rows = data?.rows || [];
-  const [lightboxItem, setLightboxItem] = useState(null);
+  const imageField = mapping.imageField || "image_url";
+  const titleField = mapping.titleField || "title";
+  const subtitleField = mapping.subtitleField || "subtitle";
+  const badgeField = mapping.badgeField || "badge";
+  const linkField = mapping.linkField || "link";
+  const slideshowIntervalMs = Math.max(1500, (Number(mapping.slideshowIntervalSec) || 3.5) * 1000);
+
+  const items = useMemo(
+    () =>
+      rows
+        .map((row) => ({
+          img: row[imageField],
+          title: row[titleField],
+          subtitle: row[subtitleField],
+          badge: row[badgeField],
+          link: row[linkField],
+        }))
+        .filter((it) => Boolean(it.img)),
+    [rows, imageField, titleField, subtitleField, badgeField, linkField]
+  );
+
+  const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isSlideshowPlaying, setIsSlideshowPlaying] = useState(false);
+  const dragRef = useRef(null);
+
+  const isOpen = lightboxIdx !== null && items.length > 0;
+  const safeIdx = isOpen ? Math.min(lightboxIdx, items.length - 1) : 0;
+  const activeItem = isOpen ? items[safeIdx] : null;
+
+  const resetTransform = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const openLightbox = (idx) => {
+    resetTransform();
+    setLightboxIdx(idx);
+    setIsSlideshowPlaying(Boolean(mapping.autoSlideshow));
+  };
+
+  const closeLightbox = () => {
+    setIsSlideshowPlaying(false);
+    setLightboxIdx(null);
+    resetTransform();
+  };
+
+  const goPrev = () => {
+    resetTransform();
+    setLightboxIdx((i) => (i === null ? 0 : (i - 1 + items.length) % items.length));
+  };
+
+  const goNext = () => {
+    resetTransform();
+    setLightboxIdx((i) => (i === null ? 0 : (i + 1) % items.length));
+  };
+
+  const adjustZoom = (delta) => {
+    setZoom((z) => {
+      const next = Math.min(4, Math.max(0.5, Number((z + delta).toFixed(2))));
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!isOpen || !isSlideshowPlaying || items.length <= 1) return;
+    const id = setInterval(() => {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setLightboxIdx((i) => (i === null ? 0 : (i + 1) % items.length));
+    }, slideshowIntervalMs);
+    return () => clearInterval(id);
+  }, [isOpen, isSlideshowPlaying, items.length, slideshowIntervalMs]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        closeLightbox();
+      } else if (e.key === "ArrowLeft" && items.length > 1) {
+        goPrev();
+      } else if (e.key === "ArrowRight" && items.length > 1) {
+        goNext();
+      } else if (e.key === "+" || e.key === "=") {
+        adjustZoom(0.25);
+      } else if (e.key === "-") {
+        adjustZoom(-0.25);
+      } else if (e.key === "0") {
+        resetTransform();
+      } else if (e.key === " " && items.length > 1) {
+        e.preventDefault();
+        setIsSlideshowPlaying((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, items.length]);
 
   if (rows.length === 0) {
     return (
@@ -183,12 +305,6 @@ export function MediaGalleryWidget({ data, mapping = {} }) {
     );
   }
 
-  const imageField = mapping.imageField || "image_url";
-  const titleField = mapping.titleField || "title";
-  const subtitleField = mapping.subtitleField || "subtitle";
-  const badgeField = mapping.badgeField || "badge";
-  const linkField = mapping.linkField || "link";
-
   return (
     <>
       <div className="h-full overflow-y-auto pr-1">
@@ -198,11 +314,11 @@ export function MediaGalleryWidget({ data, mapping = {} }) {
             const title = row[titleField];
             const subtitle = row[subtitleField];
             const badge = row[badgeField];
-            const link = row[linkField];
+            const itemIdx = items.findIndex((it) => it.img === img && it.title === title);
             return (
               <div
                 key={idx}
-                onClick={() => img && setLightboxItem({ img, title, subtitle, badge, link })}
+                onClick={() => img && openLightbox(itemIdx >= 0 ? itemIdx : 0)}
                 className="group relative flex flex-col rounded-lg border border-(--color-border)/70 bg-(--color-bg-primary)/70 hover:border-(--color-accent)/60 overflow-hidden cursor-pointer transition-colors"
               >
                 <div className="aspect-square bg-(--color-bg-tertiary) flex items-center justify-center overflow-hidden">
@@ -242,53 +358,171 @@ export function MediaGalleryWidget({ data, mapping = {} }) {
         </div>
       </div>
 
-      {lightboxItem && (
+      {activeItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
-          onClick={() => setLightboxItem(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xs p-3 sm:p-5"
+          onClick={closeLightbox}
         >
           <div
-            className="max-w-xl w-full rounded-xl border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden shadow-2xl"
+            className="w-[94vw] max-w-6xl h-[90vh] flex flex-col rounded-xl border border-(--color-border) bg-(--color-bg-secondary) overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-(--color-border)">
-              <div className="min-w-0">
-                <div dir="auto" className="text-xs font-semibold text-(--color-text-primary) truncate">
-                  {lightboxItem.title || "Media Preview"}
+            {/* Header & Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-(--color-border) shrink-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-muted) shrink-0">
+                    {safeIdx + 1} / {items.length}
+                  </span>
+                  <div dir="auto" className="text-xs sm:text-sm font-semibold text-(--color-text-primary) truncate">
+                    {activeItem.title || "Media Preview"}
+                  </div>
                 </div>
-                {lightboxItem.subtitle && (
-                  <div dir="auto" className="text-[11px] text-(--color-text-muted) truncate">
-                    {lightboxItem.subtitle}
+                {activeItem.subtitle && (
+                  <div dir="auto" className="text-[11px] text-(--color-text-muted) truncate mt-0.5">
+                    {activeItem.subtitle}
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {lightboxItem.link && String(lightboxItem.link).startsWith("http") && (
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center rounded-lg border border-(--color-border) bg-(--color-bg-primary) overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => adjustZoom(-0.25)}
+                    className="p-1.5 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer"
+                    title="Zoom Out (-)"
+                  >
+                    <ZoomOut size={13} />
+                  </button>
+                  <span className="px-1.5 text-[10px] font-mono text-(--color-text-muted) min-w-[40px] text-center">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => adjustZoom(0.25)}
+                    className="p-1.5 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer"
+                    title="Zoom In (+)"
+                  >
+                    <ZoomIn size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetTransform}
+                    className="p-1.5 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer border-l border-(--color-border)"
+                    title="Reset Zoom (0)"
+                  >
+                    <RotateCcw size={12} />
+                  </button>
+                </div>
+
+                {items.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSlideshowPlaying((p) => !p)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                      isSlideshowPlaying
+                        ? "border-(--color-accent)/50 bg-(--color-accent)/15 text-(--color-accent)"
+                        : "border-(--color-border) bg-(--color-bg-primary) text-(--color-text-primary) hover:bg-(--color-bg-tertiary)"
+                    }`}
+                    title="Toggle Slideshow (Space)"
+                  >
+                    {isSlideshowPlaying ? <Pause size={12} /> : <Play size={12} />}
+                    <span className="hidden sm:inline">{isSlideshowPlaying ? "Pause" : "Slideshow"}</span>
+                  </button>
+                )}
+
+                {activeItem.link && String(activeItem.link).startsWith("http") && (
                   <a
-                    href={String(lightboxItem.link)}
+                    href={String(activeItem.link)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-(--color-border) bg-(--color-bg-primary) text-[11px] text-(--color-text-primary) hover:bg-(--color-bg-tertiary)"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-(--color-border) bg-(--color-bg-primary) text-[11px] text-(--color-text-primary) hover:bg-(--color-bg-tertiary)"
                   >
                     <ExternalLink size={11} />
-                    Open
+                    <span className="hidden sm:inline">Open</span>
                   </a>
                 )}
+
                 <button
                   type="button"
-                  onClick={() => setLightboxItem(null)}
-                  className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                  onClick={closeLightbox}
+                  className="p-1.5 rounded-lg hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer"
+                  title="Close (Esc)"
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
-            <div className="p-4 bg-black/40 flex items-center justify-center max-h-[70vh]">
+
+            {/* Zoomable Viewport */}
+            <div
+              className={`relative flex-1 min-h-0 bg-black/70 flex items-center justify-center overflow-hidden select-none ${
+                zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"
+              }`}
+              onWheel={(e) => {
+                e.preventDefault();
+                adjustZoom(e.deltaY < 0 ? 0.25 : -0.25);
+              }}
+              onDoubleClick={() => {
+                if (zoom > 1) {
+                  resetTransform();
+                } else {
+                  setZoom(2);
+                }
+              }}
+              onPointerDown={(e) => {
+                if (zoom <= 1) return;
+                dragRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+              }}
+              onPointerMove={(e) => {
+                if (!dragRef.current) return;
+                setPan({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y });
+              }}
+              onPointerUp={() => {
+                dragRef.current = null;
+              }}
+              onPointerLeave={() => {
+                dragRef.current = null;
+              }}
+            >
               <img
-                src={String(lightboxItem.img)}
-                alt={String(lightboxItem.title || "Preview")}
-                className="max-w-full max-h-[62vh] object-contain rounded"
+                src={String(activeItem.img)}
+                alt={String(activeItem.title || "Preview")}
+                draggable={false}
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transition: dragRef.current ? "none" : "transform 150ms ease-out",
+                }}
+                className="max-w-full max-h-full object-contain rounded"
               />
+
+              {items.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goPrev();
+                    }}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black/90 text-white cursor-pointer border border-white/15"
+                    title="Previous (←)"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goNext();
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/65 hover:bg-black/90 text-white cursor-pointer border border-white/15"
+                    title="Next (→)"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -298,11 +532,26 @@ export function MediaGalleryWidget({ data, mapping = {} }) {
 }
 
 /**
- * Declarative Short Video / Reel Player widget with filmstrip & engagement stats.
+ * Declarative Short Video / Reel Player widget with autoplay, loop, auto-next & engagement stats.
  */
 export function ReelPlayerWidget({ data, mapping = {} }) {
   const rows = data?.rows || [];
   const [activeIdx, setActiveIdx] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(() => Boolean(mapping.autoPlay));
+  const [loop, setLoop] = useState(() => Boolean(mapping.loop));
+  const [autoPlayNext, setAutoPlayNext] = useState(() => mapping.autoPlayNext !== false);
+  const [muted, setMuted] = useState(() => Boolean(mapping.autoPlay));
+  const [aspectRatio, setAspectRatio] = useState(() => normalizeAspectRatio(mapping.aspectRatio));
+  const [objectFit, setObjectFit] = useState(() => (mapping.objectFit === "cover" ? "cover" : "contain"));
+  const [naturalAspect, setNaturalAspect] = useState(null);
+
+  useEffect(() => {
+    setAspectRatio(normalizeAspectRatio(mapping.aspectRatio));
+  }, [mapping.aspectRatio]);
+
+  useEffect(() => {
+    setObjectFit(mapping.objectFit === "cover" ? "cover" : "contain");
+  }, [mapping.objectFit]);
 
   if (rows.length === 0) {
     return (
@@ -331,54 +580,99 @@ export function ReelPlayerWidget({ data, mapping = {} }) {
   const posterUrl = current[posterField];
   const shareLink = current[linkField];
   const duration = current[durationField];
+  const durationLabel =
+    duration === null || duration === undefined || duration === ""
+      ? ""
+      : Number.isFinite(Number(duration))
+      ? `${Number(duration).toFixed(1)}s`
+      : String(duration);
+
+  const selectedAspectOpt = REEL_ASPECT_OPTIONS.find((o) => o.id === aspectRatio) || REEL_ASPECT_OPTIONS[0];
+  const resolvedAspect = selectedAspectOpt.ratio || naturalAspect || "16 / 9";
+  const fitClass = objectFit === "cover" ? "object-cover" : "object-contain";
+
+  const handleVideoEnded = () => {
+    if (autoPlayNext && rows.length > 1) {
+      if (safeIdx < rows.length - 1) {
+        setActiveIdx(safeIdx + 1);
+      } else if (loop) {
+        setActiveIdx(0);
+      }
+    }
+  };
 
   return (
     <div className="flex flex-col sm:flex-row h-full gap-3 min-h-0">
-      {/* Main Video Stage */}
-      <div className="relative flex-1 min-h-[220px] rounded-xl bg-black border border-(--color-border)/70 overflow-hidden flex items-center justify-center">
-        {videoUrl ? (
-          <video
-            key={String(videoUrl)}
-            src={String(videoUrl)}
-            poster={posterUrl ? String(posterUrl) : undefined}
-            controls
-            playsInline
-            className="w-full h-full max-h-full object-contain"
-          />
-        ) : posterUrl ? (
-          <img src={String(posterUrl)} alt="" className="w-full h-full object-contain" />
-        ) : (
-          <span className="text-xs text-(--color-text-muted)">No video URL</span>
-        )}
+      {/* Main Video Stage Wrapper */}
+      <div className="flex-1 min-h-[220px] min-w-0 flex items-center justify-center rounded-xl bg-black/40 overflow-hidden">
+        <div
+          className="relative max-w-full max-h-full h-full rounded-xl bg-black border border-(--color-border)/70 overflow-hidden flex items-center justify-center"
+          style={{ aspectRatio: resolvedAspect }}
+        >
+          {videoUrl ? (
+            <video
+              key={String(videoUrl)}
+              src={String(videoUrl)}
+              poster={posterUrl ? String(posterUrl) : undefined}
+              controls
+              playsInline
+              autoPlay={autoPlay}
+              muted={muted}
+              loop={loop && (!autoPlayNext || rows.length <= 1)}
+              onLoadedMetadata={(e) => {
+                const { videoWidth, videoHeight } = e.currentTarget;
+                if (videoWidth > 0 && videoHeight > 0) {
+                  setNaturalAspect(`${videoWidth} / ${videoHeight}`);
+                }
+              }}
+              onEnded={handleVideoEnded}
+              className={`w-full h-full max-h-full ${fitClass}`}
+            />
+          ) : posterUrl ? (
+            <img
+              src={String(posterUrl)}
+              alt=""
+              onLoad={(e) => {
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  setNaturalAspect(`${naturalWidth} / ${naturalHeight}`);
+                }
+              }}
+              className={`w-full h-full ${fitClass}`}
+            />
+          ) : (
+            <span className="text-xs text-(--color-text-muted)">No video URL</span>
+          )}
 
-        {rows.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => setActiveIdx((i) => (i - 1 + rows.length) % rows.length)}
-              className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
-              title="Previous reel"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveIdx((i) => (i + 1) % rows.length)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
-              title="Next reel"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </>
-        )}
+          {rows.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveIdx((i) => (i - 1 + rows.length) % rows.length)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
+                title="Previous reel"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveIdx((i) => (i + 1) % rows.length)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
+                title="Next reel"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </>
+          )}
 
-        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-mono text-white">
-          Reel {safeIdx + 1} / {rows.length}
-          {duration ? ` • ${Number(duration).toFixed(1)}s` : ""}
+          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-mono text-white">
+            Reel {safeIdx + 1} / {rows.length}
+            {durationLabel ? ` • ${durationLabel}` : ""}
+          </div>
         </div>
       </div>
 
-      {/* Metadata + Filmstrip Sidebar */}
+      {/* Metadata + Controls + Filmstrip Sidebar */}
       <div className="w-full sm:w-56 shrink-0 flex flex-col gap-2.5 min-h-0">
         <div className="rounded-lg border border-(--color-border)/70 bg-(--color-bg-primary)/70 p-2.5 space-y-2">
           {current[titleField] && (
@@ -391,6 +685,69 @@ export function ReelPlayerWidget({ data, mapping = {} }) {
               {String(current[subtitleField])}
             </div>
           )}
+
+          {/* Playback Controls */}
+          <div className="grid grid-cols-4 gap-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                setAutoPlay((prev) => {
+                  const next = !prev;
+                  if (next) setMuted(true);
+                  return next;
+                })
+              }
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-md border text-[9px] font-medium cursor-pointer transition-colors ${
+                autoPlay
+                  ? "border-(--color-accent)/50 bg-(--color-accent)/15 text-(--color-accent)"
+                  : "border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Autoplay videos (mutes automatically for browser autoplay)"
+            >
+              <Play size={11} />
+              <span>Auto</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLoop((v) => !v)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-md border text-[9px] font-medium cursor-pointer transition-colors ${
+                loop
+                  ? "border-(--color-accent)/50 bg-(--color-accent)/15 text-(--color-accent)"
+                  : "border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Loop reel / playlist"
+            >
+              <Repeat size={11} />
+              <span>Loop</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoPlayNext((v) => !v)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-md border text-[9px] font-medium cursor-pointer transition-colors ${
+                autoPlayNext
+                  ? "border-(--color-accent)/50 bg-(--color-accent)/15 text-(--color-accent)"
+                  : "border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title="Auto-play next reel when finished"
+            >
+              <SkipForward size={11} />
+              <span>Next</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted((v) => !v)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-md border text-[9px] font-medium cursor-pointer transition-colors ${
+                muted
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  : "border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+              title={muted ? "Unmute audio" : "Mute audio"}
+            >
+              {muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
+              <span>{muted ? "Muted" : "Sound"}</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
             <div className="flex items-center gap-1 text-(--color-text-secondary)">
               <Eye size={12} className="text-cyan-400 shrink-0" />
