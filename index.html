@@ -71,7 +71,7 @@
           "@type": "WebApplication",
           "name": "Livy UI",
           "url": "https://ervijayraghuwanshi.github.io/livy-ui/",
-          "softwareVersion": "6.2.0",
+          "softwareVersion": "6.3.0",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "All",
           "browserRequirements": "Requires JavaScript. Requires HTML5.",
@@ -100,10 +100,10 @@
       ]
     }
     </script>
-    <script type="module" crossorigin src="/livy-ui/assets/index-DJNdYcGa.js"></script>
-    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-apjhSNlo.js">
+    <script type="module" crossorigin src="/livy-ui/assets/index-DfSgs1Qv.js"></script>
+    <link rel="modulepreload" crossorigin href="/livy-ui/assets/monaco-DnUumji2.js">
     <link rel="stylesheet" crossorigin href="/livy-ui/assets/monaco-ljxm07l1.css">
-    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-C_-yoCYc.css">
+    <link rel="stylesheet" crossorigin href="/livy-ui/assets/index-fZsrUJ6d.css">
   <link rel="manifest" href="/livy-ui/manifest.webmanifest"></head>
   <body style="margin:0;background:#0b1120;">
     <style>
@@ -237,10 +237,17 @@
         window.__livyStartupAudio = audio;
         audio.play().catch(function (err) {
           if (err && err.name && err.name !== "NotAllowedError") return;
-          var playOnce = function () {
+          var cleanup = function () {
             window.removeEventListener("click", playOnce, true);
             window.removeEventListener("touchstart", playOnce, true);
             window.removeEventListener("keydown", playOnce, true);
+            window.__livyStartupAudio = null;
+          };
+          var timer = setTimeout(cleanup, 2500);
+          var playOnce = function () {
+            clearTimeout(timer);
+            cleanup();
+            if (performance.now() > 2500) return;
             audio.currentTime = 0;
             audio.play().catch(function () {});
           };
