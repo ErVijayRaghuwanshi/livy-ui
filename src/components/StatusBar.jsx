@@ -1,7 +1,7 @@
+import { useState, useEffect, useMemo } from "react";
 import { useLivy } from "../context/LivyContext";
 import { SESSION_STATES, DATA_SOURCE_TYPES } from "../utils/constants";
-import { getTabComputeKey, resolveTabEffectiveCompute } from "../utils/computeResolver";
-import { resolveHostForEngine } from "../utils/tableCompute";
+import { resolveTabEffectiveCompute } from "../utils/computeResolver";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useSettings } from "../context/SettingsContext";
 import { Keyboard, History, AlertCircle, Check, WrapText } from "lucide-react";
@@ -59,14 +59,77 @@ export default function StatusBar({
   isHiddenOnMobile = false,
   workspaceMode = "sql",
 }) {
-  const { activeHost, activeEngine, sessionId, sessionState, isOnline, isServerReachable, isDoris, isDuckDB, refreshSession, unstickSession } = useLivy();
+  const {
+    activeHost,
+    activeEngine,
+    hosts,
+    tabComputeMap,
+    tableComputeMap,
+    intentMemory,
+    sessionId,
+    sessionState,
+    isOnline,
+    isServerReachable,
+    isDoris,
+    isDuckDB,
+    refreshSession,
+    unstickSession,
+  } = useLivy();
   const { activeResult, activeFile, autoSave, toggleAutoSave } = useSqlFiles();
   const { settings } = useSettings();
+  const [dashCompute, setDashCompute] = useState(null);
 
-  if (workspaceMode === "home") return null;
+  useEffect(() => {
+    const onDashCompute = (e) => {
+      setDashCompute(e?.detail || null);
+    };
+    window.addEventListener("livy-dashboard-compute-changed", onDashCompute);
+    return () => window.removeEventListener("livy-dashboard-compute-changed", onDashCompute);
+  }, []);
+
   const isDashboardMode = workspaceMode === "dashboards";
 
-  const dorisDb = activeHost.database || settings["doris.defaultDatabase"] || "demo_db";
+  const sqlEffectiveCompute = useMemo(() => {
+    if (isDashboardMode || workspaceMode === "home" || !activeFile) return null;
+    return resolveTabEffectiveCompute({
+      file: activeFile,
+      tabComputeMap,
+      tableComputeMap,
+      intentMemory,
+      hosts,
+      activeHost,
+      defaultDorisDb: activeHost?.database || "",
+    });
+  }, [isDashboardMode, workspaceMode, activeFile, tabComputeMap, tableComputeMap, intentMemory, hosts, activeHost]);
+
+  if (workspaceMode === "home") return null;
+
+  const isDashAuto = isDashboardMode && dashCompute?.engine === "auto";
+  const displayEngine = isDashboardMode
+    ? dashCompute && dashCompute.engine && dashCompute.engine !== "auto"
+      ? dashCompute.engine
+      : activeEngine
+    : sqlEffectiveCompute?.engine || activeEngine;
+  const displayHost = isDashboardMode
+    ? dashCompute?.host || activeHost
+    : sqlEffectiveCompute?.host || activeHost;
+  const displayIsDuckDB = displayEngine === DATA_SOURCE_TYPES.DUCKDB;
+  const displayIsDoris = displayEngine === DATA_SOURCE_TYPES.DORIS;
+  const computeSourceReason = isDashboardMode
+    ? dashCompute
+      ? dashCompute.engine === "auto"
+        ? "Dashboard: Auto (per-widget routing)"
+        : dashCompute.overrideWidgets
+        ? "Dashboard override"
+        : "Dashboard default compute"
+      : "Global default compute"
+    : sqlEffectiveCompute?.reason || "Active host";
+
+  const dorisDb =
+    (isDashboardMode && dashCompute?.database) ||
+    displayHost?.database ||
+    settings["doris.defaultDatabase"] ||
+    "demo_db";
 
   const rowCount = activeResult?.status === "ok" && activeResult?.data?.["application/json"]
     ? activeResult.data["application/json"].data?.length ?? null
@@ -85,15 +148,23 @@ export default function StatusBar({
       {/* Left */}
       <div className="flex items-center gap-3 min-w-0 shrink overflow-hidden">
         {/* Session state / Engine readiness */}
-        {isDuckDB ? (
-          <div className="flex items-center gap-1.5 shrink-0" title={`DuckDB In-Browser WASM (${activeHost.storageMode === "opfs" ? "Persistent OPFS" : "In-Memory"})`}>
+        {isDashAuto ? (
+          <div
+            className="flex items-center gap-1.5 shrink-0"
+            title={`Dashboard Auto compute (fallback: ${activeHost?.name || activeEngine})`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+            <span className="text-indigo-300 font-medium">Auto</span>
+          </div>
+        ) : displayIsDuckDB ? (
+          <div className="flex items-center gap-1.5 shrink-0" title={`DuckDB In-Browser WASM (${displayHost?.storageMode === "opfs" ? "Persistent OPFS" : "In-Memory"}) · ${computeSourceReason}`}>
             <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
             <span className="text-yellow-400 font-medium">
-              🦆 {activeHost.storageMode === "opfs" ? "OPFS" : "Memory"}
+              🦆 {displayHost?.storageMode === "opfs" ? "OPFS" : "Memory"}
             </span>
           </div>
-        ) : isDoris ? (
-          <div className="flex items-center gap-1.5 shrink-0">
+        ) : displayIsDoris ? (
+          <div className="flex items-center gap-1.5 shrink-0" title={`Apache Doris (${displayHost?.name || displayHost?.url || "Doris"}) · ${computeSourceReason}`}>
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-600" />
             <span className="text-cyan-600 font-medium">
               🐬 {dorisDb}
@@ -106,8 +177,8 @@ export default function StatusBar({
             className="flex items-center gap-1.5 hover:text-(--color-text-primary) transition-colors cursor-pointer group"
             title={
               sessionId !== null
-                ? `Session #${sessionId} (${stateLabels[sessionState] || sessionState}) · Click to sync/unstick status from Livy`
-                : "No active Spark session"
+                ? `Session #${sessionId} (${stateLabels[sessionState] || sessionState}) · ${computeSourceReason} · Click to sync/unstick status from Livy`
+                : `No active Spark session · ${computeSourceReason}`
             }
           >
             <span className={`w-1.5 h-1.5 rounded-full ${stateColors[sessionState] || "bg-gray-500"}`} />
@@ -123,29 +194,32 @@ export default function StatusBar({
         )}
 
         {/* Host */}
-        <span className="hidden md:flex text-(--color-text-muted)/70 items-center gap-1">
-          <span>{isDuckDB ? "🦆" : isDoris ? "🐬" : "⚡"}</span>
-          <span>{activeHost.name}</span>
+        <span
+          className="hidden md:flex text-(--color-text-muted)/70 items-center gap-1"
+          title={computeSourceReason}
+        >
+          <span>{displayIsDuckDB ? "🦆" : displayIsDoris ? "🐬" : "⚡"}</span>
+          <span>{displayHost?.name || activeHost.name}</span>
         </span>
 
         {/* Connection status */}
         <div
           className="flex items-center gap-1.5 shrink-0"
           title={
-            isDuckDB
+            displayIsDuckDB
               ? isServerReachable === false
                 ? "DuckDB WASM initialization failed"
                 : "DuckDB In-Browser WASM ready (works offline)"
               : !isOnline
               ? "Browser Offline: running on cached PWA app shell"
               : isServerReachable === false
-              ? `${isDoris ? "Apache Doris FE" : "Livy Server"} down/unreachable`
-              : `${isDoris ? "Apache Doris FE" : "Livy Server"} connected`
+              ? `${displayIsDoris ? "Apache Doris FE" : "Livy Server"} down/unreachable`
+              : `${displayIsDoris ? "Apache Doris FE" : "Livy Server"} connected`
           }
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              isDuckDB
+              displayIsDuckDB
                 ? isServerReachable === false
                   ? "bg-rose-500"
                   : "bg-green-500"
@@ -159,16 +233,18 @@ export default function StatusBar({
             }`}
           />
           <span className="hidden sm:inline text-[10px] text-(--color-text-muted)/70">
-            {isDuckDB
+            {displayIsDuckDB
               ? isServerReachable === false
                 ? "WASM Error"
                 : "Ready"
               : !isOnline
               ? "Offline"
               : isServerReachable === false
-              ? isDoris
+              ? displayIsDoris
                 ? "Doris Unreachable"
                 : "Server Down"
+              : isServerReachable === null
+              ? "Checking…"
               : "Connected"}
           </span>
         </div>
@@ -215,8 +291,8 @@ export default function StatusBar({
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
         {/* Language indicator */}
         {!isDashboardMode && activeFile && !activeFile.isSpecial && activeFile.id !== "settings" && (
-          <span className="hidden sm:inline px-1.5 py-0.5 font-medium text-[11px] text-(--color-text-muted) select-none">
-            {getLanguageLabel(activeFile.name, activeEngine)}
+          <span className="hidden sm:inline px-1.5 py-0.5 font-medium text-[11px] text-(--color-text-muted) select-none" title={computeSourceReason}>
+            {getLanguageLabel(activeFile.name, displayEngine)}
           </span>
         )}
 

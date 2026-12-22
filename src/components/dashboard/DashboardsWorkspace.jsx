@@ -13,10 +13,29 @@ import {
   Sparkles,
   History,
   AlertTriangle,
+  Clock,
   X,
 } from "lucide-react";
+
+const LAST_OPENED_STORAGE_KEY = "livy-dashboard-last-opened";
+
+function formatLastOpened(ts) {
+  if (!ts || !Number.isFinite(Number(ts))) return null;
+  const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(Number(ts)).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
 import { useSqlFiles } from "../../context/SqlFilesContext";
-import { isDashboardFile } from "../../utils/dashboardSchema";
+import { isDashboardFile, getDashboardSearchMeta, filterDashboardsByQuery } from "../../utils/dashboardSchema";
 import { serializeBenchmarkDemoDashboard } from "../../utils/demoBenchmarkDashboard";
 import {
   saveDashboardVersion,
@@ -40,9 +59,9 @@ export default function DashboardsWorkspace({
   const [internalSidebarOpen, setInternalSidebarOpen] = useState(() => {
     try {
       const saved = localStorage.getItem("livy-dashboards-sidebar-open");
-      return saved === null ? true : saved === "true";
+      return saved === null ? false : saved === "true";
     } catch {
-      return true;
+      return false;
     }
   });
   const isControlled = typeof controlledSidebarOpen === "boolean";
@@ -133,24 +152,46 @@ export default function DashboardsWorkspace({
   const [isImportDragOver, setIsImportDragOver] = useState(false);
   const [importConflict, setImportConflict] = useState(null);
   const [versionModalId, setVersionModalId] = useState(null);
+  const [lastOpenedMap, setLastOpenedMap] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LAST_OPENED_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
   const [showWelcome, setShowWelcome] = useState(() => {
     try {
-      return localStorage.getItem("livy-dashboards-show-welcome") === "true";
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "dashboards" && params.get("dashboard")) {
+        return false;
+      }
+      const saved = localStorage.getItem("livy-dashboards-show-welcome");
+      return saved === null ? true : saved === "true";
     } catch {
-      return false;
+      return true;
     }
   });
 
   useEffect(() => {
     try {
       localStorage.setItem("livy-dashboards-show-welcome", String(showWelcome));
+      window.dispatchEvent(
+        new CustomEvent("livy-dashboard-welcome-changed", { detail: { showWelcome } })
+      );
     } catch {}
   }, [showWelcome]);
 
   useEffect(() => {
     const onExternalSelect = () => setShowWelcome(false);
+    const onShowWelcome = () => setShowWelcome(true);
     window.addEventListener("livy-select-dashboard", onExternalSelect);
-    return () => window.removeEventListener("livy-select-dashboard", onExternalSelect);
+    window.addEventListener("livy-dashboard-show-welcome", onShowWelcome);
+    return () => {
+      window.removeEventListener("livy-select-dashboard", onExternalSelect);
+      window.removeEventListener("livy-dashboard-show-welcome", onShowWelcome);
+    };
   }, []);
 
   useEffect(() => {
@@ -183,13 +224,20 @@ export default function DashboardsWorkspace({
   );
   const [loadingDemo, setLoadingDemo] = useState(false);
 
-  const filteredDashboards = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return dashboards;
-    return dashboards.filter((d) =>
-      String(d.name || "").toLowerCase().includes(q)
-    );
-  }, [dashboards, search]);
+  const dashboardMetas = useMemo(
+    () => dashboards.map((d) => getDashboardSearchMeta(d)),
+    [dashboards]
+  );
+
+  const filteredDashboards = useMemo(
+    () => filterDashboardsByQuery(dashboardMetas, search),
+    [dashboardMetas, search]
+  );
+
+  const filteredWelcomeDashboards = useMemo(
+    () => filterDashboardsByQuery(dashboardMetas, welcomeSearch),
+    [dashboardMetas, welcomeSearch]
+  );
 
   const activeDashboard = useMemo(() => {
     if (showWelcome) return null;
@@ -200,11 +248,27 @@ export default function DashboardsWorkspace({
     return dashboards[0] || null;
   }, [dashboards, selectedDashboardId, showWelcome]);
 
+  // Toggleable via the left ActivityBar Dashboards Explorer button (and hidden in fullscreen focus mode).
+  const effectiveSidebarOpen = sidebarOpen && !(isLeftBarHidden && activeDashboard);
+
   useEffect(() => {
     if (!showWelcome && activeDashboard && activeDashboard.id !== selectedDashboardId) {
       onSelectDashboard?.(activeDashboard.id);
     }
   }, [activeDashboard, selectedDashboardId, onSelectDashboard, showWelcome]);
+
+  useEffect(() => {
+    if (!activeDashboard?.id) return;
+    const id = activeDashboard.id;
+    const now = Date.now();
+    setLastOpenedMap((prev) => {
+      const next = { ...prev, [id]: now };
+      try {
+        localStorage.setItem(LAST_OPENED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, [activeDashboard?.id]);
 
   const handleSelectDashboard = (id) => {
     setShowWelcome(false);
@@ -242,23 +306,6 @@ export default function DashboardsWorkspace({
       setLoadingDemo(false);
     }
   };
-
-  // Seed a default table-free Benchmark & Widget Showcase dashboard on first visit
-  useEffect(() => {
-    if (dashboards.length > 0) return;
-    try {
-      if (localStorage.getItem("livy-demo-dashboard-seeded-v1") === "1") return;
-      localStorage.setItem("livy-demo-dashboard-seeded-v1", "1");
-    } catch {
-      return;
-    }
-    addFile({
-      fileType: "dashboard",
-      name: "livy-ui-benchmark-showcase.dashboard.json",
-      content: serializeBenchmarkDemoDashboard(),
-      open: false,
-    });
-  }, [dashboards.length, addFile]);
 
   const handleDuplicate = async (d) => {
     const base = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
@@ -360,6 +407,15 @@ export default function DashboardsWorkspace({
     });
     await new Promise((r) => setTimeout(r, 280));
     deleteDashboardVersions(targetId);
+    setLastOpenedMap((prev) => {
+      if (!(targetId in prev)) return prev;
+      const next = { ...prev };
+      delete next[targetId];
+      try {
+        localStorage.setItem(LAST_OPENED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
     await removeFile(targetId);
     setDeletingIds((prev) => {
       const next = new Set(prev);
@@ -433,7 +489,7 @@ export default function DashboardsWorkspace({
         className="hidden"
       />
       {/* Left Dashboards Sidebar */}
-      {sidebarOpen && (
+      {effectiveSidebarOpen && (
         <aside
           style={{ width: `${sidebarWidth}px`, minWidth: "180px", maxWidth: "600px" }}
           className="hidden sm:flex flex-col shrink-0 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-xs overflow-hidden h-full"
@@ -443,7 +499,6 @@ export default function DashboardsWorkspace({
             count={dashboards.length}
             icon={LayoutDashboard}
             iconClassName="text-indigo-400"
-            onCollapse={() => setSidebarOpen(false)}
             actions={
               <>
                 <button
@@ -482,12 +537,13 @@ export default function DashboardsWorkspace({
           </div>
 
           <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-            {filteredDashboards.map((d) => {
+            {filteredDashboards.map((meta) => {
+              const d = meta.file;
               const isActive = activeDashboard?.id === d.id;
               return (
                 <div
                   key={d.id}
-                  onClick={() => onSelectDashboard?.(d.id)}
+                  onClick={() => handleSelectDashboard(d.id)}
                   className={`group flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
                     isActive
                       ? "bg-(--color-bg-elevated) text-(--color-text-primary) font-medium border border-(--color-border)"
@@ -515,17 +571,25 @@ export default function DashboardsWorkspace({
                         className="w-full px-1 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-accent) text-xs text-(--color-text-primary) outline-none"
                       />
                     ) : (
-                      <span
-                        className="truncate"
-                        title={d.name}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          setRenamingId(d.id);
-                          setRenameVal(d.name);
-                        }}
-                      >
-                        {d.name.replace(/\.dashboard\.json$/i, "")}
-                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <span
+                          className="truncate"
+                          title={meta.title || d.name}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            setRenamingId(d.id);
+                            setRenameVal(d.name);
+                          }}
+                        >
+                          {d.name.replace(/\.dashboard\.json$/i, "")}
+                        </span>
+                        {meta.matchedWidgets.length > 0 && (
+                          <span className="truncate text-[9px] text-(--color-text-muted)">
+                            Widget: {meta.matchedWidgets.slice(0, 2).join(", ")}
+                            {meta.matchedWidgets.length > 2 ? ` +${meta.matchedWidgets.length - 2}` : ""}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -598,7 +662,7 @@ export default function DashboardsWorkspace({
             localStorage.setItem("livy-dashboards-sidebar-width", "240");
           } catch {}
         }}
-        title={!sidebarOpen ? "Click or drag to expand sidebar" : "Drag to resize sidebar width, double-click to reset"}
+        title={!effectiveSidebarOpen ? "Click or drag to expand sidebar" : "Drag to resize sidebar width, double-click to reset"}
         className="hidden sm:flex touch-none"
       />
 
@@ -615,6 +679,8 @@ export default function DashboardsWorkspace({
             onToggleLeftBar={() => {
               if (!isLeftBarHidden && sidebarOpen) {
                 setSidebarOpen(false);
+              } else if (isLeftBarHidden && !sidebarOpen) {
+                setSidebarOpen(true);
               }
               onToggleLeftBar?.();
             }}
@@ -622,6 +688,10 @@ export default function DashboardsWorkspace({
             onCreateDashboard={handleCreate}
             onCloseDashboard={() => {
               setShowWelcome(true);
+              if (isLeftBarHidden) {
+                setSidebarOpen(true);
+                onToggleLeftBar?.();
+              }
               onSelectDashboard?.(null);
             }}
             onOpenInSqlEditor={onOpenInSqlEditor}
@@ -629,71 +699,17 @@ export default function DashboardsWorkspace({
         ) : (
           <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-6 sm:p-10">
             <div className="max-w-5xl w-full mx-auto space-y-6 my-auto">
-              <div className="flex flex-col gap-4 pb-5 border-b border-(--color-border)">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
-                    <LayoutDashboard size={24} />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <h2 className="text-lg font-semibold text-(--color-text-primary)">
-                      Dashboards &amp; Visual Analytics
-                    </h2>
-                    <p className="text-xs text-(--color-text-muted) max-w-2xl">
-                      Build interactive BI dashboards powered by DuckDB-WASM, Apache Doris, or Spark SQL with drag-and-drop file uploads, cross-filtering, and AST lineage.
-                    </p>
-                  </div>
+              <div className="flex items-start gap-3 pb-5 border-b border-(--color-border) min-w-0">
+                <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
+                  <LayoutDashboard size={24} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {!sidebarOpen && (
-                    <button
-                      type="button"
-                      onClick={() => setSidebarOpen(true)}
-                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
-                      title="Open Dashboards Sidebar"
-                    >
-                      <PanelLeftOpen size={13} />
-                      Dashboards Sidebar
-                    </button>
-                  )}
-                  {isLeftBarHidden && onToggleLeftBar && (
-                    <button
-                      type="button"
-                      onClick={onToggleLeftBar}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
-                      title="Show left navigation bar"
-                    >
-                      <PanelLeftOpen size={13} />
-                      Show Left Bar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
-                  >
-                    <Upload size={13} />
-                    Import JSON
-                  </button>
-                  {!hasBenchmarkDemo && (
-                    <button
-                      type="button"
-                      disabled={loadingDemo}
-                      onClick={handleLoadBenchmarkDemo}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-(--color-accent) text-xs font-medium cursor-pointer disabled:opacity-45"
-                      title="Create a self-contained demo dashboard showcasing all widgets & Livy UI benchmarks"
-                    >
-                      <Sparkles size={13} />
-                      {loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleCreate}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
-                  >
-                    <Plus size={14} />
-                    New Dashboard
-                  </button>
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-lg font-semibold text-(--color-text-primary)">
+                    Dashboards &amp; Visual Analytics
+                  </h2>
+                  <p className="text-xs text-(--color-text-muted) max-w-2xl">
+                    Build interactive BI dashboards powered by DuckDB-WASM, Apache Doris, or Spark SQL with drag-and-drop file uploads, cross-filtering, and AST lineage.
+                  </p>
                 </div>
               </div>
 
@@ -719,27 +735,23 @@ export default function DashboardsWorkspace({
                     )}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {dashboards
-                      .filter((d) => {
-                        const q = welcomeSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          String(d.name || "").toLowerCase().includes(q) ||
-                          String(d.content || "").toLowerCase().includes(q)
-                        );
-                      })
-                      .map((d) => {
-                      let title = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
-                      let desc = "";
-                      let widgetCount = 0;
-                      let engine = "auto";
-                      try {
-                        const parsed = JSON.parse(d.content || "{}");
-                        if (parsed.title) title = parsed.title;
-                        if (parsed.description) desc = parsed.description;
-                        if (Array.isArray(parsed.widgets)) widgetCount = parsed.widgets.length;
-                        if (parsed.compute?.engine) engine = parsed.compute.engine;
-                      } catch {}
+                    {filteredWelcomeDashboards.length === 0 && welcomeSearch.trim() !== "" && (
+                      <div className="col-span-full flex flex-col items-center justify-center py-8 px-4 rounded-xl border border-dashed border-(--color-border) bg-(--color-bg-secondary)/40 text-center space-y-2">
+                        <p className="text-xs text-(--color-text-muted)">
+                          No dashboards match <span className="text-(--color-text-primary) font-medium">"{welcomeSearch}"</span>.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setWelcomeSearch("")}
+                          className="text-xs text-(--color-accent) hover:underline cursor-pointer"
+                        >
+                          Clear search
+                        </button>
+                      </div>
+                    )}
+                    {filteredWelcomeDashboards.map((meta) => {
+                      const d = meta.file;
+                      const { title, description: desc, widgetCount, engine, matchedWidgets } = meta;
                       return (
                         <div
                           key={d.id}
@@ -802,10 +814,27 @@ export default function DashboardsWorkspace({
                                 {desc}
                               </p>
                             )}
+                            {matchedWidgets.length > 0 && (
+                              <p className="text-[10px] text-indigo-300/90 truncate pt-0.5">
+                                Widget: {matchedWidgets.slice(0, 2).join(", ")}
+                                {matchedWidgets.length > 2 ? ` +${matchedWidgets.length - 2}` : ""}
+                              </p>
+                            )}
                           </div>
-                          <div className="flex items-center justify-between text-[10px] font-mono text-(--color-text-muted) pt-1 border-t border-(--color-border)/50">
-                            <span>{widgetCount} widgets</span>
-                            <span className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) uppercase">
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-(--color-text-muted) pt-1 border-t border-(--color-border)/50">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="shrink-0">{widgetCount} widgets</span>
+                              {lastOpenedMap[d.id] && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border)/70 text-[9px] text-(--color-text-muted) shrink-0"
+                                  title={`Last opened: ${new Date(Number(lastOpenedMap[d.id])).toLocaleString()}`}
+                                >
+                                  <Clock size={9} />
+                                  {formatLastOpened(lastOpenedMap[d.id])}
+                                </span>
+                              )}
+                            </div>
+                            <span className="px-1.5 py-0.5 rounded bg-(--color-bg-primary) border border-(--color-border) uppercase shrink-0">
                               {engine}
                             </span>
                           </div>
@@ -855,13 +884,60 @@ export default function DashboardsWorkspace({
                       <span className="text-xs font-medium">New Dashboard</span>
                       <span className="text-[10px] opacity-75">Start from a blank canvas</span>
                     </button>
+
+                    {/* Load Benchmark Demo CTA Card (only when demo isn't loaded) */}
+                    {!hasBenchmarkDemo && (
+                      <button
+                        type="button"
+                        disabled={loadingDemo}
+                        onClick={handleLoadBenchmarkDemo}
+                        className="flex flex-col items-center justify-center gap-2 p-4 min-h-[112px] rounded-xl border border-dashed border-(--color-accent)/40 bg-(--color-accent)/5 hover:border-(--color-accent) hover:bg-(--color-accent)/10 text-(--color-accent) transition-all cursor-pointer text-center disabled:opacity-45"
+                      >
+                        <div className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-accent)/30">
+                          <Sparkles size={16} />
+                        </div>
+                        <span className="text-xs font-medium">
+                          {loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
+                        </span>
+                        <span className="text-[10px] opacity-75">40 widgets, no DB required</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-10 px-6 rounded-xl border border-dashed border-(--color-border) bg-(--color-bg-secondary)/50 text-center space-y-3">
+                <div className="flex flex-col items-center justify-center py-10 px-6 rounded-xl border border-dashed border-(--color-border) bg-(--color-bg-secondary)/50 text-center space-y-4">
                   <p className="text-xs text-(--color-text-muted) max-w-md">
-                    No dashboards yet. Create a blank dashboard or import a <code className="font-mono">.dashboard.json</code> file from the <code className="font-mono">dashboards/</code> folder.
+                    No dashboards yet. Create a blank dashboard, import a <code className="font-mono">.dashboard.json</code> file, or load the table-free Benchmark &amp; Widget Showcase.
                   </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) text-xs font-medium cursor-pointer"
+                    >
+                      <Upload size={13} />
+                      Import JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCreate}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+                    >
+                      <Plus size={13} />
+                      New Dashboard
+                    </button>
+                    {!hasBenchmarkDemo && (
+                      <button
+                        type="button"
+                        disabled={loadingDemo}
+                        onClick={handleLoadBenchmarkDemo}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-(--color-accent) text-xs font-medium cursor-pointer disabled:opacity-45"
+                      >
+                        <Sparkles size={13} />
+                        {loadingDemo ? "Loading Demo…" : "Load Benchmark Demo"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

@@ -21,7 +21,7 @@ export function createBenchmarkDemoDashboard() {
     version: 1,
     title: "Livy UI Benchmark & Widget Showcase",
     description:
-      "Self-contained demo dashboard comparing Livy UI against Superset, Metabase, Grafana & Looker while demonstrating every widget type with cached data and table-free SQL.",
+      "Self-contained showcase covering all 38/38 widget types using verified Livy UI repo metrics (1 solo IC, 227 commits, 17 tags, 123 files, 71,590 LOC) and an honest Community-backed vs Solo-Maintainer (IC) comparison.",
     refreshIntervalSec: 0,
     layoutMode: "grid",
     timeRange: { preset: "all", from: null, to: null },
@@ -39,12 +39,11 @@ export function createBenchmarkDemoDashboard() {
         type: "markdown",
         sql: "",
         markdown: [
-          "### Livy UI Widget & Benchmark Showcase",
-          "Every panel below runs **without any database table** using pre-cached results and inline DuckDB `VALUES` SQL.",
-          "- **Hover `(i)`** on any panel header to read what that widget type does.",
-          "- **Click Edit** in the top toolbar to inspect or clone any widget's SQL and field mapping.",
-          "- **Click a chart bar or slice** to cross-filter sibling widgets.",
-          "- **Live GitHub Stats:** The GitHub Repo, Branch & Commit widgets at the bottom query `https://api.github.com/repos/ErVijayRaghuwanshi/livy-ui` live via DuckDB `read_json_auto` (no auth required, with cached fallback).",
+          "### Livy UI — Solo IC Showcase & 38/38 Widget Coverage",
+          "Built by **1 solo maintainer (`Vijay Raghuwanshi`)** in **~10 months** (`2026-02-10` → `2026-12-21`): **227 commits**, **17 version tags**, **123 source files**, **71,590 LOC**, **19 runtime dependencies**, and **0 required backend servers**.",
+          "- **All `38 / 38` widget types** are demonstrated below with inline DuckDB `VALUES` SQL and pre-cached offline data.",
+          "- **Honest comparison:** Community/enterprise tools (Superset, Metabase, Grafana, Looker) lead on RBAC/SSO, scheduled alerts, and massive plugin ecosystems. Livy UI leads on **zero-infra setup, offline PWA privacy, multi-engine SQL Studio + BI in one app, and solo-IC velocity**.",
+          "- **Tip:** Hover **`(i)`** on any panel to inspect its widget type, or click bars/slices to cross-filter siblings.",
         ].join("\n"),
         compute: { engine: "auto", hostId: null, database: "" },
         mapping: {},
@@ -85,62 +84,62 @@ export function createBenchmarkDemoDashboard() {
       },
       {
         id: "demo-04-kpi-latency",
-        title: "Livy UI Cold-Start Latency (kpi)",
-        description: "KPI Card — highlights a primary metric and comparison delta vs competing BI tools.",
+        title: "Repo Commits — Solo IC (kpi)",
+        description: "Verified git commit count authored by 1 solo maintainer (2026-02-10 → 2026-12-21).",
         type: "kpi",
-        sql: "SELECT 180 AS cold_start_ms, '-92% vs legacy BI (4,200 ms)' AS delta",
+        sql: "SELECT 227 AS commits, '1 solo maintainer · 17 tags in 10 mo' AS delta",
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { valueField: "cold_start_ms", deltaField: "delta", format: "number" },
+        mapping: { valueField: "commits", deltaField: "delta", format: "number" },
         layout: { x: 0, y: 4, w: 3, h: 3, colSpan: 1, rowSpan: 1 },
         cachedResult: cached(
           [
-            { name: "cold_start_ms", type: "integer" },
+            { name: "commits", type: "integer" },
             { name: "delta", type: "varchar" },
           ],
-          [{ cold_start_ms: 180, delta: "-92% vs legacy BI (4,200 ms)" }]
+          [{ commits: 227, delta: "1 solo maintainer · 17 tags in 10 mo" }]
         ),
       },
       {
         id: "demo-05-stat-throughput",
-        title: "In-Browser Throughput (stat)",
-        description: "Grafana-style Stat Card — displays a numeric metric with threshold-driven color coding.",
+        title: "Built-In Widget Types (stat)",
+        description: "Total declarative widget types registered in dashboardSchema.js with 0 required backend servers.",
         type: "stat",
-        sql: "SELECT 1850000 AS rows_per_sec, '+3.4x faster than REST-backed BI' AS delta",
+        sql: "SELECT 38 AS widget_types, '0 backend servers required · 19 deps' AS delta",
         compute: { engine: "duckdb", hostId: null, database: "" },
         mapping: {
-          valueField: "rows_per_sec",
+          valueField: "widget_types",
           deltaField: "delta",
-          suffix: " rows/s",
+          suffix: " types",
           colorMode: "value",
           thresholds: [
-            { value: 500000, color: "amber" },
-            { value: 1200000, color: "emerald" },
+            { value: 15, color: "amber" },
+            { value: 30, color: "emerald" },
           ],
         },
         layout: { x: 3, y: 4, w: 3, h: 3, colSpan: 1, rowSpan: 1 },
         cachedResult: cached(
           [
-            { name: "rows_per_sec", type: "integer" },
+            { name: "widget_types", type: "integer" },
             { name: "delta", type: "varchar" },
           ],
-          [{ rows_per_sec: 1850000, delta: "+3.4x faster than REST-backed BI" }]
+          [{ widget_types: 38, delta: "0 backend servers required · 19 deps" }]
         ),
       },
       {
         id: "demo-06-gauge-cache",
-        title: "DuckDB-WASM Cache Hit % (gauge)",
-        description: "Radial Gauge — shows a single percentage/score along a 0–100 radial arc.",
+        title: "Demo Widget Coverage (gauge)",
+        description: "Percentage of registered WIDGET_TYPES demonstrated in this dashboard (38 / 38).",
         type: "gauge",
-        sql: "SELECT 94.6 AS cache_hit_pct",
+        sql: "SELECT 100 AS coverage_pct",
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { valueField: "cache_hit_pct", min: 0, max: 100, suffix: "%" },
+        mapping: { valueField: "coverage_pct", min: 0, max: 100, suffix: "%" },
         layout: { x: 6, y: 4, w: 3, h: 3, colSpan: 1, rowSpan: 1 },
-        cachedResult: cached([{ name: "cache_hit_pct", type: "double" }], [{ cache_hit_pct: 94.6 }]),
+        cachedResult: cached([{ name: "coverage_pct", type: "double" }], [{ coverage_pct: 100 }]),
       },
       {
         id: "demo-07-grade-score",
-        title: "Overall Benchmark Score (grade_gauge)",
-        description: "Grade / Stage Gauge — maps a 0–100 score into qualitative performance bands.",
+        title: "Solo-IC Footprint Score (grade_gauge)",
+        description: "Composite zero-infra score reflecting static PWA deployment, offline support, and 100% widget coverage.",
         type: "grade_gauge",
         sql: "SELECT 96 AS score",
         compute: { engine: "duckdb", hostId: null, database: "" },
@@ -150,49 +149,49 @@ export function createBenchmarkDemoDashboard() {
       },
       {
         id: "demo-08-bar-latency",
-        title: "Query Latency: Livy UI vs Competitors (bar)",
-        description: "Bar Chart — compares grouped metrics across categories (lower ms is faster).",
+        title: "Self-Hosted Services Needed (bar)",
+        description: "Approximate minimum runtime components to run locally (lower is simpler). Livy UI is a static PWA with 0 backend services.",
         type: "bar",
-        sql: "SELECT * FROM (VALUES ('Cold Start', 180, 2400, 1950), ('100k Agg', 42, 680, 510), ('1M Filter', 115, 1820, 1490), ('Join + Sort', 165, 2950, 2210)) AS t(workload, livy_ui_ms, superset_ms, metabase_ms)",
+        sql: "SELECT * FROM (VALUES ('Static Web App', 0, 1, 1), ('Metadata DB', 0, 1, 1), ('Cache / Queue', 0, 2, 0), ('Worker Process', 0, 1, 0)) AS t(layer, livy_ui, superset, metabase)",
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { xField: "workload", yFields: ["livy_ui_ms", "superset_ms", "metabase_ms"] },
+        mapping: { xField: "layer", yFields: ["livy_ui", "superset", "metabase"] },
         layout: { x: 0, y: 7, w: 6, h: 5, colSpan: 2, rowSpan: 1 },
         cachedResult: cached(
           [
-            { name: "workload", type: "varchar" },
-            { name: "livy_ui_ms", type: "integer" },
-            { name: "superset_ms", type: "integer" },
-            { name: "metabase_ms", type: "integer" },
+            { name: "layer", type: "varchar" },
+            { name: "livy_ui", type: "integer" },
+            { name: "superset", type: "integer" },
+            { name: "metabase", type: "integer" },
           ],
           [
-            { workload: "Cold Start", livy_ui_ms: 180, superset_ms: 2400, metabase_ms: 1950 },
-            { workload: "100k Agg", livy_ui_ms: 42, superset_ms: 680, metabase_ms: 510 },
-            { workload: "1M Filter", livy_ui_ms: 115, superset_ms: 1820, metabase_ms: 1490 },
-            { workload: "Join + Sort", livy_ui_ms: 165, superset_ms: 2950, metabase_ms: 2210 },
+            { layer: "Static Web App", livy_ui: 0, superset: 1, metabase: 1 },
+            { layer: "Metadata DB", livy_ui: 0, superset: 1, metabase: 1 },
+            { layer: "Cache / Queue", livy_ui: 0, superset: 2, metabase: 0 },
+            { layer: "Worker Process", livy_ui: 0, superset: 1, metabase: 0 },
           ]
         ),
       },
       {
         id: "demo-09-stacked-bar-ram",
-        title: "Infrastructure Footprint MB (stacked_bar)",
-        description: "Stacked Bar Chart — breaks down total resource overhead into Browser, Server, and Proxy layers.",
+        title: "Deployment Setup Components (stacked_bar)",
+        description: "Factual comparison of required App, Database, and Worker/Cache components for self-hosting (Looker is managed SaaS).",
         type: "stacked_bar",
-        sql: "SELECT * FROM (VALUES ('Livy UI', 140, 0, 15), ('Superset', 180, 1450, 120), ('Metabase', 160, 1200, 95), ('Looker', 210, 1800, 140)) AS t(platform, browser_mb, server_mb, network_mb)",
+        sql: "SELECT * FROM (VALUES ('Livy UI (IC)', 1, 0, 0), ('Grafana', 1, 1, 0), ('Metabase', 1, 1, 0), ('Superset', 1, 1, 2)) AS t(platform, web_app, metadata_db, cache_worker)",
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { xField: "platform", yFields: ["browser_mb", "server_mb", "network_mb"] },
+        mapping: { xField: "platform", yFields: ["web_app", "metadata_db", "cache_worker"] },
         layout: { x: 6, y: 7, w: 6, h: 5, colSpan: 2, rowSpan: 1 },
         cachedResult: cached(
           [
             { name: "platform", type: "varchar" },
-            { name: "browser_mb", type: "integer" },
-            { name: "server_mb", type: "integer" },
-            { name: "network_mb", type: "integer" },
+            { name: "web_app", type: "integer" },
+            { name: "metadata_db", type: "integer" },
+            { name: "cache_worker", type: "integer" },
           ],
           [
-            { platform: "Livy UI", browser_mb: 140, server_mb: 0, network_mb: 15 },
-            { platform: "Superset", browser_mb: 180, server_mb: 1450, network_mb: 120 },
-            { platform: "Metabase", browser_mb: 160, server_mb: 1200, network_mb: 95 },
-            { platform: "Looker", browser_mb: 210, server_mb: 1800, network_mb: 140 },
+            { platform: "Livy UI (IC)", web_app: 1, metadata_db: 0, cache_worker: 0 },
+            { platform: "Grafana", web_app: 1, metadata_db: 1, cache_worker: 0 },
+            { platform: "Metabase", web_app: 1, metadata_db: 1, cache_worker: 0 },
+            { platform: "Superset", web_app: 1, metadata_db: 1, cache_worker: 2 },
           ]
         ),
       },
@@ -312,25 +311,26 @@ export function createBenchmarkDemoDashboard() {
       },
       {
         id: "demo-15-radar",
-        title: "Multi-Axis Capability Radar (radar)",
-        description: "Radar Chart — compares Speed, Zero-Setup, Lineage, AI Copilot, and Visuals across platforms.",
+        title: "Solo IC vs Community BI Radar (radar)",
+        description: "Honest multi-axis comparison showing both Livy UI strengths (zero-infra, offline, privacy, multi-engine SQL) and community BI strengths (RBAC/SSO, ecosystem).",
         type: "radar",
-        sql: "SELECT * FROM (VALUES ('Speed', 98, 72), ('Zero-Setup', 99, 55), ('AST Lineage', 95, 40), ('AI Copilot', 94, 52), ('28+ Visuals', 96, 80)) AS t(dimension, livy_ui, competitor_avg)",
+        sql: "SELECT * FROM (VALUES ('Zero-Infra', 100, 45), ('Offline PWA', 100, 15), ('SQL Studio+BI', 95, 60), ('Git JSON', 95, 70), ('RBAC / SSO', 20, 95), ('Plugin Ecosystem', 25, 95)) AS t(dimension, livy_ui_ic, community_bi)",
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { xField: "dimension", yFields: ["livy_ui", "competitor_avg"] },
+        mapping: { xField: "dimension", yFields: ["livy_ui_ic", "community_bi"] },
         layout: { x: 0, y: 22, w: 4, h: 5, colSpan: 1, rowSpan: 1 },
         cachedResult: cached(
           [
             { name: "dimension", type: "varchar" },
-            { name: "livy_ui", type: "integer" },
-            { name: "competitor_avg", type: "integer" },
+            { name: "livy_ui_ic", type: "integer" },
+            { name: "community_bi", type: "integer" },
           ],
           [
-            { dimension: "Speed", livy_ui: 98, competitor_avg: 72 },
-            { dimension: "Zero-Setup", livy_ui: 99, competitor_avg: 55 },
-            { dimension: "AST Lineage", livy_ui: 95, competitor_avg: 40 },
-            { dimension: "AI Copilot", livy_ui: 94, competitor_avg: 52 },
-            { dimension: "28+ Visuals", livy_ui: 96, competitor_avg: 80 },
+            { dimension: "Zero-Infra", livy_ui_ic: 100, community_bi: 45 },
+            { dimension: "Offline PWA", livy_ui_ic: 100, community_bi: 15 },
+            { dimension: "SQL Studio+BI", livy_ui_ic: 95, community_bi: 60 },
+            { dimension: "Git JSON", livy_ui_ic: 95, community_bi: 70 },
+            { dimension: "RBAC / SSO", livy_ui_ic: 20, community_bi: 95 },
+            { dimension: "Plugin Ecosystem", livy_ui_ic: 25, community_bi: 95 },
           ]
         ),
       },
@@ -512,26 +512,59 @@ export function createBenchmarkDemoDashboard() {
       {
         id: "demo-23-graph",
         title: "Livy UI Engine Topology (graph)",
-        description: "Network Graph — renders connected nodes and weighted relationships.",
+        description: "Network Graph — weighted connections with optional node images, edge labels, and automatic circle fallback.",
         type: "graph",
-        sql: "SELECT * FROM (VALUES ('Livy UI', 'DuckDB-WASM', 10), ('Livy UI', 'Apache Doris', 8), ('Livy UI', 'Spark Livy', 7), ('Livy UI', 'AI Copilot', 9), ('DuckDB-WASM', 'OPFS Storage', 6)) AS t(src, dst, weight)",
+        sql: (() => {
+          const icon = (lbl, bg, fg = "#ffffff") =>
+            `data:image/svg+xml;utf8,${encodeURIComponent(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${bg}" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/><text x="32" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="${fg}">${lbl}</text></svg>`
+            )}`;
+          const livy = icon("LU", "#6366f1");
+          const duck = icon("DB", "#eab308", "#111827");
+          const doris = icon("DR", "#0ea5e9");
+          const spark = icon("SP", "#f97316");
+          const ai = icon("AI", "#a855f7");
+          return `SELECT * FROM (VALUES ('Livy UI', 'DuckDB-WASM', 10, 'WASM SQL', '${livy}', '${duck}'), ('Livy UI', 'Apache Doris', 8, 'HTTP API', '${livy}', '${doris}'), ('Livy UI', 'Spark Livy', 7, 'Livy REST', '${livy}', '${spark}'), ('Livy UI', 'AI Copilot', 9, 'Context', '${livy}', '${ai}'), ('DuckDB-WASM', 'OPFS Storage', 6, 'OPFS Persist', '${duck}', '')) AS t(src, dst, weight, edge_label, src_img, dst_img)`;
+        })(),
         compute: { engine: "duckdb", hostId: null, database: "" },
-        mapping: { xField: "src", yField: "dst", valueField: "weight" },
+        mapping: {
+          xField: "src",
+          yField: "dst",
+          valueField: "weight",
+          edgeLabelField: "edge_label",
+          sourceImageField: "src_img",
+          targetImageField: "dst_img",
+          showEdgeLabels: true,
+        },
         layout: { x: 6, y: 37, w: 6, h: 6, colSpan: 2, rowSpan: 1 },
-        cachedResult: cached(
-          [
-            { name: "src", type: "varchar" },
-            { name: "dst", type: "varchar" },
-            { name: "weight", type: "integer" },
-          ],
-          [
-            { src: "Livy UI", dst: "DuckDB-WASM", weight: 10 },
-            { src: "Livy UI", dst: "Apache Doris", weight: 8 },
-            { src: "Livy UI", dst: "Spark Livy", weight: 7 },
-            { src: "Livy UI", dst: "AI Copilot", weight: 9 },
-            { src: "DuckDB-WASM", dst: "OPFS Storage", weight: 6 },
-          ]
-        ),
+        cachedResult: (() => {
+          const icon = (lbl, bg, fg = "#ffffff") =>
+            `data:image/svg+xml;utf8,${encodeURIComponent(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${bg}" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/><text x="32" y="38" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="${fg}">${lbl}</text></svg>`
+            )}`;
+          const livy = icon("LU", "#6366f1");
+          const duck = icon("DB", "#eab308", "#111827");
+          const doris = icon("DR", "#0ea5e9");
+          const spark = icon("SP", "#f97316");
+          const ai = icon("AI", "#a855f7");
+          return cached(
+            [
+              { name: "src", type: "varchar" },
+              { name: "dst", type: "varchar" },
+              { name: "weight", type: "integer" },
+              { name: "edge_label", type: "varchar" },
+              { name: "src_img", type: "varchar" },
+              { name: "dst_img", type: "varchar" },
+            ],
+            [
+              { src: "Livy UI", dst: "DuckDB-WASM", weight: 10, edge_label: "WASM SQL", src_img: livy, dst_img: duck },
+              { src: "Livy UI", dst: "Apache Doris", weight: 8, edge_label: "HTTP API", src_img: livy, dst_img: doris },
+              { src: "Livy UI", dst: "Spark Livy", weight: 7, edge_label: "Livy REST", src_img: livy, dst_img: spark },
+              { src: "Livy UI", dst: "AI Copilot", weight: 9, edge_label: "Context", src_img: livy, dst_img: ai },
+              { src: "DuckDB-WASM", dst: "OPFS Storage", weight: 6, edge_label: "OPFS Persist", src_img: duck, dst_img: "" },
+            ]
+          );
+        })(),
       },
       {
         id: "demo-24-tree",
@@ -665,31 +698,31 @@ export function createBenchmarkDemoDashboard() {
       },
       {
         id: "demo-28-table",
-        title: "Widget & Competitor Benchmark Ledger (table)",
-        description: "Data Table — supports title-bar Regex filtering, column sorting, resizing, wrapping, and dashboard limit pagination.",
+        title: "Community-Won vs Solo Maintainer (IC) Ledger (table)",
+        description: "Honest trade-off table comparing 1 solo IC maintainer (Livy UI) against community- and company-backed BI platforms (Superset, Metabase, Grafana, Looker).",
         type: "table",
-        sql: "SELECT * FROM (VALUES ('kpi / stat', 'Headline metrics & thresholds', 'Instant (<10ms)', 'Yes'), ('bar / stacked_bar / horizontal_bar', 'Categorical & grouped comparisons', '42 ms @ 100k', 'Yes'), ('line / area', 'Time-series & concurrency trends', '44 ms', 'Yes'), ('pie / treemap / funnel', 'Composition & pipeline stages', '35 ms', 'Yes'), ('gauge / ring_gauge / grade_gauge / gauge_clock', 'KPI targets & live analog clock', '16 ms', 'Yes'), ('radar / heatmap / calendar', 'Multi-axis & matrix density', '38 ms', 'Yes'), ('scatter / bubble', '2D/3D numeric correlation', '29 ms', 'Yes'), ('graph / sankey / tree / radial_tree', 'Topology, flow & hierarchies', '48 ms', 'Yes'), ('form / file_upload / markdown', 'Interactive controls, DuckDB upload & docs', 'Zero SQL', 'Yes'), ('table', 'Virtualized regex-filterable ledger', '1.8M rows/s', 'Yes')) AS t(widget_type, use_case, livy_ui_benchmark, table_free_demo)",
+        sql: "SELECT * FROM (VALUES ('Maintainer Model', '1 Solo IC (227 commits, 17 tags / 10 mo)', '100s–1,000s contributors / funded orgs', 'Community (Scale)'), ('Deployment Footprint', '0 servers (static PWA / GitHub Pages)', 'Docker / JVM / Python / DB / Redis', 'Livy UI (Solo IC)'), ('Time to First Query', '< 1 min (open browser + drop file)', '15–60 min (infra + auth + connectors)', 'Livy UI (Solo IC)'), ('Data Privacy (Local Files)', 'In-browser DuckDB-WASM (never leaves PC)', 'Files typically uploaded to BI server', 'Livy UI (Solo IC)'), ('Multi-Engine SQL + BI', 'Spark Livy + Doris + DuckDB in one IDE', 'Usually BI-focused or separate SQL IDE', 'Livy UI (Solo IC)'), ('Declarative Git Dashboards', '.dashboard.json (38 widget types)', 'Varies (Grafana JSON, Superset YAML)', 'Tie'), ('Enterprise RBAC & SSO', 'Client-side / optional backend auth', 'Mature SAML, OIDC, LDAP, row security', 'Community (Enterprise)'), ('Scheduled Alerts & Reports', 'Browser notifications / countdown widget', 'Email, Slack, PagerDuty, PDF cron', 'Community (Enterprise)'), ('Plugin Ecosystem', '19 focused runtime dependencies', 'Hundreds of community connectors/panels', 'Community (Ecosystem)'), ('Release Agility', '17 tags shipped in ~10 months', 'Structured quarterly / LTS cycles', 'Livy UI (Solo IC)')) AS t(dimension, livy_ui_solo_ic, community_bi, advantage)",
         compute: { engine: "duckdb", hostId: null, database: "" },
         mapping: {},
         layout: { x: 0, y: 55, w: 12, h: 7, colSpan: 4, rowSpan: 2 },
         cachedResult: cached(
           [
-            { name: "widget_type", type: "varchar" },
-            { name: "use_case", type: "varchar" },
-            { name: "livy_ui_benchmark", type: "varchar" },
-            { name: "table_free_demo", type: "varchar" },
+            { name: "dimension", type: "varchar" },
+            { name: "livy_ui_solo_ic", type: "varchar" },
+            { name: "community_bi", type: "varchar" },
+            { name: "advantage", type: "varchar" },
           ],
           [
-            { widget_type: "kpi / stat", use_case: "Headline metrics & thresholds", livy_ui_benchmark: "Instant (<10ms)", table_free_demo: "Yes" },
-            { widget_type: "bar / stacked_bar / horizontal_bar", use_case: "Categorical & grouped comparisons", livy_ui_benchmark: "42 ms @ 100k", table_free_demo: "Yes" },
-            { widget_type: "line / area", use_case: "Time-series & concurrency trends", livy_ui_benchmark: "44 ms", table_free_demo: "Yes" },
-            { widget_type: "pie / treemap / funnel", use_case: "Composition & pipeline stages", livy_ui_benchmark: "35 ms", table_free_demo: "Yes" },
-            { widget_type: "gauge / ring_gauge / grade_gauge / gauge_clock", use_case: "KPI targets & live analog clock", livy_ui_benchmark: "16 ms", table_free_demo: "Yes" },
-            { widget_type: "radar / heatmap / calendar", use_case: "Multi-axis & matrix density", livy_ui_benchmark: "38 ms", table_free_demo: "Yes" },
-            { widget_type: "scatter / bubble", use_case: "2D/3D numeric correlation", livy_ui_benchmark: "29 ms", table_free_demo: "Yes" },
-            { widget_type: "graph / sankey / tree / radial_tree", use_case: "Topology, flow & hierarchies", livy_ui_benchmark: "48 ms", table_free_demo: "Yes" },
-            { widget_type: "form / file_upload / markdown", use_case: "Interactive controls, DuckDB upload & docs", livy_ui_benchmark: "Zero SQL", table_free_demo: "Yes" },
-            { widget_type: "table", use_case: "Virtualized regex-filterable ledger", livy_ui_benchmark: "1.8M rows/s", table_free_demo: "Yes" },
+            { dimension: "Maintainer Model", livy_ui_solo_ic: "1 Solo IC (227 commits, 17 tags / 10 mo)", community_bi: "100s–1,000s contributors / funded orgs", advantage: "Community (Scale)" },
+            { dimension: "Deployment Footprint", livy_ui_solo_ic: "0 servers (static PWA / GitHub Pages)", community_bi: "Docker / JVM / Python / DB / Redis", advantage: "Livy UI (Solo IC)" },
+            { dimension: "Time to First Query", livy_ui_solo_ic: "< 1 min (open browser + drop file)", community_bi: "15–60 min (infra + auth + connectors)", advantage: "Livy UI (Solo IC)" },
+            { dimension: "Data Privacy (Local Files)", livy_ui_solo_ic: "In-browser DuckDB-WASM (never leaves PC)", community_bi: "Files typically uploaded to BI server", advantage: "Livy UI (Solo IC)" },
+            { dimension: "Multi-Engine SQL + BI", livy_ui_solo_ic: "Spark Livy + Doris + DuckDB in one IDE", community_bi: "Usually BI-focused or separate SQL IDE", advantage: "Livy UI (Solo IC)" },
+            { dimension: "Declarative Git Dashboards", livy_ui_solo_ic: ".dashboard.json (38 widget types)", community_bi: "Varies (Grafana JSON, Superset YAML)", advantage: "Tie" },
+            { dimension: "Enterprise RBAC & SSO", livy_ui_solo_ic: "Client-side / optional backend auth", community_bi: "Mature SAML, OIDC, LDAP, row security", advantage: "Community (Enterprise)" },
+            { dimension: "Scheduled Alerts & Reports", livy_ui_solo_ic: "Browser notifications / countdown widget", community_bi: "Email, Slack, PagerDuty, PDF cron", advantage: "Community (Enterprise)" },
+            { dimension: "Plugin Ecosystem", livy_ui_solo_ic: "19 focused runtime dependencies", community_bi: "Hundreds of community connectors/panels", advantage: "Community (Ecosystem)" },
+            { dimension: "Release Agility", livy_ui_solo_ic: "17 tags shipped in ~10 months", community_bi: "Structured quarterly / LTS cycles", advantage: "Livy UI (Solo IC)" },
           ]
         ),
       },
@@ -854,7 +887,7 @@ export function createBenchmarkDemoDashboard() {
         sql: "",
         compute: { engine: "duckdb", hostId: null, database: "" },
         mapping: {
-          text: "LIVY UI v6.2.0 • SQL STUDIO + DECLARATIVE BI DASHBOARDS • SPARK, DORIS & DUCKDB-WASM • 100% OFFLINE PWA",
+          text: "LIVY UI v6.3.0 • SQL STUDIO + DECLARATIVE BI DASHBOARDS • SPARK, DORIS & DUCKDB-WASM • 100% OFFLINE PWA",
           animation: "scroll_left",
           fontStyle: "dot_matrix",
           fontSize: 20,
@@ -888,7 +921,7 @@ export function createBenchmarkDemoDashboard() {
         title: "Project Entity Card (profile_card)",
         description: "Rich entity profile card showcasing avatar, tags, bio, and key counters driven declaratively by SQL.",
         type: "profile_card",
-        sql: "SELECT 'Livy UI' AS name, '@ErVijayRaghuwanshi/livy-ui' AS handle, 'v6.2.0' AS badge, 'Browser SQL Studio & declarative BI dashboards for Apache Spark, Apache Doris, and DuckDB-Wasm.' AS bio, '[\"SQL Studio\",\"DuckDB-Wasm\",\"Dashboards\",\"Offline PWA\"]' AS tags, 38 AS widget_types, 6 AS major_releases, 100 AS client_side_pct, 'Apache-2.0 / MIT' AS license, 'React + Vite' AS stack",
+        sql: "SELECT 'Livy UI' AS name, '@ErVijayRaghuwanshi/livy-ui' AS handle, 'v6.3.0' AS badge, 'Browser SQL Studio & declarative BI dashboards for Apache Spark, Apache Doris, and DuckDB-Wasm.' AS bio, '[\"SQL Studio\",\"DuckDB-Wasm\",\"Dashboards\",\"Offline PWA\"]' AS tags, 38 AS widget_types, 6 AS major_releases, 100 AS client_side_pct, 'Apache-2.0 / MIT' AS license, 'React + Vite' AS stack",
         compute: { engine: "duckdb", hostId: null, database: "" },
         mapping: {
           titleField: "name",
@@ -924,7 +957,7 @@ export function createBenchmarkDemoDashboard() {
             {
               name: "Livy UI",
               handle: "@ErVijayRaghuwanshi/livy-ui",
-              badge: "v6.2.0",
+              badge: "v6.3.0",
               bio: "Browser SQL Studio & declarative BI dashboards for Apache Spark, Apache Doris, and DuckDB-Wasm.",
               tags: '["SQL Studio","DuckDB-Wasm","Dashboards","Offline PWA"]',
               widget_types: 38,
@@ -973,7 +1006,7 @@ export function createBenchmarkDemoDashboard() {
         title: "Declarative Schema Inspector (json_inspector)",
         description: "Collapsible, searchable JSON tree viewer for inspecting nested structs and REST API payloads.",
         type: "json_inspector",
-        sql: "SELECT '{\"version\":\"6.2.0\",\"modes\":[\"home\",\"sql\",\"dashboards\"],\"engines\":[\"spark\",\"doris\",\"duckdb\"],\"features\":{\"dynamicParams\":true,\"pagination\":[\"cursor\",\"page\",\"offset\"],\"offlinePwa\":true}}' AS payload",
+        sql: "SELECT '{\"version\":\"6.3.0\",\"modes\":[\"home\",\"sql\",\"dashboards\"],\"engines\":[\"spark\",\"doris\",\"duckdb\"],\"features\":{\"dynamicParams\":true,\"pagination\":[\"cursor\",\"page\",\"offset\"],\"offlinePwa\":true}}' AS payload",
         compute: { engine: "duckdb", hostId: null, database: "" },
         mapping: { jsonField: "payload" },
         layout: { x: 0, y: 95, w: 6, h: 5, colSpan: 2, rowSpan: 1 },
@@ -981,7 +1014,7 @@ export function createBenchmarkDemoDashboard() {
           [{ name: "payload", type: "varchar" }],
           [
             {
-              payload: '{"version":"6.2.0","modes":["home","sql","dashboards"],"engines":["spark","doris","duckdb"],"features":{"dynamicParams":true,"pagination":["cursor","page","offset"],"offlinePwa":true}}',
+              payload: '{"version":"6.3.0","modes":["home","sql","dashboards"],"engines":["spark","doris","duckdb"],"features":{"dynamicParams":true,"pagination":["cursor","page","offset"],"offlinePwa":true}}',
             },
           ]
         ),
@@ -1023,6 +1056,95 @@ export function createBenchmarkDemoDashboard() {
               subtitle: "Declarative .dashboard.json",
               badge: "BI",
               link: "https://github.com/ErVijayRaghuwanshi/livy-ui",
+            },
+          ]
+        ),
+      },
+      {
+        id: "demo-41-debounce-search",
+        title: "Widget Catalog Search (debounce_search)",
+        description: "Interactive debounced SQL search picker — filters built-in Livy UI widgets locally via DuckDB VALUES SQL (100% offline).",
+        type: "debounce_search",
+        sql: "WITH catalog(title, subtitle, badge, metric) AS (VALUES ('Bar Chart', 'bar', 'Chart', 1), ('Line Chart', 'line', 'Chart', 2), ('Network Graph', 'graph', 'Topology', 3), ('Geo Map', 'geo_map', 'Map', 4), ('KPI Card', 'kpi', 'Metric', 5), ('Reel Player', 'reel_player', 'Media', 6), ('Text Marquee', 'text_marquee', 'Display', 7), ('7-Segment Clock', 'digital_display', 'Display', 8), ('Debounce Search', 'debounce_search', 'Input', 9), ('HTTPFS Materializer', 'httpfs', 'DuckDB', 10)) SELECT title, subtitle, badge, metric FROM catalog WHERE LOWER(title) LIKE '%' || LOWER('{{query}}') || '%' OR LOWER(subtitle) LIKE '%' || LOWER('{{query}}') || '%' LIMIT 10",
+        compute: { engine: "duckdb", hostId: null, database: "" },
+        searchConfig: {
+          queryParam: "query",
+          targetParam: "",
+          titleField: "title",
+          subtitleField: "subtitle",
+          valueField: "subtitle",
+          badgeField: "badge",
+          metricField: "metric",
+          placeholder: "Search widgets (e.g. graph, map, reel)…",
+          debounceMs: 250,
+          minChars: 1,
+          initialQuery: "graph",
+          autoRunDashboard: false,
+        },
+        mapping: {},
+        layout: { x: 0, y: 100, w: 4, h: 5, colSpan: 1, rowSpan: 1 },
+      },
+      {
+        id: "demo-42-httpfs",
+        title: "DuckDB HTTPFS Extension (httpfs)",
+        description: "Opt-in DuckDB HTTPFS materializer widget — configure remote JSON/CSV/Parquet URLs to materialize into local DuckDB tables with TTL caching.",
+        type: "httpfs",
+        sql: "",
+        compute: { engine: "duckdb", hostId: null, database: "" },
+        httpfsConfig: {
+          url: "",
+          targetTable: "demo_httpfs_sample",
+          format: "json",
+          cacheTtlSec: 300,
+          paginationMode: "none",
+          maxPages: 1,
+        },
+        mapping: {},
+        layout: { x: 4, y: 100, w: 4, h: 5, colSpan: 1, rowSpan: 1 },
+      },
+      {
+        id: "demo-43-reel-player",
+        title: "Short Video / Reel Player (reel_player)",
+        description: "Declarative short-video/reel player with filmstrip and engagement stats — uses offline inline SVG poster preview (no localhost dependency).",
+        type: "reel_player",
+        sql: "SELECT '' AS video_url, 'data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 270 480%22%3E%3Crect width=%22270%22 height=%22480%22 fill=%22%230f172a%22/%3E%3Ccircle cx=%22135%22 cy=%22215%22 r=%2238%22 fill=%22%236366f1%22 fill-opacity=%220.25%22 stroke=%22%23818cf8%22 stroke-width=%222%22/%3E%3Cpolygon points=%22126,198 154,215 126,232%22 fill=%22%23e0e7ff%22/%3E%3Ctext x=%22135%22 y=%22290%22 font-family=%22system-ui,sans-serif%22 font-size=%2215%22 font-weight=%22600%22 fill=%22%23e2e8f0%22 text-anchor=%22middle%22%3EReel Player Preview%3C/text%3E%3Ctext x=%22135%22 y=%22314%22 font-family=%22monospace%22 font-size=%2211%22 fill=%22%2394a3b8%22 text-anchor=%22middle%22%3EMap video_url from API/SQL%3C/text%3E%3C/svg%3E' AS poster_url, 'Livy UI v6.3.0 — 38/38 Widgets' AS title, '2026-12-22' AS created_at, 12400 AS views, 980 AS likes, 64 AS comments, 145 AS shares, '0:42' AS duration",
+        compute: { engine: "duckdb", hostId: null, database: "" },
+        mapping: {
+          videoField: "video_url",
+          posterField: "poster_url",
+          titleField: "title",
+          subtitleField: "created_at",
+          viewsField: "views",
+          likesField: "likes",
+          commentsField: "comments",
+          sharesField: "shares",
+          durationField: "duration",
+        },
+        layout: { x: 8, y: 100, w: 4, h: 5, colSpan: 1, rowSpan: 1 },
+        cachedResult: cached(
+          [
+            { name: "video_url", type: "varchar" },
+            { name: "poster_url", type: "varchar" },
+            { name: "title", type: "varchar" },
+            { name: "created_at", type: "varchar" },
+            { name: "views", type: "integer" },
+            { name: "likes", type: "integer" },
+            { name: "comments", type: "integer" },
+            { name: "shares", type: "integer" },
+            { name: "duration", type: "varchar" },
+          ],
+          [
+            {
+              video_url: "",
+              poster_url:
+                "data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 270 480%22%3E%3Crect width=%22270%22 height=%22480%22 fill=%22%230f172a%22/%3E%3Ccircle cx=%22135%22 cy=%22215%22 r=%2238%22 fill=%22%236366f1%22 fill-opacity=%220.25%22 stroke=%22%23818cf8%22 stroke-width=%222%22/%3E%3Cpolygon points=%22126,198 154,215 126,232%22 fill=%22%23e0e7ff%22/%3E%3Ctext x=%22135%22 y=%22290%22 font-family=%22system-ui,sans-serif%22 font-size=%2215%22 font-weight=%22600%22 fill=%22%23e2e8f0%22 text-anchor=%22middle%22%3EReel Player Preview%3C/text%3E%3Ctext x=%22135%22 y=%22314%22 font-family=%22monospace%22 font-size=%2211%22 fill=%22%2394a3b8%22 text-anchor=%22middle%22%3EMap video_url from API/SQL%3C/text%3E%3C/svg%3E",
+              title: "Livy UI v6.3.0 — 38/38 Widgets",
+              created_at: "2026-12-22",
+              views: 12400,
+              likes: 980,
+              comments: 64,
+              shares: 145,
+              duration: "0:42",
             },
           ]
         ),

@@ -81,25 +81,47 @@ export default function App() {
       return "home";
     }
   });
-  const handleSelectWorkspaceMode = useCallback((mode, remember = false) => {
-    const next = WORKSPACE_MODES.has(mode) ? mode : "home";
-    setWorkspaceMode(next);
+  const syncUrlHistory = useCallback((mode, dashId = null, method = "pushState") => {
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set("mode", next);
-      window.history.replaceState({}, "", url.toString());
-      if (remember && (next === "sql" || next === "dashboards")) {
-        localStorage.setItem("livy-workspace-mode", next);
+      url.searchParams.set("mode", mode);
+      if (mode === "dashboards" && dashId) {
+        url.searchParams.set("dashboard", dashId);
+      } else {
+        url.searchParams.delete("dashboard");
+      }
+      if (url.search !== window.location.search) {
+        const fn = method === "replaceState" ? "replaceState" : "pushState";
+        window.history[fn]({ mode, dashboardId: mode === "dashboards" ? dashId || null : null }, "", url.toString());
       }
     } catch {}
   }, []);
+
   const [selectedDashboardId, setSelectedDashboardId] = useState(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "dashboards") {
+        if (params.has("dashboard")) {
+          return params.get("dashboard") || null;
+        }
+      }
       return localStorage.getItem("livy-selected-dashboard-id") || null;
     } catch {
       return null;
     }
   });
+
+  const handleSelectWorkspaceMode = useCallback((mode, remember = false) => {
+    const next = WORKSPACE_MODES.has(mode) ? mode : "home";
+    setWorkspaceMode(next);
+    const nextDashId = next === "dashboards" ? selectedDashboardId : null;
+    syncUrlHistory(next, nextDashId, "pushState");
+    try {
+      if (remember && (next === "sql" || next === "dashboards")) {
+        localStorage.setItem("livy-workspace-mode", next);
+      }
+    } catch {}
+  }, [selectedDashboardId, syncUrlHistory]);
 
   useEffect(() => {
     try {
@@ -124,9 +146,8 @@ export default function App() {
   useEffect(() => {
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.get("mode") !== workspaceMode) {
-        url.searchParams.set("mode", workspaceMode);
-        window.history.replaceState({}, "", url.toString());
+      if (!url.searchParams.has("mode")) {
+        syncUrlHistory(workspaceMode, workspaceMode === "dashboards" ? selectedDashboardId : null, "replaceState");
       }
       window.dispatchEvent(
         new CustomEvent("livy-workspace-context-changed", {
@@ -134,7 +155,7 @@ export default function App() {
         })
       );
     } catch {}
-  }, [workspaceMode, selectedDashboardId]);
+  }, [workspaceMode, selectedDashboardId, syncUrlHistory]);
 
   const [hideLeftBarInDashboard, setHideLeftBarInDashboard] = useState(() => {
     try {
@@ -143,12 +164,47 @@ export default function App() {
       return false;
     }
   });
+
+  useEffect(() => {
+    const onPopState = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlMode = params.get("mode");
+        const nextMode = urlMode && WORKSPACE_MODES.has(urlMode) ? urlMode : "home";
+        const nextDashId = nextMode === "dashboards" ? params.get("dashboard") || null : null;
+        setWorkspaceMode(nextMode);
+        if (nextMode === "dashboards") {
+          setSelectedDashboardId(nextDashId);
+          if (nextDashId) {
+            window.dispatchEvent(new CustomEvent("livy-select-dashboard", { detail: { id: nextDashId } }));
+          } else {
+            setHideLeftBarInDashboard(false);
+            window.dispatchEvent(new CustomEvent("livy-dashboard-show-welcome"));
+          }
+        }
+      } catch {}
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const handleSelectDashboard = useCallback((id) => {
+    setSelectedDashboardId(id);
+    syncUrlHistory("dashboards", id, "pushState");
+    if (id) {
+      try {
+        window.dispatchEvent(new CustomEvent("livy-select-dashboard", { detail: { id } }));
+      } catch {}
+    } else {
+      setHideLeftBarInDashboard(false);
+    }
+  }, [syncUrlHistory]);
   const [dashboardSidebarOpen, setDashboardSidebarOpen] = useState(() => {
     try {
       const saved = localStorage.getItem("livy-dashboards-sidebar-open");
-      return saved === null ? true : saved === "true";
+      return saved === null ? false : saved === "true";
     } catch {
-      return true;
+      return false;
     }
   });
   const handleToggleDashboardSidebar = useCallback(() => {
@@ -881,7 +937,7 @@ export default function App() {
       <TitleBar
         hideCommandPalette={workspaceMode !== "sql"}
         selectedDashboardId={selectedDashboardId}
-        onSelectDashboard={setSelectedDashboardId}
+        onSelectDashboard={handleSelectDashboard}
         onOpenCommandPalette={() => {
           setCommandPaletteInitialQuery("");
           setShowCommandPalette(true);
@@ -910,8 +966,8 @@ export default function App() {
       />
 
       <div className={`flex flex-1 min-h-0 bg-(--color-bg-workbench) ${isSidebarDragging || isAiDragging ? "select-none" : ""}`}>
-        {/* Activity Bar on the far left (hidden on Home or when user enables Hide Left Bar in Dashboards) */}
-        {workspaceMode !== "home" && !(workspaceMode === "dashboards" && hideLeftBarInDashboard) && (
+        {/* Activity Bar on the far left (hidden on Home or when an open Dashboard is in fullscreen focus mode) */}
+        {workspaceMode !== "home" && !(workspaceMode === "dashboards" && hideLeftBarInDashboard && Boolean(selectedDashboardId)) && (
           <ActivityBar
             activeTab={activeSidebarTab}
             setActiveTab={setActiveSidebarTab}
@@ -954,7 +1010,7 @@ export default function App() {
             <Suspense fallback={<WorkspaceChunkFallback label="Loading Dashboards…" />}>
               <DashboardsWorkspace
                 selectedDashboardId={selectedDashboardId}
-                onSelectDashboard={setSelectedDashboardId}
+                onSelectDashboard={handleSelectDashboard}
                 isLeftBarHidden={hideLeftBarInDashboard}
                 onToggleLeftBar={() => setHideLeftBarInDashboard((v) => !v)}
                 sidebarOpen={dashboardSidebarOpen}

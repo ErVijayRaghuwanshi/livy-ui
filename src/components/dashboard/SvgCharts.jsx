@@ -5,6 +5,7 @@ import TileGeoMap from "./TileGeoMap";
 import {
   listInstalledMaps,
   ensureMapRegistered,
+  getGeoJsonMap,
   installPresetMap,
 } from "../../utils/geoMapRegistry";
 
@@ -1178,6 +1179,15 @@ export function HorizontalBarChart({ data, mapping = {}, activeFilter = null, on
 const TABLE_ROW_HEIGHT = 26;
 const TABLE_OVERSCAN = 8;
 
+function isSafeGraphImageUrl(url) {
+  const s = String(url || "").trim();
+  return (
+    s.startsWith("https://") ||
+    s.startsWith("http://") ||
+    s.startsWith("data:image/")
+  );
+}
+
 export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
   const rows = data?.rows || [];
   const fields = data?.fields || [];
@@ -1188,12 +1198,26 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
     (Array.isArray(mapping.yFields) && mapping.yFields[0]) ||
     fields[2]?.name ||
     "";
+  const edgeLabelKey = mapping.edgeLabelField || "";
+  const srcImageKey = mapping.sourceImageField || "";
+  const tgtImageKey = mapping.targetImageField || "";
+  const srcCatKey = mapping.sourceCategoryField || "";
+  const tgtCatKey = mapping.targetCategoryField || "";
+  const showEdgeLabels = mapping.showEdgeLabels !== false;
 
   const items = useMemo(() => rows.slice(0, 80), [rows]);
 
   const getOption = useCallback(
     (tokens) => {
       const nodeMap = new Map();
+      const categoryIndex = new Map();
+      const useDynamicCategories = Boolean(srcCatKey || tgtCatKey);
+      const getCatIdx = (rawCat, fallbackIdx) => {
+        if (!useDynamicCategories) return fallbackIdx;
+        const label = String(rawCat || "").trim() || (fallbackIdx === 0 ? "Source" : "Target");
+        if (!categoryIndex.has(label)) categoryIndex.set(label, categoryIndex.size);
+        return categoryIndex.get(label);
+      };
       const links = [];
 
       items.forEach((r) => {
@@ -1201,19 +1225,57 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
         const t = String(r[tgtKey] ?? "").trim();
         if (!s || !t) return;
         const w = valKey ? Math.max(1, Number(r[valKey]) || 1) : 1;
+        const edgeLabel = edgeLabelKey ? String(r[edgeLabelKey] ?? "").trim() : "";
+        const sImg = srcImageKey ? String(r[srcImageKey] ?? "").trim() : "";
+        const tImg = tgtImageKey ? String(r[tgtImageKey] ?? "").trim() : "";
 
-        if (!nodeMap.has(s)) nodeMap.set(s, { name: s, value: 0, category: 0 });
-        if (!nodeMap.has(t)) nodeMap.set(t, { name: t, value: 0, category: 1 });
+        if (!nodeMap.has(s)) {
+          nodeMap.set(s, {
+            name: s,
+            value: 0,
+            category: getCatIdx(srcCatKey ? r[srcCatKey] : "", 0),
+            image: isSafeGraphImageUrl(sImg) ? sImg : "",
+          });
+        } else if (!nodeMap.get(s).image && isSafeGraphImageUrl(sImg)) {
+          nodeMap.get(s).image = sImg;
+        }
+
+        if (!nodeMap.has(t)) {
+          nodeMap.set(t, {
+            name: t,
+            value: 0,
+            category: getCatIdx(tgtCatKey ? r[tgtCatKey] : "", 1),
+            image: isSafeGraphImageUrl(tImg) ? tImg : "",
+          });
+        } else if (!nodeMap.get(t).image && isSafeGraphImageUrl(tImg)) {
+          nodeMap.get(t).image = tImg;
+        }
+
         nodeMap.get(s).value += w;
         nodeMap.get(t).value += w;
-        links.push({ source: s, target: t, value: w });
+        links.push({ source: s, target: t, value: w, label: edgeLabel });
       });
 
+      const hasAnyImage = Array.from(nodeMap.values()).some((n) => Boolean(n.image));
       const maxNodeVal = Math.max(1, ...Array.from(nodeMap.values()).map((n) => n.value));
-      const nodes = Array.from(nodeMap.values()).map((n) => ({
-        ...n,
-        symbolSize: Math.max(14, Math.min(44, 12 + (n.value / maxNodeVal) * 32)),
-      }));
+      const nodes = Array.from(nodeMap.values()).map((n) => {
+        const size = hasAnyImage
+          ? Math.max(26, Math.min(52, 24 + (n.value / maxNodeVal) * 28))
+          : Math.max(14, Math.min(44, 12 + (n.value / maxNodeVal) * 32));
+        return {
+          name: n.name,
+          value: n.value,
+          category: n.category,
+          symbolSize: size,
+          ...(n.image ? { symbol: `image://${n.image}` } : {}),
+        };
+      });
+
+      const categories = useDynamicCategories
+        ? Array.from(categoryIndex.keys()).map((name) => ({ name }))
+        : [{ name: "Source" }, { name: "Target" }];
+
+      const renderEdgeLabels = Boolean(edgeLabelKey && showEdgeLabels && links.length <= 40);
 
       return {
         color: CHART_PALETTE,
@@ -1222,10 +1284,13 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
           backgroundColor: tokens.bgPrimary,
           borderColor: tokens.border,
           textStyle: { color: tokens.textPrimary, fontSize: 11 },
-          formatter: (p) =>
-            p.dataType === "edge"
-              ? `${p.data.source} → ${p.data.target}<br/><b>${formatNumber(p.data.value)}</b>`
-              : `<b>${p.name}</b><br/>Total Weight: ${formatNumber(p.value)}`,
+          formatter: (p) => {
+            if (p.dataType === "edge") {
+              const lbl = p.data?.label ? `<br/>${p.data.label}` : "";
+              return `${p.data.source} → ${p.data.target}${lbl}<br/><b>${formatNumber(p.data.value)}</b>`;
+            }
+            return `<b>${p.name}</b><br/>Total Weight: ${formatNumber(p.value)}`;
+          },
         },
         series: [
           {
@@ -1233,26 +1298,44 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
             layout: "force",
             roam: true,
             draggable: true,
-            force: { repulsion: 160, edgeLength: [55, 130], gravity: 0.08 },
+            force: {
+              repulsion: hasAnyImage || renderEdgeLabels ? 460 : 180,
+              edgeLength: hasAnyImage || renderEdgeLabels ? [135, 220] : [65, 140],
+              gravity: hasAnyImage || renderEdgeLabels ? 0.06 : 0.08,
+            },
             label: {
               show: nodes.length <= 35,
-              position: "right",
+              position: hasAnyImage ? "bottom" : "right",
               color: tokens.textPrimary,
               fontSize: 10,
-              formatter: (p) => formatAxisLabel(p.name, 14),
+              distance: hasAnyImage ? 6 : 4,
+              formatter: (p) => formatAxisLabel(p.name, 16),
             },
             edgeSymbol: ["none", "arrow"],
-            edgeSymbolSize: [4, 7],
-            lineStyle: { color: tokens.border, width: 1.5, curveness: 0.18, opacity: 0.75 },
-            emphasis: { focus: "adjacency", lineStyle: { width: 2.5, color: tokens.accent } },
-            categories: [{ name: "Source" }, { name: "Target" }],
+            edgeSymbolSize: [5, 9],
+            edgeLabel: {
+              show: renderEdgeLabels,
+              position: "middle",
+              fontSize: 10,
+              fontWeight: 500,
+              color: tokens.textPrimary,
+              backgroundColor: tokens.bgSecondary,
+              borderColor: tokens.border,
+              borderWidth: 0.75,
+              padding: [2, 6],
+              borderRadius: 4,
+              formatter: (p) => p.data?.label || "",
+            },
+            lineStyle: { color: tokens.textMuted, width: 1.75, curveness: 0.16, opacity: 0.85 },
+            emphasis: { focus: "adjacency", lineStyle: { width: 2.5, color: tokens.accent, opacity: 1 } },
+            categories,
             data: nodes,
             links,
           },
         ],
       };
     },
-    [items, srcKey, tgtKey, valKey]
+    [items, srcKey, tgtKey, valKey, edgeLabelKey, srcImageKey, tgtImageKey, srcCatKey, tgtCatKey, showEdgeLabels]
   );
 
   if (items.length === 0) {
@@ -2309,17 +2392,20 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
     </div>
   );
 
-  if (mapStyle === "satellite" || mapStyle === "streets") {
+  const isVectorReady = mapStyle !== "vector" || Boolean(activeMapId);
+  if (isVectorReady) {
     const saved = sharedViewRef.current;
     const initialTileView = saved
       ? { lat: saved.lat, lon: saved.lon, zoom: saved.leafletZoom }
       : null;
+    const vectorGeoJson = mapStyle === "vector" && activeMapId ? getGeoJsonMap(activeMapId) : null;
     return (
       <div className="relative w-full h-full min-h-[160px]">
         {styleSelector}
         <TileGeoMap
           points={points}
           styleMode={mapStyle}
+          vectorGeoJson={vectorGeoJson}
           showOverlays={showOverlays}
           initialView={initialTileView}
           onViewChange={({ lat, lon, zoom }) => {

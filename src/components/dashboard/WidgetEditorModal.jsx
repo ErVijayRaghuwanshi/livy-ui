@@ -49,6 +49,12 @@ export default function WidgetEditorModal({
   const [deltaField, setDeltaField] = useState("");
   const [yFieldSingle, setYFieldSingle] = useState("");
   const [labelField, setLabelField] = useState("");
+  const [edgeLabelField, setEdgeLabelField] = useState("");
+  const [sourceImageField, setSourceImageField] = useState("");
+  const [targetImageField, setTargetImageField] = useState("");
+  const [sourceCategoryField, setSourceCategoryField] = useState("");
+  const [targetCategoryField, setTargetCategoryField] = useState("");
+  const [showEdgeLabels, setShowEdgeLabels] = useState(true);
   const [mapName, setMapName] = useState("");
   const [mapManagerOpen, setMapManagerOpen] = useState(false);
   const [installedMaps, setInstalledMaps] = useState([]);
@@ -155,6 +161,12 @@ export default function WidgetEditorModal({
     setDeltaField(widget?.mapping?.deltaField || "");
     setYFieldSingle(widget?.mapping?.yField || "");
     setLabelField(widget?.mapping?.labelField || "");
+    setEdgeLabelField(widget?.mapping?.edgeLabelField || "");
+    setSourceImageField(widget?.mapping?.sourceImageField || "");
+    setTargetImageField(widget?.mapping?.targetImageField || "");
+    setSourceCategoryField(widget?.mapping?.sourceCategoryField || "");
+    setTargetCategoryField(widget?.mapping?.targetCategoryField || "");
+    setShowEdgeLabels(widget?.mapping?.showEdgeLabels !== false);
     setMapName(widget?.mapping?.mapName || "");
     setInstalledMaps(listInstalledMaps());
     setGaugeMin(widget?.mapping?.min ?? 0);
@@ -497,6 +509,16 @@ export default function WidgetEditorModal({
               xField: xField.trim(),
               yField: yFieldSingle.trim(),
               valueField: valueField.trim(),
+              ...(type === "graph"
+                ? {
+                    ...(edgeLabelField.trim() ? { edgeLabelField: edgeLabelField.trim() } : {}),
+                    ...(sourceImageField.trim() ? { sourceImageField: sourceImageField.trim() } : {}),
+                    ...(targetImageField.trim() ? { targetImageField: targetImageField.trim() } : {}),
+                    ...(sourceCategoryField.trim() ? { sourceCategoryField: sourceCategoryField.trim() } : {}),
+                    ...(targetCategoryField.trim() ? { targetCategoryField: targetCategoryField.trim() } : {}),
+                    showEdgeLabels,
+                  }
+                : {}),
             }
           : type === "calendar"
           ? {
@@ -2037,6 +2059,51 @@ export default function WidgetEditorModal({
                         />
                       )}
                     </label>
+                  )}
+                  {type === "graph" && (
+                    <div className="col-span-full grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-(--color-border)/60">
+                      {[
+                        ["Edge Label Column (optional)", edgeLabelField, setEdgeLabelField, "e.g. edge_label"],
+                        ["Source Node Image Column (optional)", sourceImageField, setSourceImageField, "e.g. src_img"],
+                        ["Target Node Image Column (optional)", targetImageField, setTargetImageField, "e.g. dst_img"],
+                        ["Source Category Column (optional)", sourceCategoryField, setSourceCategoryField, "e.g. src_group"],
+                        ["Target Category Column (optional)", targetCategoryField, setTargetCategoryField, "e.g. dst_group"],
+                      ].map(([lbl, val, setter, ph]) => (
+                        <label key={lbl} className="flex flex-col gap-1 text-(--color-text-secondary)">
+                          {lbl}
+                          {detectedFields.length > 0 ? (
+                            <select
+                              value={val}
+                              onChange={(e) => setter(e.target.value)}
+                              className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                            >
+                              <option value="">-- None --</option>
+                              {detectedFields.map((f) => (
+                                <option key={f.name} value={f.name}>
+                                  {f.name} ({f.type})
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              value={val}
+                              onChange={(e) => setter(e.target.value)}
+                              placeholder={ph}
+                              className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                            />
+                          )}
+                        </label>
+                      ))}
+                      <label className="flex items-center gap-2 text-xs text-(--color-text-secondary) self-end pb-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={showEdgeLabels}
+                          onChange={(e) => setShowEdgeLabels(e.target.checked)}
+                          className="rounded border-(--color-border)"
+                        />
+                        Show edge labels (≤ 40 edges)
+                      </label>
+                    </div>
                   )}
                 </div>
               )}

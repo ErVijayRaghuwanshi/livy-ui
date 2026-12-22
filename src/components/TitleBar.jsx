@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Zap, Search, Sparkles, LayoutDashboard, ChevronDown, Check, Settings, Sun, Moon } from "lucide-react";
 import { useLivy } from "../context/LivyContext";
 import { useSqlFiles } from "../context/SqlFilesContext";
-import { isDashboardFile } from "../utils/dashboardSchema";
+import { isDashboardFile, getDashboardSearchMeta, filterDashboardsByQuery } from "../utils/dashboardSchema";
 
 const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
@@ -25,49 +25,45 @@ export default function TitleBar({
   const { files } = useSqlFiles();
   const [dashMenuOpen, setDashMenuOpen] = useState(false);
   const [dashSearch, setDashSearch] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isDashboardWelcome, setIsDashboardWelcome] = useState(() => {
+    try {
+      return localStorage.getItem("livy-dashboards-show-welcome") === "true";
+    } catch {
+      return false;
+    }
+  });
   const dashMenuRef = useRef(null);
+
+  useEffect(() => {
+    const onWelcomeChange = (e) => {
+      if (typeof e?.detail?.showWelcome === "boolean") {
+        setIsDashboardWelcome(e.detail.showWelcome);
+      }
+    };
+    window.addEventListener("livy-dashboard-welcome-changed", onWelcomeChange);
+    return () => window.removeEventListener("livy-dashboard-welcome-changed", onWelcomeChange);
+  }, []);
 
   const dashboards = useMemo(() => {
     return (files || [])
       .filter((f) => isDashboardFile(f))
-      .map((f) => {
-        let title = String(f.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
-        let engine = "auto";
-        let widgetCount = 0;
-        let widgetTitles = [];
-        try {
-          const parsed = JSON.parse(f.content || "{}");
-          if (parsed.title) title = parsed.title;
-          if (parsed.compute?.engine) engine = parsed.compute.engine;
-          if (Array.isArray(parsed.widgets)) {
-            widgetCount = parsed.widgets.length;
-            widgetTitles = parsed.widgets
-              .map((w) => String(w?.title || "").trim())
-              .filter(Boolean);
-          }
-        } catch {}
-        return { id: f.id, name: f.name, title, engine, widgetCount, widgetTitles };
-      });
+      .map((f) => getDashboardSearchMeta(f));
   }, [files]);
 
-  const activeDash = useMemo(
-    () => dashboards.find((d) => d.id === selectedDashboardId) || null,
-    [dashboards, selectedDashboardId]
+  const activeDash = useMemo(() => {
+    if (isDashboardWelcome || !selectedDashboardId) return null;
+    return dashboards.find((d) => d.id === selectedDashboardId) || null;
+  }, [dashboards, selectedDashboardId, isDashboardWelcome]);
+
+  const filteredDashboards = useMemo(
+    () => filterDashboardsByQuery(dashboards, dashSearch),
+    [dashboards, dashSearch]
   );
 
-  const filteredDashboards = useMemo(() => {
-    const q = dashSearch.trim().toLowerCase();
-    if (!q) return dashboards.map((d) => ({ ...d, matchedWidgets: [] }));
-    return dashboards
-      .map((d) => {
-        const titleMatch =
-          d.title.toLowerCase().includes(q) || String(d.name || "").toLowerCase().includes(q);
-        const matchedWidgets = d.widgetTitles.filter((wt) => wt.toLowerCase().includes(q));
-        if (!titleMatch && matchedWidgets.length === 0) return null;
-        return { ...d, matchedWidgets };
-      })
-      .filter(Boolean);
-  }, [dashboards, dashSearch]);
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [dashSearch, dashMenuOpen]);
 
   useEffect(() => {
     if (!dashMenuOpen) return;
@@ -159,6 +155,33 @@ export default function TitleBar({
                     autoFocus
                     value={dashSearch}
                     onChange={(e) => setDashSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setActiveIndex((idx) =>
+                          filteredDashboards.length > 0
+                            ? (idx + 1) % filteredDashboards.length
+                            : 0
+                        );
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setActiveIndex((idx) =>
+                          filteredDashboards.length > 0
+                            ? (idx - 1 + filteredDashboards.length) % filteredDashboards.length
+                            : 0
+                        );
+                      } else if (e.key === "Enter") {
+                        e.preventDefault();
+                        const target = filteredDashboards[activeIndex] || filteredDashboards[0];
+                        if (target) {
+                          onSelectDashboard?.(target.id);
+                          setDashMenuOpen(false);
+                        }
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setDashMenuOpen(false);
+                      }
+                    }}
                     placeholder="Filter dashboards or widgets…"
                     className="w-full bg-transparent text-xs text-(--color-text-primary) outline-none"
                   />
@@ -170,12 +193,14 @@ export default function TitleBar({
                     No dashboards found
                   </div>
                 ) : (
-                  filteredDashboards.map((d) => {
-                    const isSelected = d.id === selectedDashboardId;
+                  filteredDashboards.map((d, idx) => {
+                    const isSelected = d.id === selectedDashboardId && !isDashboardWelcome;
+                    const isHighlighted = idx === activeIndex;
                     return (
                       <button
                         key={d.id}
                         type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
                         onClick={() => {
                           onSelectDashboard?.(d.id);
                           setDashMenuOpen(false);
@@ -183,6 +208,8 @@ export default function TitleBar({
                         className={`flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-left text-xs cursor-pointer transition-colors ${
                           isSelected
                             ? "bg-indigo-500/15 text-indigo-300"
+                            : isHighlighted
+                            ? "bg-(--color-bg-tertiary) text-(--color-text-primary)"
                             : "text-(--color-text-primary) hover:bg-(--color-bg-tertiary)"
                         }`}
                       >

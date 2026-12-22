@@ -71,7 +71,7 @@
           "@type": "WebApplication",
           "name": "Livy UI",
           "url": "https://ervijayraghuwanshi.github.io/livy-ui/",
-          "softwareVersion": "6.2.0",
+          "softwareVersion": "6.3.0",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "All",
           "browserRequirements": "Requires JavaScript. Requires HTML5.",
@@ -233,10 +233,17 @@
         window.__livyStartupAudio = audio;
         audio.play().catch(function (err) {
           if (err && err.name && err.name !== "NotAllowedError") return;
-          var playOnce = function () {
+          var cleanup = function () {
             window.removeEventListener("click", playOnce, true);
             window.removeEventListener("touchstart", playOnce, true);
             window.removeEventListener("keydown", playOnce, true);
+            window.__livyStartupAudio = null;
+          };
+          var timer = setTimeout(cleanup, 2500);
+          var playOnce = function () {
+            clearTimeout(timer);
+            cleanup();
+            if (performance.now() > 2500) return;
             audio.currentTime = 0;
             audio.play().catch(function () {});
           };

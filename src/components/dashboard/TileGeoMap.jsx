@@ -42,6 +42,7 @@ function formatCompact(n) {
 export default function TileGeoMap({
   points = [],
   styleMode = "satellite",
+  vectorGeoJson = null,
   showOverlays = true,
   initialView = null,
   onViewChange,
@@ -53,6 +54,7 @@ export default function TileGeoMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
+  const vectorLayerRef = useRef(null);
   const overlayLayersRef = useRef([]);
   const markersLayerRef = useRef(null);
   const onSelectFilterRef = useRef(onSelectFilter);
@@ -102,6 +104,7 @@ export default function TileGeoMap({
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
+      vectorLayerRef.current = null;
       overlayLayersRef.current = [];
       markersLayerRef.current = null;
       lastFittedSigRef.current = "";
@@ -120,7 +123,7 @@ export default function TileGeoMap({
     }
   }, [zoomPaused]);
 
-  // Swap base tile layer and borders/roads overlays
+  // Swap base tile layer, vector GeoJSON layer, and borders/roads overlays
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -129,8 +132,37 @@ export default function TileGeoMap({
       map.removeLayer(tileLayerRef.current);
       tileLayerRef.current = null;
     }
+    if (vectorLayerRef.current) {
+      map.removeLayer(vectorLayerRef.current);
+      vectorLayerRef.current = null;
+    }
     overlayLayersRef.current.forEach((l) => map.removeLayer(l));
     overlayLayersRef.current = [];
+
+    if (styleMode === "vector") {
+      if (vectorGeoJson) {
+        vectorLayerRef.current = L.geoJSON(vectorGeoJson, {
+          style: () => ({
+            fillColor: "#141c2f",
+            fillOpacity: 1,
+            color: "#334155",
+            weight: 1,
+          }),
+          onEachFeature: (_, layer) => {
+            layer.on({
+              mouseover: (e) => {
+                e.target.setStyle({ fillColor: "#1e293b", color: "#475569", weight: 1.2 });
+              },
+              mouseout: (e) => {
+                vectorLayerRef.current?.resetStyle(e.target);
+              },
+            });
+          },
+        }).addTo(map);
+      }
+      markersLayerRef.current?.eachLayer((m) => m.bringToFront?.());
+      return;
+    }
 
     const cfg = TILE_LAYERS[styleMode] || TILE_LAYERS.satellite;
     const baseLayer = L.tileLayer(cfg.url, {
@@ -150,7 +182,7 @@ export default function TileGeoMap({
 
     // Keep circle markers above tile layers
     markersLayerRef.current?.eachLayer((m) => m.bringToFront?.());
-  }, [styleMode, showOverlays]);
+  }, [styleMode, showOverlays, vectorGeoJson]);
 
   // Render markers; only auto-fit bounds when point coordinates actually change
   useEffect(() => {

@@ -716,3 +716,73 @@ export function resolveRowClickParams(onRowClick, row) {
   }
   return hasAny ? updates : null;
 }
+
+/**
+ * Extracts lightweight search metadata from a `.dashboard.json` file object.
+ * Parses JSON once so TitleBar, sidebar, and home screen share consistent widget matching.
+ * @param {object} file
+ */
+export function getDashboardSearchMeta(file) {
+  let title = String(file?.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
+  let description = "";
+  let engine = "auto";
+  let widgets = [];
+  try {
+    const parsed = JSON.parse(file?.content || "{}");
+    if (parsed.title) title = String(parsed.title);
+    if (parsed.description) description = String(parsed.description);
+    if (parsed.compute?.engine) engine = String(parsed.compute.engine);
+    if (Array.isArray(parsed.widgets)) {
+      widgets = parsed.widgets.map((w) => ({
+        id: w?.id || "",
+        title: String(w?.title || "").trim(),
+        type: String(w?.type || "").trim(),
+        description: String(w?.description || "").trim(),
+      }));
+    }
+  } catch {
+    // ignore malformed dashboard JSON
+  }
+  return {
+    id: file?.id,
+    name: String(file?.name || ""),
+    title,
+    description,
+    engine,
+    widgetCount: widgets.length,
+    widgets,
+    file,
+  };
+}
+
+/**
+ * Filters dashboard metadata objects by title, filename, description, or widget title/type/description.
+ * Returns matching items enriched with `matchedWidgets` (array of matched widget titles/types).
+ * @param {Array<object>} metas
+ * @param {string} query
+ */
+export function filterDashboardsByQuery(metas, query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return (metas || []).map((m) => ({ ...m, matchedWidgets: [] }));
+  }
+  return (metas || [])
+    .map((m) => {
+      const metaMatch =
+        m.title.toLowerCase().includes(q) ||
+        m.name.toLowerCase().includes(q) ||
+        m.description.toLowerCase().includes(q);
+      const matchedWidgets = (m.widgets || [])
+        .filter(
+          (w) =>
+            w.title.toLowerCase().includes(q) ||
+            w.type.toLowerCase().includes(q) ||
+            w.description.toLowerCase().includes(q)
+        )
+        .map((w) => w.title || w.type)
+        .filter(Boolean);
+      if (!metaMatch && matchedWidgets.length === 0) return null;
+      return { ...m, matchedWidgets };
+    })
+    .filter(Boolean);
+}

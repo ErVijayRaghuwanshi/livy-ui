@@ -123,6 +123,17 @@ export function normalizeToGeoJson(raw) {
  * @param {string} id
  * @returns {boolean}
  */
+export function getGeoJsonMap(id) {
+  if (!id) return null;
+  const cached = memoryGeoJsonCache.get(id);
+  if (cached) return cached;
+  try {
+    return echarts.getMap(id)?.geoJson || null;
+  } catch {
+    return null;
+  }
+}
+
 export function ensureMapRegistered(id) {
   if (!id) return false;
   if (echarts.getMap(id)) return true;

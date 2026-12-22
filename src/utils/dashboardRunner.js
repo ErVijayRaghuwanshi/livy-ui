@@ -234,10 +234,11 @@ export async function runDashboardWidgetQuery({
     }
   }
 
-  const preferredHostId =
-    requestedEngine && requestedEngine !== "auto"
-      ? widget?.compute?.hostId
-      : dashboardCompute?.hostId || widget?.compute?.hostId;
+  const preferredHostId = dashOverride
+    ? dashboardCompute?.hostId || widget?.compute?.hostId
+    : requestedEngine && requestedEngine !== "auto"
+    ? widget?.compute?.hostId || dashboardCompute?.hostId
+    : dashboardCompute?.hostId || widget?.compute?.hostId;
   const targetHost =
     resolveHostForEngine(targetEngine, hosts, preferredHostId) || activeHost;
 
@@ -264,6 +265,8 @@ export async function runDashboardWidgetQuery({
       rowCount: rawRows.length,
       executionTimeMs: Math.round(res?.elapsed || performance.now() - start),
       engine: DATA_SOURCE_TYPES.DUCKDB,
+      hostId: targetHost?.id || null,
+      hostName: targetHost?.name || "DuckDB",
       updatedAt: new Date().toISOString(),
     };
   }
@@ -276,7 +279,12 @@ export async function runDashboardWidgetQuery({
       dorisApi.executeDorisQuery({
         url: targetHost.url,
         cluster: targetHost.cluster || "default_cluster",
-        database: widget?.compute?.database || targetHost.database || "",
+        database:
+          (dashOverride ? (dashboardCompute?.database || "").trim() : "") ||
+          (widget?.compute?.database || "").trim() ||
+          (dashboardCompute?.database || "").trim() ||
+          targetHost.database ||
+          "",
         username: targetHost.username || "root",
         password: targetHost.password || "",
         sql,
@@ -316,11 +324,24 @@ export async function runDashboardWidgetQuery({
       rowCount: rawRows.length,
       executionTimeMs: Math.round(res?.elapsed || performance.now() - start),
       engine: DATA_SOURCE_TYPES.DORIS,
+      hostId: targetHost?.id || null,
+      hostName: targetHost?.name || targetHost?.url || "Doris",
       updatedAt: new Date().toISOString(),
     };
   }
 
   // Spark (Livy) execution
+  if (
+    targetHost &&
+    activeHost &&
+    targetHost.id &&
+    activeHost.id &&
+    targetHost.id !== activeHost.id
+  ) {
+    throw new Error(
+      `Dashboard targets Spark host "${targetHost.name || targetHost.url}", but active Livy session is on "${activeHost.name || activeHost.url}". Switch active Spark host first.`
+    );
+  }
   if (sessionId === null || sessionId === undefined || sessionState !== SESSION_STATES.IDLE) {
     throw new Error(
       `Spark Livy session is not ready (current state: ${sessionState || "not_started"}).`
@@ -342,6 +363,8 @@ export async function runDashboardWidgetQuery({
     rowCount: rows.length,
     executionTimeMs: Math.round(performance.now() - start),
     engine: DATA_SOURCE_TYPES.SPARK,
+    hostId: targetHost?.id || activeHost?.id || null,
+    hostName: targetHost?.name || activeHost?.name || "Spark",
     updatedAt: new Date().toISOString(),
   };
 }
