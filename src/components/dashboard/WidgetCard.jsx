@@ -18,11 +18,13 @@ import {
   Image as ImageIcon,
   Download,
   Check,
+  PictureInPicture2,
 } from "lucide-react";
 import { marked } from "marked";
 import { normalizeWidgetLayout, isNonSqlWidget } from "../../utils/dashboardSchema";
 import { copyWidgetAsImage, downloadWidgetAsImage } from "../../utils/widgetImageExport";
 import { useSharedWidgetState } from "../../hooks/useWidgetSharedState";
+import { useDocumentPiP, getRecommendedPiPSize } from "../../hooks/useDocumentPiP";
 import FormWidget from "./FormWidget";
 import FileUploadWidget from "./FileUploadWidget";
 import CountdownWidget from "./CountdownWidget";
@@ -131,6 +133,34 @@ export default function WidgetCard({
   const [exportToast, setExportToast] = useState(null); // { type, message }
   const [tableFilterText, setTableFilterText] = useSharedWidgetState(widget?.id, "tableFilterText", "");
   const [zoomActive, setZoomActive] = useState(false);
+  const {
+    supported: pipSupported,
+    pipWindow,
+    isPiPOpen,
+    openPiP,
+    closePiP,
+  } = useDocumentPiP();
+
+  const handleTogglePiP = async () => {
+    setContextMenu(null);
+    setMenuOpen(false);
+    if (isPiPOpen) {
+      closePiP();
+      return;
+    }
+    const rect = cardRef.current?.getBoundingClientRect();
+    const rec = getRecommendedPiPSize(widget.type);
+    const width = rect?.width ? Math.min(Math.max(Math.round(rect.width), 300), 820) : rec.width;
+    const height = rect?.height ? Math.min(Math.max(Math.round(rect.height), 200), 620) : rec.height;
+    const res = await openPiP({
+      width,
+      height,
+      title: widget.title || "Livy UI Widget",
+    });
+    if (!res.ok) {
+      showExportToast("error", res.reason || "Could not open Picture-in-Picture");
+    }
+  };
 
   const effectiveZoomPaused = Boolean(zoomPaused) && !isMaximizedView && !zoomActive;
 
@@ -253,8 +283,9 @@ export default function WidgetCard({
     e.stopPropagation();
     setMenuOpen(false);
 
-    const menuW = 204;
-    const menuH = onCopyDashboardImage || onDownloadDashboardImage ? 156 : 92;
+    const menuW = 216;
+    const extraPiP = pipSupported && !isMaximizedView ? 32 : 0;
+    const menuH = (onCopyDashboardImage || onDownloadDashboardImage ? 156 : 92) + extraPiP;
     const x = Math.min(Math.max(8, e.clientX), Math.max(8, window.innerWidth - menuW - 8));
     const y = Math.min(Math.max(8, e.clientY), Math.max(8, window.innerHeight - menuH - 8));
     setContextMenu({ x, y });
@@ -1028,6 +1059,16 @@ export default function WidgetCard({
                     <Download size={12} className="text-(--color-text-secondary)" />
                     <span>Download PNG</span>
                   </button>
+                  {pipSupported && !isMaximizedView && (
+                    <button
+                      type="button"
+                      onClick={handleTogglePiP}
+                      className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer"
+                    >
+                      <PictureInPicture2 size={12} className="text-amber-400" />
+                      <span>{isPiPOpen ? "Dock from PiP" : "Float in PiP"}</span>
+                    </button>
+                  )}
 
                   {!isMaximizedView && onResize && (
                     <div className="px-3 py-1.5 border-t border-b border-(--color-border)/60 my-1">
@@ -1085,7 +1126,21 @@ export default function WidgetCard({
           widget.type === "form" ? "overflow-visible" : "overflow-hidden"
         }`}
       >
-        {renderContent()}
+        {isPiPOpen ? (
+          <div className="flex flex-col items-center justify-center h-full min-h-[100px] gap-2 rounded-lg border border-dashed border-(--color-border) bg-(--color-bg-primary)/60 text-xs text-(--color-text-muted) p-3 text-center">
+            <PictureInPicture2 size={18} className="text-amber-400 opacity-85" />
+            <span>Floating in Picture-in-Picture</span>
+            <button
+              type="button"
+              onClick={closePiP}
+              className="px-2.5 py-1 rounded-md border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) font-medium cursor-pointer"
+            >
+              Bring Back
+            </button>
+          </div>
+        ) : (
+          renderContent()
+        )}
       </div>
 
       {/* Live Resize Badge */}
@@ -1254,6 +1309,17 @@ export default function WidgetCard({
               <Download size={13} className="text-(--color-text-secondary) shrink-0" />
               <span>Download PNG</span>
             </button>
+            {pipSupported && !isMaximizedView && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleTogglePiP}
+                className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
+              >
+                <PictureInPicture2 size={13} className="text-amber-400 shrink-0" />
+                <span>{isPiPOpen ? "Dock from PiP" : "Float in PiP"}</span>
+              </button>
+            )}
             {(onCopyDashboardImage || onDownloadDashboardImage) && (
               <>
                 <div className="my-1 border-t border-(--color-border)/70" />
@@ -1289,6 +1355,54 @@ export default function WidgetCard({
             )}
           </div>,
           document.body
+        )}
+
+      {/* Document Picture-in-Picture Floating Window Portal */}
+      {isPiPOpen &&
+        pipWindow &&
+        !pipWindow.closed &&
+        createPortal(
+          <div className="flex flex-col h-screen w-screen bg-(--color-bg-secondary) text-(--color-text-primary) overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-(--color-border)/70 bg-(--color-bg-primary) shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <PictureInPicture2 size={13} className="text-amber-400 shrink-0" />
+                <span className="text-xs font-semibold truncate">
+                  {widget.title || "Untitled Panel"}
+                </span>
+                {loading && <Loader2 size={11} className="animate-spin text-(--color-accent) shrink-0" />}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {!isNonSqlWidget(widget) && onRefresh && (
+                  <button
+                    type="button"
+                    onClick={() => onRefresh(widget)}
+                    disabled={loading}
+                    title="Refresh Panel"
+                    className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closePiP}
+                  title="Dock back to dashboard"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-(--color-border) bg-(--color-bg-secondary) hover:bg-(--color-bg-tertiary) text-[11px] text-(--color-text-primary) cursor-pointer"
+                >
+                  <Minimize2 size={11} />
+                  <span>Dock</span>
+                </button>
+              </div>
+            </div>
+            <div
+              className={`flex-1 min-w-0 min-h-0 flex flex-col p-3 ${
+                widget.type === "form" ? "overflow-visible" : "overflow-hidden"
+              }`}
+            >
+              {renderContent()}
+            </div>
+          </div>,
+          pipWindow.document.body
         )}
     </div>
   );

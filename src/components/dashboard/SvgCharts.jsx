@@ -1734,9 +1734,6 @@ export function TreeChartView({ data, mapping = {}, radial = false, zoomPaused =
                   fontSize: 10,
                 },
               },
-          emphasis: {
-            focus: "descendant",
-          },
         },
       ],
     }),
