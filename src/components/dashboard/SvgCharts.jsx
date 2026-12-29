@@ -14,7 +14,26 @@ import {
   installPresetMap,
 } from "../../utils/geoMapRegistry";
 
+import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
+import { resolveActiveChartTheme, getThemePalette } from "../../utils/chartThemes";
+
 const CHART_PALETTE = ECHART_PALETTE;
+
+function useGlobalChartPalette() {
+  const [palette, setPalette] = useState(() => {
+    const s = getGlobalDashboardSettings();
+    return getThemePalette(resolveActiveChartTheme(s.activeChartTheme, s.customChartThemes));
+  });
+  useEffect(() => {
+    const onSettingsChanged = (e) => {
+      const s = e?.detail || getGlobalDashboardSettings();
+      setPalette(getThemePalette(resolveActiveChartTheme(s.activeChartTheme, s.customChartThemes)));
+    };
+    window.addEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+    return () => window.removeEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+  }, []);
+  return palette;
+}
 
 function formatNumber(val) {
   if (val === null || val === undefined || val === "") return "—";
@@ -266,7 +285,6 @@ export function BarChart({ data, mapping = {}, stacked = false, zoomPaused = fal
           5;
 
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "axis",
           axisPointer: { type: "shadow" },
@@ -391,7 +409,6 @@ export function LineAreaChart({ data, mapping = {}, area = false, zoomPaused = f
     (tokens) => {
       const categories = items.map((r) => String(r[xKey] ?? ""));
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "axis",
           backgroundColor: tokens.bgPrimary,
@@ -449,7 +466,6 @@ export function LineAreaChart({ data, mapping = {}, area = false, zoomPaused = f
                 ? { opacity: 0.25 }
                 : undefined,
           })),
-          color: CHART_PALETTE[sIdx % CHART_PALETTE.length],
         })),
       };
     },
@@ -499,7 +515,6 @@ export function PieDonutChart({ data, mapping = {}, activeFilter = null, onSelec
 
   const getOption = useCallback(
     (tokens) => ({
-      color: CHART_PALETTE,
       tooltip: {
         trigger: "item",
         backgroundColor: tokens.bgPrimary,
@@ -711,6 +726,7 @@ export function GradeGaugeChart({ data, mapping = {} }) {
 }
 
 export function RingGaugeChart({ data, mapping = {}, isMaximizedView = false, onSelectFilter }) {
+  const activePalette = useGlobalChartPalette();
   const rows = data?.rows || [];
   const fields = data?.fields || [];
   const xKey = mapping.xField || fields[0]?.name || "";
@@ -734,7 +750,6 @@ export function RingGaugeChart({ data, mapping = {}, isMaximizedView = false, on
       }));
 
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "item",
           backgroundColor: tokens.bgPrimary,
@@ -790,7 +805,7 @@ export function RingGaugeChart({ data, mapping = {}, isMaximizedView = false, on
         {items.map((r, idx) => {
           const name = String(r[xKey] ?? "");
           const val = Number((Number(r[valKey]) || 0).toFixed(1));
-          const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+          const color = activePalette[idx % activePalette.length];
           return (
             <button
               key={`${name}-${idx}`}
@@ -1038,7 +1053,6 @@ export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectF
 
   const getOption = useCallback(
     (tokens) => ({
-      color: CHART_PALETTE,
       tooltip: {
         trigger: "item",
         backgroundColor: tokens.bgPrimary,
@@ -1114,6 +1128,7 @@ export function FunnelChart({ data, mapping = {}, activeFilter = null, onSelectF
 }
 
 export function HorizontalBarChart({ data, mapping = {}, activeFilter = null, onSelectFilter }) {
+  const activePalette = useGlobalChartPalette();
   const rows = data?.rows || [];
   const fields = data?.fields || [];
   const xKey = mapping.xField || fields[0]?.name || "";
@@ -1167,7 +1182,7 @@ export function HorizontalBarChart({ data, mapping = {}, activeFilter = null, on
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${pct}%`,
-                  backgroundColor: CHART_PALETTE[0],
+                  backgroundColor: activePalette[0],
                 }}
               />
             </div>
@@ -1283,7 +1298,6 @@ export function NetworkGraphChart({ data, mapping = {}, zoomPaused = false, onSe
       const renderEdgeLabels = Boolean(edgeLabelKey && showEdgeLabels && links.length <= 40);
 
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "item",
           backgroundColor: tokens.bgPrimary,
@@ -1406,7 +1420,6 @@ export function SankeyFlowChart({ data, mapping = {}, zoomPaused = false, onSele
       });
 
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "item",
           backgroundColor: tokens.bgPrimary,
@@ -1473,7 +1486,6 @@ export function TreemapChartView({ data, mapping = {}, onSelectFilter }) {
 
   const getOption = useCallback(
     (tokens) => ({
-      color: CHART_PALETTE,
       tooltip: {
         trigger: "item",
         backgroundColor: tokens.bgPrimary,
@@ -1665,23 +1677,32 @@ export function TreeChartView({ data, mapping = {}, radial = false, zoomPaused =
           top: isRadial ? "16%" : orient === "TB" ? "12%" : "6%",
           bottom: isRadial ? "16%" : orient === "BT" ? "12%" : "6%",
           left: isRadial ? "14%" : orient === "LR" ? "10%" : "6%",
-          right: isRadial ? "14%" : orient === "LR" ? "18%" : "10%",
+          right: isRadial ? "14%" : orient === "LR" ? "24%" : "10%",
           symbol: "circle",
-          symbolSize: isRadial ? 7 : 8,
+          symbolSize: isRadial ? 7.5 : 8.5,
           roam: true,
           expandAndCollapse: true,
           initialTreeDepth: 3,
           animationDuration: 450,
           animationDurationUpdate: 450,
           itemStyle: {
-            color: "#0ea5e9",
-            borderColor: "#38bdf8",
+            color: tokens.palette?.[0] || "#0ea5e9",
+            borderColor: tokens.palette?.[0] || "#38bdf8",
             borderWidth: 1.5,
           },
           lineStyle: {
-            color: tokens.border || "#475569",
-            width: 1.4,
+            color: tokens.textMuted || "#64748b",
+            width: 2,
+            opacity: 0.72,
             curveness: 0.45,
+          },
+          emphasis: {
+            focus: "descendant",
+            lineStyle: {
+              color: tokens.palette?.[0] || tokens.accent,
+              width: 2.8,
+              opacity: 1,
+            },
           },
           label: isRadial
             ? {
@@ -1769,7 +1790,6 @@ export function RadarChartView({ data, mapping = {} }) {
         max: Math.max(1, ...items.map((r) => Math.max(0, Number(r[yk]) || 0))) * 1.15,
       }));
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "item",
           backgroundColor: tokens.bgPrimary,
@@ -1835,7 +1855,6 @@ export function BubbleScatterChart({ data, mapping = {}, zoomPaused = false, onS
     (tokens) => {
       const maxSize = Math.max(1, ...items.map((r) => Math.max(0, Number(r[sizeKey]) || 0)));
       return {
-        color: CHART_PALETTE,
         tooltip: {
           trigger: "item",
           backgroundColor: tokens.bgPrimary,

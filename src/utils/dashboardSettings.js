@@ -11,6 +11,8 @@ export const DEFAULT_GLOBAL_DASHBOARD_SETTINGS = {
   compactCards: false,
   showWidgetInfoIcon: true,
   pausePanelZoom: true,
+  activeChartTheme: "livy-default",
+  customChartThemes: [],
 };
 
 /**
@@ -89,6 +91,48 @@ export function saveGlobalDashboardSettings(patch = {}) {
     // ignore storage quota errors
   }
   return next;
+}
+
+/**
+ * Create or update a saved custom ECharts theme in global dashboard settings.
+ * @param {{ id: string, name: string, theme: object }} entry
+ * @param {boolean} activate
+ * @returns {typeof DEFAULT_GLOBAL_DASHBOARD_SETTINGS}
+ */
+export function saveCustomChartTheme(entry, activate = false) {
+  const cur = getGlobalDashboardSettings();
+  const list = Array.isArray(cur.customChartThemes) ? [...cur.customChartThemes] : [];
+  const nextEntry = {
+    id: entry.id,
+    name: entry.name,
+    theme: entry.theme,
+    updatedAt: Date.now(),
+  };
+  const idx = list.findIndex((t) => t.id === entry.id);
+  if (idx >= 0) list[idx] = nextEntry;
+  else list.push(nextEntry);
+  return saveGlobalDashboardSettings({
+    customChartThemes: list,
+    ...(activate ? { activeChartTheme: entry.id } : {}),
+  });
+}
+
+/**
+ * Delete a saved custom ECharts theme. Falls back to "livy-default" if currently active.
+ * @param {string} id
+ * @returns {typeof DEFAULT_GLOBAL_DASHBOARD_SETTINGS}
+ */
+export function deleteCustomChartTheme(id) {
+  const cur = getGlobalDashboardSettings();
+  const list = (Array.isArray(cur.customChartThemes) ? cur.customChartThemes : []).filter(
+    (t) => t.id !== id
+  );
+  const activeChartTheme =
+    cur.activeChartTheme === id ? "livy-default" : cur.activeChartTheme;
+  return saveGlobalDashboardSettings({
+    customChartThemes: list,
+    activeChartTheme,
+  });
 }
 
 /**

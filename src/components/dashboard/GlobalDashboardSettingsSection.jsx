@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { MapPin, Trash2, RotateCcw, CheckCircle2, Sparkles } from "lucide-react";
+import { MapPin, Trash2, RotateCcw, CheckCircle2, Sparkles, Palette } from "lucide-react";
 import { TIME_RANGE_PRESETS } from "../../utils/dashboardSchema";
 import {
   getGlobalDashboardSettings,
@@ -7,15 +7,24 @@ import {
   resetGlobalDashboardSettings,
   parseRefreshPresets,
 } from "../../utils/dashboardSettings";
+import { getAllChartThemes, resolveActiveChartTheme, getThemePalette } from "../../utils/chartThemes";
 import { listInstalledMaps, removeInstalledMap } from "../../utils/geoMapRegistry";
 import GeoMapManagerModal from "./GeoMapManagerModal";
+import ChartThemeDesignerModal from "./ChartThemeDesignerModal";
 
 export default function GlobalDashboardSettingsSection() {
   const [globalCfg, setGlobalCfg] = useState(() => getGlobalDashboardSettings());
   const [installedMaps, setInstalledMaps] = useState(() => listInstalledMaps());
   const [mapManagerOpen, setMapManagerOpen] = useState(false);
+  const [themeDesignerOpen, setThemeDesignerOpen] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const refreshPresets = parseRefreshPresets(globalCfg.refreshIntervalPresets);
+  const allChartThemes = getAllChartThemes(globalCfg.customChartThemes);
+  const activeChartThemeEntry = resolveActiveChartTheme(
+    globalCfg.activeChartTheme,
+    globalCfg.customChartThemes
+  );
+  const activePalette = getThemePalette(activeChartThemeEntry);
 
   useEffect(() => {
     const onSettingsChanged = (e) => {
@@ -206,6 +215,74 @@ export default function GlobalDashboardSettingsSection() {
         </label>
       </div>
 
+      {/* Global ECharts Theme Designer */}
+      <div className="rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--color-border) pb-2">
+          <div className="flex items-center gap-2">
+            <Palette size={14} className="text-(--color-accent)" />
+            <h3 className="text-sm font-semibold text-(--color-text-primary)">
+              Chart Theme (Apache ECharts)
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setThemeDesignerOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-white font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+          >
+            <Palette size={12} />
+            Open Theme Designer
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="flex flex-col gap-1 text-(--color-text-secondary) min-w-[220px] flex-1">
+            Active Global Theme
+            <select
+              value={activeChartThemeEntry.id}
+              onChange={(e) => updateGlobal({ activeChartTheme: e.target.value })}
+              className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+            >
+              <optgroup label="Built-in Presets">
+                {allChartThemes
+                  .filter((t) => t.isBuiltIn)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+              </optgroup>
+              {allChartThemes.some((t) => !t.isBuiltIn) && (
+                <optgroup label="Custom Themes">
+                  {allChartThemes
+                    .filter((t) => !t.isBuiltIn)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-(--color-text-muted)">Palette Preview</span>
+            <div className="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border)">
+              {activePalette.slice(0, 8).map((c, idx) => (
+                <span
+                  key={idx}
+                  title={c}
+                  className="w-4 h-4 rounded-sm border border-black/20"
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <p className="text-[11px] text-(--color-text-muted)">
+          Applies live across all dashboards. Import or export standard Apache ECharts Theme Builder JSON inside the designer.
+        </p>
+      </div>
+
       {/* Opt-In GeoJSON Maps */}
       <div className="rounded-xl border border-(--color-border) bg-(--color-bg-secondary) p-4 space-y-3">
         <div className="flex items-center justify-between border-b border-(--color-border) pb-2">
@@ -272,6 +349,15 @@ export default function GlobalDashboardSettingsSection() {
       </div>
 
       <GeoMapManagerModal isOpen={mapManagerOpen} onClose={() => setMapManagerOpen(false)} />
+      {themeDesignerOpen && (
+        <ChartThemeDesignerModal
+          onClose={() => setThemeDesignerOpen(false)}
+          onSettingsUpdated={(next) => {
+            setGlobalCfg(next);
+            flashSaved();
+          }}
+        />
+      )}
     </div>
   );
 }

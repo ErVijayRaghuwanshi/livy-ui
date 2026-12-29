@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import * as echarts from "echarts/core";
 import {
   BarChart,
@@ -26,6 +26,13 @@ import {
   GeoComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import { getGlobalDashboardSettings } from "../../utils/dashboardSettings";
+import {
+  DEFAULT_CHART_PALETTE,
+  resolveActiveChartTheme,
+  getThemePalette,
+  ensureThemeRegistered,
+} from "../../utils/chartThemes";
 
 echarts.use([
   BarChart,
@@ -52,16 +59,9 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export const ECHART_PALETTE = [
-  "#0078d4",
-  "#10b981",
-  "#f59e0b",
-  "#a855f7",
-  "#ec4899",
-  "#06b6d4",
-];
+export const ECHART_PALETTE = DEFAULT_CHART_PALETTE;
 
-function readThemeTokens() {
+function readThemeTokens(palette = DEFAULT_CHART_PALETTE) {
   if (typeof window === "undefined") {
     return {
       textPrimary: "#bcbebf",
@@ -72,6 +72,7 @@ function readThemeTokens() {
       success: "#89d185",
       warning: "#cca700",
       error: "#ff7b72",
+      palette,
     };
   }
   const styles = getComputedStyle(document.documentElement);
@@ -85,14 +86,18 @@ function readThemeTokens() {
     success: get("--color-success", "#89d185"),
     warning: get("--color-warning", "#cca700"),
     error: get("--color-error", "#ff7b72"),
+    palette,
   };
 }
+
+let previewSeq = 0;
 
 export default function EChartBox({
   getOption,
   onPointClick,
   onGeoRoam,
   zoomPaused = false,
+  themeOverride = null,
   className = "w-full h-full min-h-33.75",
 }) {
   const containerRef = useRef(null);
@@ -103,8 +108,20 @@ export default function EChartBox({
   onGeoRoamRef.current = onGeoRoam;
   const zoomPausedRef = useRef(zoomPaused);
   zoomPausedRef.current = zoomPaused;
+  const previewKeyRef = useRef(null);
+  if (themeOverride && !previewKeyRef.current) {
+    previewSeq += 1;
+    previewKeyRef.current = `__livy_preview_${previewSeq}`;
+  }
 
   const [themeTick, setThemeTick] = useState(0);
+  const [chartSettings, setChartSettings] = useState(() => {
+    const s = getGlobalDashboardSettings();
+    return {
+      activeChartTheme: s.activeChartTheme || "livy-default",
+      customChartThemes: Array.isArray(s.customChartThemes) ? s.customChartThemes : [],
+    };
+  });
 
   // Watch <html> class changes for Dark/Light theme toggle
   useEffect(() => {
@@ -118,12 +135,48 @@ export default function EChartBox({
     return () => observer.disconnect();
   }, []);
 
-  // Initialize ECharts instance + ResizeObserver
+  // Watch global dashboard settings changes for live chart theme switching
+  useEffect(() => {
+    if (themeOverride) return;
+    const onSettingsChanged = (e) => {
+      const s = e?.detail || getGlobalDashboardSettings();
+      setChartSettings({
+        activeChartTheme: s.activeChartTheme || "livy-default",
+        customChartThemes: Array.isArray(s.customChartThemes) ? s.customChartThemes : [],
+      });
+    };
+    window.addEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+    return () => window.removeEventListener("livy-dashboard-settings-changed", onSettingsChanged);
+  }, [themeOverride]);
+
+  const resolvedTheme = useMemo(() => {
+    if (themeOverride && typeof themeOverride === "object") {
+      return {
+        id: previewKeyRef.current || "__livy_preview",
+        name: "Preview",
+        theme: themeOverride,
+      };
+    }
+    return resolveActiveChartTheme(
+      chartSettings.activeChartTheme,
+      chartSettings.customChartThemes
+    );
+  }, [themeOverride, chartSettings]);
+
+  const themePalette = useMemo(() => getThemePalette(resolvedTheme), [resolvedTheme]);
+  const themeSig = useMemo(
+    () => `${resolvedTheme.id}:${JSON.stringify(resolvedTheme.theme || {})}`,
+    [resolvedTheme]
+  );
+
+  // Initialize ECharts instance + ResizeObserver (re-inits when registered theme changes)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const chart = echarts.init(el, null, { renderer: "canvas" });
+    const regKey = resolvedTheme.id || "livy-default";
+    ensureThemeRegistered(echarts, regKey, resolvedTheme.theme);
+    const chart = echarts.init(el, regKey, { renderer: "canvas" });
     chartRef.current = chart;
 
     chart.on("click", (params) => {
@@ -165,22 +218,30 @@ export default function EChartBox({
     };
     el.addEventListener("wheel", handleWheelCapture, { capture: true, passive: true });
 
+    // Apply current option right after re-init
+    if (typeof getOption === "function") {
+      const tokens = readThemeTokens(themePalette);
+      const option = getOption(tokens);
+      chart.setOption(option, { notMerge: true, lazyUpdate: true });
+    }
+
     return () => {
       el.removeEventListener("wheel", handleWheelCapture, { capture: true });
       ro.disconnect();
       chart.dispose();
       chartRef.current = null;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeSig]);
 
-  // Update option whenever data/config/theme changes
+  // Update option whenever data/config/app dark-light theme changes
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || chart.isDisposed() || typeof getOption !== "function") return;
-    const tokens = readThemeTokens();
+    const tokens = readThemeTokens(themePalette);
     const option = getOption(tokens);
     chart.setOption(option, { notMerge: true, lazyUpdate: true });
-  }, [getOption, themeTick]);
+  }, [getOption, themeTick, themePalette]);
 
   return <div ref={containerRef} className={className} />;
 }
