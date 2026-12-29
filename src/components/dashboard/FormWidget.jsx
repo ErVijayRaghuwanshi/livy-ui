@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { CheckCircle2, AlertCircle, RotateCcw, Send, Play, Loader2, ChevronDown, Check, Search } from "lucide-react";
 import { useLivy } from "../../context/LivyContext";
-import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
+import { runDashboardWidgetQuery, safeUrlEncode, safeUrlDecode } from "../../utils/dashboardRunner";
 import { isNonSqlWidget } from "../../utils/dashboardSchema";
 import { extractTableReferences } from "../../utils/tableCompute";
 
@@ -354,7 +354,8 @@ export default function FormWidget({
         return;
       }
       if (mode === "parameters" && parameters && parameters[f.name] !== undefined) {
-        init[f.name] = String(parameters[f.name]);
+        const rawParam = String(parameters[f.name]);
+        init[f.name] = f.encoding === "urlencode" ? safeUrlDecode(rawParam) : rawParam;
       } else if (f.defaultValue !== undefined && f.defaultValue !== null) {
         init[f.name] = String(f.defaultValue);
       } else {
@@ -391,8 +392,9 @@ export default function FormWidget({
           }
           return;
         }
-        if (String(paramVal) !== String(next[f.name] ?? "")) {
-          next[f.name] = String(paramVal);
+        const displayParam = f.encoding === "urlencode" ? safeUrlDecode(String(paramVal)) : String(paramVal);
+        if (displayParam !== String(next[f.name] ?? "")) {
+          next[f.name] = displayParam;
           changed = true;
         }
       });
@@ -429,9 +431,20 @@ export default function FormWidget({
     e.preventDefault();
     setStatusMsg(null);
 
+    const processedValues = { ...values };
+    fields.forEach((f) => {
+      if (!f?.name || !(f.name in processedValues)) return;
+      if (Array.isArray(processedValues[f.name])) return;
+      if (f.encoding === "urlencode") {
+        processedValues[f.name] = safeUrlEncode(processedValues[f.name]);
+      } else if (f.encoding === "urldecode") {
+        processedValues[f.name] = safeUrlDecode(processedValues[f.name]);
+      }
+    });
+
     if (mode === "parameters") {
       if (onUpdateParameters) {
-        await onUpdateParameters(values, autoRun);
+        await onUpdateParameters(processedValues, autoRun);
       }
       setStatusMsg({
         type: "success",
@@ -444,7 +457,7 @@ export default function FormWidget({
     if (!onExecuteSql) return;
     setSubmitting(true);
     try {
-      await onExecuteSql(widget, values);
+      await onExecuteSql(widget, processedValues);
       if (autoRun && onRunAll) {
         await onRunAll();
       }

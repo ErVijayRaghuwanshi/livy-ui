@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Sparkles,
   RefreshCw,
@@ -53,7 +53,12 @@ export default function AiSettingsManager() {
   const [showKeyPassword, setShowKeyPassword] = useState(false);
 
   const customUrl = settings["ai.customUrl"] || "http://localhost:8000/v1";
+  const customModel = settings["ai.customModel"] || "";
   const customApiKey = settings["ai.customApiKey"] || "";
+
+  useEffect(() => {
+    refreshModels?.();
+  }, [refreshModels]);
 
   const currentModelObj = availableModels.find(
     (m) => m.name === activeModel || m.model === activeModel || m.id === activeModel
@@ -367,7 +372,7 @@ export default function AiSettingsManager() {
               </div>
 
               <span className="text-[11px] text-(--color-text-muted) mt-0.5">
-                Passes <code className="text-purple-300 font-mono text-[10px]">think: false</code> and <code className="text-purple-300 font-mono text-[10px]">reasoning_effort: &apos;none&apos;</code> to bypass internal chain-of-thought loops (DeepSeek-R1, QwQ, Nemotron).
+                Passes <code className="text-purple-300 font-mono text-[10px]">think: false</code> to native Ollama <code className="text-purple-300 font-mono text-[10px]">/api/chat</code> (and <code className="text-purple-300 font-mono text-[10px]">reasoning_effort: &apos;none&apos;</code> for custom OpenAI-compatible endpoints) to bypass chain-of-thought loops (DeepSeek-R1, QwQ, Nemotron).
               </span>
             </div>
 
@@ -525,6 +530,20 @@ export default function AiSettingsManager() {
             />
             <span className="text-[11px] text-(--color-text-muted)">
               OpenAI-compatible /chat/completions base endpoint.
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-zinc-300">Custom Model ID</label>
+            <input
+              type="text"
+              placeholder="e.g. llama-3.3-70b-versatile, meta-llama/llama-3.1-8b-instruct"
+              value={customModel}
+              onChange={(e) => updateSetting("ai.customModel", e.target.value)}
+              className="w-full bg-(--color-bg-primary) text-(--color-text-primary) px-3 py-1.5 rounded border border-(--color-border) focus:outline-none focus:border-zinc-500 font-mono text-xs"
+            />
+            <span className="text-[11px] text-(--color-text-muted)">
+              Model identifier sent to Groq, OpenRouter, vLLM, or your custom endpoint. Defaults to &quot;default&quot; if blank.
             </span>
           </div>
 

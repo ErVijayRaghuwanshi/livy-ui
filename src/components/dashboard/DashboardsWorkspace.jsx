@@ -35,12 +35,37 @@ function formatLastOpened(ts) {
   });
 }
 import { useSqlFiles } from "../../context/SqlFilesContext";
-import { isDashboardFile, getDashboardSearchMeta, filterDashboardsByQuery } from "../../utils/dashboardSchema";
+import {
+  isDashboardFile,
+  getDashboardSearchMeta,
+  filterDashboardsByQuery,
+  mergeDashboardWidgets,
+  parseDashboardContent,
+  serializeDashboardContent,
+  createBlankDashboard,
+} from "../../utils/dashboardSchema";
 import { serializeBenchmarkDemoDashboard } from "../../utils/demoBenchmarkDashboard";
 import {
   saveDashboardVersion,
   deleteDashboardVersions,
+  summarizeDashboardDiff,
 } from "../../utils/dashboardVersioning";
+
+function buildUniqueDashboardName(rawName, existingDashboards = []) {
+  const base = String(rawName || "dashboard")
+    .replace(/\.dashboard\.json$/i, "")
+    .replace(/\.json$/i, "")
+    .trim() || "dashboard";
+  const existingNames = new Set(
+    existingDashboards.map((d) => String(d?.name || "").toLowerCase())
+  );
+  let candidate = `${base}_copy.dashboard.json`;
+  let idx = 2;
+  while (existingNames.has(candidate.toLowerCase())) {
+    candidate = `${base}_copy_${idx++}.dashboard.json`;
+  }
+  return candidate;
+}
 import DashboardView from "./DashboardView";
 import DashboardVersionModal from "./DashboardVersionModal";
 import SidebarPanelHeader from "../SidebarPanelHeader";
@@ -151,7 +176,11 @@ export default function DashboardsWorkspace({
   const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [isImportDragOver, setIsImportDragOver] = useState(false);
   const [importConflict, setImportConflict] = useState(null);
+  const [importCopyName, setImportCopyName] = useState("");
+  const [importError, setImportError] = useState(null);
+  const [importNotice, setImportNotice] = useState(null);
   const [versionModalId, setVersionModalId] = useState(null);
+  const [draftDashboard, setDraftDashboard] = useState(null);
   const [lastOpenedMap, setLastOpenedMap] = useState(() => {
     try {
       const raw = localStorage.getItem(LAST_OPENED_STORAGE_KEY);
@@ -240,25 +269,26 @@ export default function DashboardsWorkspace({
   );
 
   const activeDashboard = useMemo(() => {
+    if (draftDashboard) return draftDashboard;
     if (showWelcome) return null;
     if (selectedDashboardId) {
       const found = dashboards.find((d) => d.id === selectedDashboardId);
       if (found) return found;
     }
     return dashboards[0] || null;
-  }, [dashboards, selectedDashboardId, showWelcome]);
+  }, [draftDashboard, dashboards, selectedDashboardId, showWelcome]);
 
   // Toggleable via the left ActivityBar Dashboards Explorer button (and hidden in fullscreen focus mode).
   const effectiveSidebarOpen = sidebarOpen && !(isLeftBarHidden && activeDashboard);
 
   useEffect(() => {
-    if (!showWelcome && activeDashboard && activeDashboard.id !== selectedDashboardId) {
+    if (!draftDashboard && !showWelcome && activeDashboard && activeDashboard.id !== selectedDashboardId) {
       onSelectDashboard?.(activeDashboard.id);
     }
-  }, [activeDashboard, selectedDashboardId, onSelectDashboard, showWelcome]);
+  }, [draftDashboard, activeDashboard, selectedDashboardId, onSelectDashboard, showWelcome]);
 
   useEffect(() => {
-    if (!activeDashboard?.id) return;
+    if (!activeDashboard?.id || activeDashboard?.isDraft) return;
     const id = activeDashboard.id;
     const now = Date.now();
     setLastOpenedMap((prev) => {
@@ -268,19 +298,71 @@ export default function DashboardsWorkspace({
       } catch {}
       return next;
     });
-  }, [activeDashboard?.id]);
+  }, [activeDashboard?.id, activeDashboard?.isDraft]);
 
   const handleSelectDashboard = (id) => {
+    setDraftDashboard(null);
     setShowWelcome(false);
     onSelectDashboard?.(id);
   };
 
-  const handleCreate = async () => {
-    const created = await addFile({ fileType: "dashboard", open: false });
+  // Draft-First creation: opens an in-memory blank canvas in Edit Mode without
+  // writing Dashboard_N files to storage until the user explicitly saves.
+  const handleCreate = () => {
+    const content = serializeDashboardContent(createBlankDashboard("Untitled Dashboard"));
+    setDraftDashboard({
+      id: "__draft__",
+      name: "Untitled.dashboard.json",
+      content,
+      isDraft: true,
+    });
+    setShowWelcome(false);
+  };
+
+  const handleUpdateDraftContent = (content) => {
+    setDraftDashboard((prev) => (prev ? { ...prev, content } : prev));
+  };
+
+  const handleSaveDraft = async (contentOverride = null) => {
+    const rawContent = contentOverride ?? draftDashboard?.content ?? "{}";
+    let title = "Untitled Dashboard";
+    try {
+      const parsed = JSON.parse(rawContent);
+      if (parsed?.title) title = String(parsed.title).trim() || title;
+    } catch {}
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "dashboard";
+    const existingNames = new Set(
+      dashboards.map((d) => String(d?.name || "").toLowerCase())
+    );
+    let fileName = `${slug}.dashboard.json`;
+    let idx = 2;
+    while (existingNames.has(fileName.toLowerCase())) {
+      fileName = `${slug}_${idx++}.dashboard.json`;
+    }
+    const created = await addFile({
+      fileType: "dashboard",
+      name: fileName,
+      content: rawContent,
+      open: false,
+    });
     if (created?.id) {
+      saveDashboardVersion(created.id, rawContent, {
+        message: "Created dashboard",
+        source: "create",
+      });
+      setDraftDashboard(null);
       setShowWelcome(false);
       onSelectDashboard?.(created.id);
     }
+  };
+
+  const handleDiscardDraft = () => {
+    setDraftDashboard(null);
+    setShowWelcome(true);
+    onSelectDashboard?.(null);
   };
 
   const handleLoadBenchmarkDemo = async () => {
@@ -308,14 +390,18 @@ export default function DashboardsWorkspace({
   };
 
   const handleDuplicate = async (d) => {
-    const base = String(d.name || "Dashboard").replace(/\.dashboard\.json$/i, "");
+    const copyName = buildUniqueDashboardName(d.name || "Dashboard", dashboards);
     const created = await addFile({
       fileType: "dashboard",
-      name: `${base}_copy.dashboard.json`,
+      name: copyName,
       content: d.content,
       open: false,
     });
     if (created?.id) {
+      saveDashboardVersion(created.id, d.content || "{}", {
+        message: `Duplicated from ${d.name}`,
+        source: "duplicate",
+      });
       setShowWelcome(false);
       onSelectDashboard?.(created.id);
     }
@@ -337,27 +423,47 @@ export default function DashboardsWorkspace({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setImportError(null);
+    setImportNotice(null);
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        setImportError(`"${file.name}" must contain a dashboard JSON object.`);
+        return;
+      }
       const cleanName = file.name.toLowerCase().endsWith(".dashboard.json")
         ? file.name
         : `${file.name.replace(/\.json$/i, "")}.dashboard.json`;
       const incomingTitle = String(parsed?.title || "").trim().toLowerCase();
+      let matchedBy = null;
       const existing = dashboards.find((d) => {
-        if (String(d.name || "").toLowerCase() === cleanName.toLowerCase()) return true;
+        if (String(d.name || "").toLowerCase() === cleanName.toLowerCase()) {
+          matchedBy = "filename";
+          return true;
+        }
         if (!incomingTitle) return false;
         try {
           const ep = JSON.parse(d.content || "{}");
-          return String(ep?.title || "").trim().toLowerCase() === incomingTitle;
+          if (String(ep?.title || "").trim().toLowerCase() === incomingTitle) {
+            matchedBy = "title";
+            return true;
+          }
+          return false;
         } catch {
           return false;
         }
       });
 
       if (existing) {
+        const diff = summarizeDashboardDiff(existing.content || "{}", text);
+        const isIdentical = (existing.content || "").trim() === text.trim();
+        setImportCopyName(buildUniqueDashboardName(cleanName, dashboards));
         setImportConflict({
           existing,
+          matchedBy,
+          isIdentical,
+          diff,
           cleanName,
           text,
           title: parsed?.title || cleanName,
@@ -380,8 +486,8 @@ export default function DashboardsWorkspace({
         setShowWelcome(false);
         onSelectDashboard?.(created.id);
       }
-    } catch {
-      // ignore invalid JSON file
+    } catch (err) {
+      setImportError(`Failed to import "${file.name}": ${err?.message || "Invalid JSON file."}`);
     }
   };
 
@@ -437,20 +543,63 @@ export default function DashboardsWorkspace({
       source: "import",
     });
     setImportConflict(null);
+    setImportNotice(`Replaced "${existing.name}" (backup saved in Version History).`);
     setShowWelcome(false);
     onSelectDashboard?.(existing.id);
+  };
+
+  const resolveImportMerge = () => {
+    if (!importConflict) return;
+    const { existing, text, cleanName } = importConflict;
+    const { model: existingModel } = parseDashboardContent(existing.content || "{}");
+    const { model: incomingModel } = parseDashboardContent(text);
+    const { model: mergedModel, addedCount } = mergeDashboardWidgets(existingModel, incomingModel);
+    if (addedCount === 0) {
+      setImportConflict(null);
+      setImportNotice(`No new widgets to merge from "${cleanName}".`);
+      return;
+    }
+    const mergedText = serializeDashboardContent(mergedModel);
+    saveDashboardVersion(existing.id, existing.content || "{}", {
+      message: "Pre-merge backup",
+      source: "pre-import",
+    });
+    updateContent(existing.id, mergedText);
+    saveDashboardVersion(existing.id, mergedText, {
+      message: `Merged ${addedCount} widget${addedCount === 1 ? "" : "s"} from ${cleanName}`,
+      source: "merge",
+    });
+    setImportConflict(null);
+    setImportNotice(`Merged ${addedCount} new widget${addedCount === 1 ? "" : "s"} into "${existing.name}".`);
+    setShowWelcome(false);
+    onSelectDashboard?.(existing.id);
+  };
+
+  const resolveImportSaveAsVersion = () => {
+    if (!importConflict) return;
+    const { existing, text, cleanName } = importConflict;
+    saveDashboardVersion(existing.id, existing.content || "{}", {
+      message: "Current canvas before imported snapshot",
+      source: "pre-import",
+    });
+    saveDashboardVersion(existing.id, text, {
+      message: `Imported snapshot (${cleanName})`,
+      source: "import",
+    });
+    setImportConflict(null);
+    setImportNotice(`Saved "${cleanName}" as a new version in Version History.`);
+    setVersionModalId(existing.id);
   };
 
   const resolveImportAsCopy = async () => {
     if (!importConflict) return;
     const { cleanName, text } = importConflict;
-    const base = cleanName.replace(/\.dashboard\.json$/i, "");
-    let copyName = `${base}_copy.dashboard.json`;
-    let idx = 2;
-    const existingNames = new Set(dashboards.map((d) => String(d.name || "").toLowerCase()));
-    while (existingNames.has(copyName.toLowerCase())) {
-      copyName = `${base}_copy_${idx++}.dashboard.json`;
-    }
+    const rawCustom = importCopyName.trim();
+    const copyName = rawCustom
+      ? rawCustom.toLowerCase().endsWith(".dashboard.json")
+        ? rawCustom
+        : `${rawCustom.replace(/\.json$/i, "")}.dashboard.json`
+      : buildUniqueDashboardName(cleanName, dashboards);
     setImportConflict(null);
     const created = await addFile({
       fileType: "dashboard",
@@ -593,7 +742,7 @@ export default function DashboardsWorkspace({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 shrink-0">
+                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 touch-reveal shrink-0">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -672,6 +821,10 @@ export default function DashboardsWorkspace({
           <DashboardView
             key={activeDashboard.id}
             file={activeDashboard}
+            isDraft={Boolean(activeDashboard.isDraft)}
+            onUpdateDraftContent={handleUpdateDraftContent}
+            onSaveDraft={handleSaveDraft}
+            onDiscardDraft={handleDiscardDraft}
             dashboards={dashboards}
             sidebarOpen={sidebarOpen}
             onOpenSidebar={() => setSidebarOpen(true)}
@@ -687,6 +840,10 @@ export default function DashboardsWorkspace({
             onSelectDashboard={handleSelectDashboard}
             onCreateDashboard={handleCreate}
             onCloseDashboard={() => {
+              if (activeDashboard.isDraft) {
+                handleDiscardDraft();
+                return;
+              }
               setShowWelcome(true);
               if (isLeftBarHidden) {
                 setSidebarOpen(true);
@@ -1007,13 +1164,18 @@ export default function DashboardsWorkspace({
           onClick={() => setImportConflict(null)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-(--color-border)">
               <div className="flex items-center gap-2 text-sm font-semibold text-(--color-text-primary)">
                 <Upload size={15} className="text-indigo-400" />
                 <span>Dashboard Already Exists</span>
+                {importConflict.matchedBy && (
+                  <span className="px-1.5 py-0.5 rounded bg-(--color-bg-tertiary) text-[10px] font-mono text-(--color-text-muted)">
+                    matched by {importConflict.matchedBy}
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -1028,13 +1190,53 @@ export default function DashboardsWorkspace({
                 A dashboard matching{" "}
                 <strong className="text-(--color-text-primary)">{importConflict.title}</strong> is already loaded.
               </p>
-              <div className="rounded-lg border border-(--color-border) bg-(--color-bg-primary) px-3 py-2 font-mono text-[11px] text-(--color-text-muted)">
-                Existing: {importConflict.existing.name} • Incoming: {importConflict.widgetCount} widgets
+
+              <div className="rounded-lg border border-(--color-border) bg-(--color-bg-primary) px-3 py-2 space-y-1.5 font-mono text-[11px] text-(--color-text-muted)">
+                <div>
+                  Existing: <span className="text-(--color-text-secondary)">{importConflict.existing.name}</span> • Incoming: <span className="text-(--color-text-secondary)">{importConflict.widgetCount} widgets</span>
+                </div>
+                {importConflict.isIdentical ? (
+                  <div className="text-emerald-400 font-sans text-[11px]">
+                    No changes detected — incoming file is identical to the existing dashboard.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                    {importConflict.diff?.added?.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+                        +{importConflict.diff.added.length} added
+                      </span>
+                    )}
+                    {importConflict.diff?.modified?.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">
+                        ~{importConflict.diff.modified.length} modified
+                      </span>
+                    )}
+                    {importConflict.diff?.removed?.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">
+                        -{importConflict.diff.removed.length} removed
+                      </span>
+                    )}
+                    {importConflict.diff?.added?.length === 0 &&
+                      importConflict.diff?.modified?.length === 0 &&
+                      importConflict.diff?.removed?.length === 0 && (
+                        <span className="text-(--color-text-muted)">Metadata or layout changed</span>
+                      )}
+                  </div>
+                )}
               </div>
-              <p className="text-[11px] text-(--color-text-muted)">
-                Replacing updates the existing dashboard in place and saves a pre-import backup in Version History.
-              </p>
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] text-(--color-text-muted)">
+                  Copy filename (used when importing as a separate copy)
+                </label>
+                <input
+                  value={importCopyName}
+                  onChange={(e) => setImportCopyName(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-xs font-mono text-(--color-text-primary) outline-none focus:border-(--color-accent)"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-(--color-border)/60">
                 <button
                   type="button"
                   onClick={() => setImportConflict(null)}
@@ -1042,6 +1244,24 @@ export default function DashboardsWorkspace({
                 >
                   Cancel
                 </button>
+                <button
+                  type="button"
+                  onClick={resolveImportSaveAsVersion}
+                  className="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 font-medium cursor-pointer"
+                  title="Keep active canvas unchanged and store incoming JSON in Version History"
+                >
+                  Save as Version
+                </button>
+                {!importConflict.isIdentical && importConflict.diff?.added?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resolveImportMerge}
+                    className="px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-medium cursor-pointer"
+                    title="Keep existing widgets and append only new widgets from the incoming file"
+                  >
+                    Merge New Widgets
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={resolveImportAsCopy}
@@ -1053,12 +1273,41 @@ export default function DashboardsWorkspace({
                   type="button"
                   onClick={resolveImportReplace}
                   className="px-3 py-1.5 rounded-lg bg-(--color-accent) hover:bg-(--color-accent-hover) text-white font-medium cursor-pointer"
+                  title="Overwrite existing dashboard and save a pre-import backup"
                 >
                   Replace Existing
                 </button>
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Import Error / Notice Toast */}
+      {(importError || importNotice) && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 max-w-md px-3.5 py-2.5 rounded-xl border shadow-2xl text-xs ${
+            importError
+              ? "bg-rose-950/90 border-rose-500/40 text-rose-100"
+              : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-primary)"
+          }`}
+        >
+          {importError ? (
+            <AlertTriangle size={14} className="text-rose-400 shrink-0" />
+          ) : (
+            <History size={14} className="text-indigo-400 shrink-0" />
+          )}
+          <span className="flex-1">{importError || importNotice}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setImportError(null);
+              setImportNotice(null);
+            }}
+            className="p-0.5 rounded hover:bg-white/10 cursor-pointer shrink-0"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   RefreshCw,
   Pencil,
@@ -14,14 +15,21 @@ import {
   Terminal,
   Info,
   GripVertical,
+  Image as ImageIcon,
+  Download,
+  Check,
 } from "lucide-react";
 import { marked } from "marked";
 import { normalizeWidgetLayout, isNonSqlWidget } from "../../utils/dashboardSchema";
+import { copyWidgetAsImage, downloadWidgetAsImage } from "../../utils/widgetImageExport";
+import { useSharedWidgetState } from "../../hooks/useWidgetSharedState";
 import FormWidget from "./FormWidget";
 import FileUploadWidget from "./FileUploadWidget";
 import CountdownWidget from "./CountdownWidget";
 import ClockGaugeWidget from "./ClockGaugeWidget";
 import HttpfsWidget from "./HttpfsWidget";
+import DataInspectorWidget from "./DataInspectorWidget";
+import DataSourceWidget from "./DataSourceWidget";
 import DebounceSearchWidget from "./DebounceSearchWidget";
 import {
   ProfileCardWidget,
@@ -109,12 +117,19 @@ export default function WidgetCard({
   onUpdateParameters,
   onExecuteWidgetSql,
   onRunAll,
+  onCopyDashboardImage,
+  onDownloadDashboardImage,
 }) {
   const cardRef = useRef(null);
   const menuRef = useRef(null);
+  const contextMenuRef = useRef(null);
+  const exportToastTimerRef = useRef(null);
   const [resizeInfo, setResizeInfo] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tableFilterText, setTableFilterText] = useState("");
+  const [contextMenu, setContextMenu] = useState(null); // { x, y }
+  const [exportingImage, setExportingImage] = useState(false);
+  const [exportToast, setExportToast] = useState(null); // { type, message }
+  const [tableFilterText, setTableFilterText] = useSharedWidgetState(widget?.id, "tableFilterText", "");
   const [zoomActive, setZoomActive] = useState(false);
 
   const effectiveZoomPaused = Boolean(zoomPaused) && !isMaximizedView && !zoomActive;
@@ -184,6 +199,106 @@ export default function WidgetCard({
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const handleOutside = (e) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target)) {
+        setContextMenu(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setContextMenu(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (exportToastTimerRef.current) {
+        clearTimeout(exportToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showExportToast = (type, message) => {
+    if (exportToastTimerRef.current) clearTimeout(exportToastTimerRef.current);
+    setExportToast({ type, message });
+    exportToastTimerRef.current = setTimeout(() => {
+      setExportToast(null);
+    }, 2600);
+  };
+
+  const handleContextMenu = (e) => {
+    // Allow native browser context menu with Shift+Right-Click, inside editable/editor nodes, links, or when text is selected
+    if (e.shiftKey) return;
+    const target = e.target;
+    if (target?.closest?.('input, textarea, select, [contenteditable="true"], .monaco-editor, a')) {
+      return;
+    }
+    const selection = typeof window !== "undefined" ? window.getSelection?.()?.toString().trim() : "";
+    if (selection) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuOpen(false);
+
+    const menuW = 204;
+    const menuH = onCopyDashboardImage || onDownloadDashboardImage ? 156 : 92;
+    const x = Math.min(Math.max(8, e.clientX), Math.max(8, window.innerWidth - menuW - 8));
+    const y = Math.min(Math.max(8, e.clientY), Math.max(8, window.innerHeight - menuH - 8));
+    setContextMenu({ x, y });
+  };
+
+  const handleCopyImage = async () => {
+    const node = cardRef.current;
+    setContextMenu(null);
+    setMenuOpen(false);
+    if (!node || exportingImage) return;
+
+    setExportingImage(true);
+    try {
+      const res = await copyWidgetAsImage(node, widget.title || "widget");
+      if (res.ok) {
+        if (res.mode === "clipboard") {
+          showExportToast("success", res.warning || "Copied as image");
+        } else {
+          showExportToast("info", res.warning || `Saved ${res.filename}`);
+        }
+      } else {
+        showExportToast("error", res.reason || "Failed to copy image");
+      }
+    } finally {
+      setExportingImage(false);
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    const node = cardRef.current;
+    setContextMenu(null);
+    setMenuOpen(false);
+    if (!node || exportingImage) return;
+
+    setExportingImage(true);
+    try {
+      const res = await downloadWidgetAsImage(node, widget.title || "widget");
+      showExportToast("success", res.warning || `Saved ${res.filename}`);
+    } catch (err) {
+      showExportToast("error", err?.message || "Failed to download PNG");
+    } finally {
+      setExportingImage(false);
+    }
+  };
 
   const startResize = (axis) => (e) => {
     if (!isEditMode || isMaximizedView || !onResize || !cardRef.current) return;
@@ -295,6 +410,27 @@ export default function WidgetCard({
         <HttpfsWidget
           widget={widget}
           dashboardCompute={dashboardCompute}
+          onRunAll={onRunAll}
+        />
+      );
+    }
+
+    if (widget.type === "data_inspector") {
+      return (
+        <DataInspectorWidget
+          widget={widget}
+          dashboardCompute={dashboardCompute}
+        />
+      );
+    }
+
+    if (widget.type === "data_source") {
+      return (
+        <DataSourceWidget
+          widget={widget}
+          parameters={parameters}
+          dashboardCompute={dashboardCompute}
+          onUpdateParameters={onUpdateParameters}
           onRunAll={onRunAll}
         />
       );
@@ -522,6 +658,7 @@ export default function WidgetCard({
       case "geo_map":
         return (
           <GeoMapChart
+            widgetId={widget.id}
             data={data}
             mapping={widget.mapping}
             zoomPaused={effectiveZoomPaused}
@@ -533,11 +670,11 @@ export default function WidgetCard({
       case "media_gallery":
         return <MediaGalleryWidget data={data} mapping={widget.mapping} />;
       case "reel_player":
-        return <ReelPlayerWidget data={data} mapping={widget.mapping} />;
+        return <ReelPlayerWidget widgetId={widget.id} data={data} mapping={widget.mapping} />;
       case "timeline":
         return <TimelineWidget data={data} mapping={widget.mapping} />;
       case "json_inspector":
-        return <JsonInspectorWidget data={data} mapping={widget.mapping} />;
+        return <JsonInspectorWidget widgetId={widget.id} data={data} mapping={widget.mapping} />;
       case "text_marquee":
         return <TextMarqueeWidget data={data} mapping={widget.mapping} parameters={parameters} />;
       case "digital_display":
@@ -546,6 +683,7 @@ export default function WidgetCard({
       default:
         return (
           <MiniDataTable
+            widgetId={widget.id}
             data={data}
             mapping={widget.mapping}
             activeFilter={activeFilter}
@@ -569,6 +707,7 @@ export default function WidgetCard({
     <div
       ref={cardRef}
       data-widget-id={widget.id}
+      onContextMenu={handleContextMenu}
       onMouseDown={() => {
         if (zoomPaused && !isMaximizedView && !zoomActive) {
           setZoomActive(true);
@@ -668,6 +807,7 @@ export default function WidgetCard({
           {!isNonSqlWidget(widget) && (
             <button
               type="button"
+              data-no-capture="true"
               onClick={() => onRefresh(widget)}
               disabled={loading}
               className={`${
@@ -682,6 +822,7 @@ export default function WidgetCard({
           {isMaximizedView && !isNonSqlWidget(widget) && onInspectLineage && (
             <button
               type="button"
+              data-no-capture="true"
               onClick={() => onInspectLineage(widget.id)}
               className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-(--color-bg-tertiary) text-xs text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
               title="Inspect SQL Lineage"
@@ -694,6 +835,7 @@ export default function WidgetCard({
           {isMaximizedView && onEdit && (
             <button
               type="button"
+              data-no-capture="true"
               onClick={() => onEdit(widget)}
               className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-(--color-bg-tertiary) text-xs text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
               title="Edit Panel"
@@ -706,6 +848,7 @@ export default function WidgetCard({
           {!isMaximizedView && !isEditMode && onMaximize && (
             <button
               type="button"
+              data-no-capture="true"
               onClick={() => onMaximize(widget)}
               className="hidden group-hover:inline-flex focus:inline-flex p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) hover:text-(--color-text-primary) transition-colors cursor-pointer"
               title="Maximize Panel"
@@ -717,6 +860,7 @@ export default function WidgetCard({
           {isMaximizedView && onCloseMaximize && (
             <button
               type="button"
+              data-no-capture="true"
               onClick={onCloseMaximize}
               className="inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-xs font-medium text-(--color-text-primary) transition-colors cursor-pointer"
               title="Close Focus View (Esc)"
@@ -730,7 +874,7 @@ export default function WidgetCard({
           )}
 
           {showInfoIcon && (
-            <div className="relative group/info">
+            <div className="relative group/info" data-no-capture="true">
               <button
                 type="button"
                 className="p-1 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) opacity-75 group-hover:opacity-100 hover:text-(--color-text-primary) transition-all cursor-default"
@@ -789,7 +933,7 @@ export default function WidgetCard({
           )}
 
           {isEditMode && (
-            <div className="relative">
+            <div className="relative" data-no-capture="true">
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
@@ -866,6 +1010,24 @@ export default function WidgetCard({
                       <span>Duplicate</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={handleCopyImage}
+                    disabled={exportingImage}
+                    className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer disabled:opacity-50"
+                  >
+                    <ImageIcon size={12} className="text-sky-400" />
+                    <span>Copy as Image</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadImage}
+                    disabled={exportingImage}
+                    className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer disabled:opacity-50"
+                  >
+                    <Download size={12} className="text-(--color-text-secondary)" />
+                    <span>Download PNG</span>
+                  </button>
 
                   {!isMaximizedView && onResize && (
                     <div className="px-3 py-1.5 border-t border-b border-(--color-border)/60 my-1">
@@ -1010,7 +1172,7 @@ export default function WidgetCard({
 
       {/* Free-Style Edge & Corner Resize Handles (Edit Mode only) */}
       {isEditMode && !isMaximizedView && onResize && (
-        <>
+        <div data-no-capture="true">
           <div
             onPointerDown={startResize("x")}
             title="Drag right edge to resize width"
@@ -1032,8 +1194,102 @@ export default function WidgetCard({
               <path d="M9 1L1 9M9 5L5 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </div>
-        </>
+        </div>
       )}
+
+      {/* Subtle Export Feedback Toast */}
+      {exportToast && (
+        <div
+          data-no-capture="true"
+          className={`pointer-events-none absolute bottom-2.5 right-2.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium shadow-lg ${
+            exportToast.type === "error"
+              ? "bg-(--color-bg-primary) border-(--color-error)/50 text-(--color-error)"
+              : exportToast.type === "info"
+              ? "bg-(--color-bg-primary) border-(--color-accent)/50 text-(--color-text-primary)"
+              : "bg-(--color-bg-primary) border-(--color-success)/50 text-(--color-success)"
+          }`}
+        >
+          {exportToast.type === "error" ? (
+            <AlertCircle size={12} className="shrink-0" />
+          ) : (
+            <Check size={12} className="shrink-0" />
+          )}
+          <span className="truncate max-w-[220px]">{exportToast.message}</span>
+        </div>
+      )}
+
+      {/* Right-Click Context Menu (Portal to avoid clipping) */}
+      {contextMenu &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={contextMenuRef}
+            data-no-capture="true"
+            role="menu"
+            style={{ top: contextMenu.y, left: contextMenu.x }}
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed z-[9999] w-52 rounded-xl border border-(--color-border) bg-(--color-bg-primary) shadow-2xl py-1 text-xs"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleCopyImage}
+              disabled={exportingImage}
+              className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {exportingImage ? (
+                <Loader2 size={13} className="animate-spin text-(--color-accent) shrink-0" />
+              ) : (
+                <ImageIcon size={13} className="text-sky-400 shrink-0" />
+              )}
+              <span>Copy as Image</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleDownloadImage}
+              disabled={exportingImage}
+              className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download size={13} className="text-(--color-text-secondary) shrink-0" />
+              <span>Download PNG</span>
+            </button>
+            {(onCopyDashboardImage || onDownloadDashboardImage) && (
+              <>
+                <div className="my-1 border-t border-(--color-border)/70" />
+                {onCopyDashboardImage && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      onCopyDashboardImage();
+                    }}
+                    className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
+                  >
+                    <ImageIcon size={13} className="text-emerald-400 shrink-0" />
+                    <span>Copy Full Dashboard</span>
+                  </button>
+                )}
+                {onDownloadDashboardImage && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      onDownloadDashboardImage();
+                    }}
+                    className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer"
+                  >
+                    <Download size={13} className="text-(--color-text-secondary) shrink-0" />
+                    <span>Download Dashboard PNG</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Play, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, Play, Loader2, CheckCircle2, AlertCircle, History } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { WIDGET_TYPES, inferWidgetMapping } from "../../utils/dashboardSchema";
@@ -7,6 +7,7 @@ import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
 import { useLivy } from "../../context/LivyContext";
 import { listInstalledMaps } from "../../utils/geoMapRegistry";
 import GeoMapManagerModal from "./GeoMapManagerModal";
+import WidgetTypePicker from "./WidgetTypePicker";
 import {
   ensureStandaloneSqlProviders,
   setSqlDialectOverride,
@@ -24,6 +25,8 @@ export default function WidgetEditorModal({
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [saveCheckpoint, setSaveCheckpoint] = useState(false);
+  const [checkpointMsg, setCheckpointMsg] = useState("");
   const [type, setType] = useState("bar");
   const [sql, setSql] = useState("");
   const [markdown, setMarkdown] = useState("");
@@ -133,6 +136,13 @@ export default function WidgetEditorModal({
   const [httpfsPageSize, setHttpfsPageSize] = useState(100);
   const [httpfsMaxPages, setHttpfsMaxPages] = useState(1);
   const [httpfsAutoRun, setHttpfsAutoRun] = useState(true);
+  const [inspectorSources, setInspectorSources] = useState("");
+  const [inspectorFormat, setInspectorFormat] = useState("auto");
+  const [inspectorTargetName, setInspectorTargetName] = useState("dashboard.inspected_data");
+  const [inspectorUnionByName, setInspectorUnionByName] = useState(false);
+  const [inspectorSampleLimit, setInspectorSampleLimit] = useState(50);
+  const [inspectorProfileLimit, setInspectorProfileLimit] = useState(10000);
+  const [dataSourceDefaultMode, setDataSourceDefaultMode] = useState("upload");
 
   const [previewResult, setPreviewResult] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -273,8 +283,19 @@ export default function WidgetEditorModal({
     setHttpfsMaxPages(Number(hc.maxPages) || 1);
     setHttpfsAutoRun(hc.autoRunDashboard !== false);
 
+    const ic = widget?.inspectorConfig || {};
+    setInspectorSources(ic.sources || "");
+    setInspectorFormat(ic.format || "auto");
+    setInspectorTargetName(ic.targetName || "dashboard.inspected_data");
+    setInspectorUnionByName(Boolean(ic.unionByName));
+    setInspectorSampleLimit(Number(ic.sampleLimit) || 50);
+    setInspectorProfileLimit(Number(ic.profileLimit) || 10000);
+    setDataSourceDefaultMode(widget?.dataSourceConfig?.defaultMode || "upload");
+
     setPreviewResult(widget?.cachedResult || null);
     setPreviewError(null);
+    setSaveCheckpoint(false);
+    setCheckpointMsg("");
   }, [isOpen, widget]);
 
   if (!isOpen) return null;
@@ -349,6 +370,8 @@ export default function WidgetEditorModal({
         type === "markdown" ||
         type === "file_upload" ||
         type === "httpfs" ||
+        type === "data_inspector" ||
+        type === "data_source" ||
         type === "gauge_clock" ||
         (type === "form" && formMode !== "sql_action")
           ? ""
@@ -400,6 +423,53 @@ export default function WidgetEditorModal({
               pageSize: Math.max(1, Number(httpfsPageSize) || 100),
               maxPages: Math.min(20, Math.max(1, Number(httpfsMaxPages) || 1)),
               autoRunDashboard: httpfsAutoRun,
+            },
+          }
+        : {}),
+      ...(type === "data_source"
+        ? {
+            dataSourceConfig: {
+              defaultMode: dataSourceDefaultMode || "upload",
+            },
+            fileUploadConfig: {
+              targetTable: uploadTargetTable.trim(),
+              uploadMode: uploadMode || "replace",
+              mergeKey: uploadMergeKey.trim(),
+              autoRunDashboard: uploadAutoRun,
+              ...(uploadHelperText.trim() ? { helperText: uploadHelperText.trim() } : {}),
+            },
+            httpfsConfig: {
+              url: httpfsUrl.trim(),
+              targetTable: httpfsTargetTable.trim() || "httpfs_table",
+              format: httpfsFormat || "auto",
+              cacheTtlSec: Number(httpfsCacheTtlSec) || 0,
+              jsonArrayPath: httpfsJsonArrayPath.trim(),
+              paginationMode: httpfsPaginationMode || "none",
+              pageSize: Math.max(1, Number(httpfsPageSize) || 100),
+              maxPages: Math.min(20, Math.max(1, Number(httpfsMaxPages) || 1)),
+              autoRunDashboard: httpfsAutoRun,
+            },
+            inspectorConfig: {
+              engine: engine || "auto",
+              sources: inspectorSources.trim(),
+              format: inspectorFormat || "auto",
+              targetName: inspectorTargetName.trim() || "dashboard.inspected_data",
+              unionByName: Boolean(inspectorUnionByName),
+              sampleLimit: Math.min(500, Math.max(10, Number(inspectorSampleLimit) || 50)),
+              profileLimit: Math.max(100, Number(inspectorProfileLimit) || 10000),
+            },
+          }
+        : {}),
+      ...(type === "data_inspector"
+        ? {
+            inspectorConfig: {
+              engine: engine || "auto",
+              sources: inspectorSources.trim(),
+              format: inspectorFormat || "auto",
+              targetName: inspectorTargetName.trim() || "dashboard.inspected_data",
+              unionByName: Boolean(inspectorUnionByName),
+              sampleLimit: Math.min(500, Math.max(10, Number(inspectorSampleLimit) || 50)),
+              profileLimit: Math.max(100, Number(inspectorProfileLimit) || 10000),
             },
           }
         : {}),
@@ -568,7 +638,10 @@ export default function WidgetEditorModal({
       },
       ...(previewResult ? { cachedResult: previewResult } : {}),
     };
-    onSave(nextWidget);
+    onSave(nextWidget, {
+      saveVersion: Boolean(saveCheckpoint),
+      versionMessage: checkpointMsg.trim(),
+    });
   };
 
   const selectedYList = yFieldsText
@@ -620,17 +693,7 @@ export default function WidgetEditorModal({
             </label>
             <label className="flex flex-col gap-1 text-(--color-text-secondary)">
               Widget Type
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
-              >
-                {WIDGET_TYPES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              <WidgetTypePicker value={type} onChange={(nextType) => setType(nextType)} />
             </label>
           </div>
 
@@ -1018,6 +1081,198 @@ export default function WidgetEditorModal({
                   className="accent-(--color-accent)"
                 />
                 <span>Auto-run sibling dashboard widgets after table materializes</span>
+              </label>
+            </div>
+          ) : type === "data_source" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/40">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-(--color-text-secondary) font-medium">Default Data Source Tab</span>
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border)">
+                  {[
+                    { id: "upload", label: "Upload File" },
+                    { id: "httpfs", label: "Remote URL / API" },
+                    { id: "inspect", label: "Inspect / SQL" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDataSourceDefaultMode(opt.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                        dataSourceDefaultMode === opt.id
+                          ? "bg-(--color-accent)/15 text-(--color-accent) border border-(--color-accent)/40"
+                          : "text-(--color-text-muted) hover:text-(--color-text-primary) border border-transparent"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {dataSourceDefaultMode === "upload" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Target DuckDB Table
+                    <input
+                      value={uploadTargetTable}
+                      onChange={(e) => setUploadTargetTable(e.target.value)}
+                      placeholder="dashboard.my_data"
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Upload Mode
+                    <select
+                      value={uploadMode}
+                      onChange={(e) => setUploadMode(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                    >
+                      <option value="replace">Replace</option>
+                      <option value="append">Append</option>
+                      <option value="merge">Merge</option>
+                    </select>
+                  </label>
+                </div>
+              ) : dataSourceDefaultMode === "httpfs" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary) sm:col-span-2">
+                    Remote URL / API Endpoint
+                    <input
+                      value={httpfsUrl}
+                      onChange={(e) => setHttpfsUrl(e.target.value)}
+                      placeholder="https://.../data.parquet or https://api.example.com/items"
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Target DuckDB Table
+                    <input
+                      value={httpfsTargetTable}
+                      onChange={(e) => setHttpfsTargetTable(e.target.value)}
+                      placeholder="httpfs_table"
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Format
+                    <select
+                      value={httpfsFormat}
+                      onChange={(e) => setHttpfsFormat(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                    >
+                      <option value="auto">Auto</option>
+                      <option value="parquet">Parquet</option>
+                      <option value="csv">CSV</option>
+                      <option value="json">JSON</option>
+                    </select>
+                  </label>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary) sm:col-span-2">
+                    Default Source URL(s) or Table Name
+                    <textarea
+                      rows={2}
+                      value={inspectorSources}
+                      onChange={(e) => setInspectorSources(e.target.value)}
+                      placeholder="https://.../data.parquet OR db.table"
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    DuckDB Target
+                    <input
+                      value={inspectorTargetName}
+                      onChange={(e) => setInspectorTargetName(e.target.value)}
+                      placeholder="dashboard.inspected_data"
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Format
+                    <select
+                      value={inspectorFormat}
+                      onChange={(e) => setInspectorFormat(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                    >
+                      <option value="auto">Auto</option>
+                      <option value="parquet">Parquet</option>
+                      <option value="csv">CSV</option>
+                      <option value="json">JSON</option>
+                      <option value="table">Table</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <p className="text-[10px] text-(--color-text-muted)">
+                Users can switch seamlessly between Upload File, Remote URL / API, and Inspect / SQL directly on the widget card.
+              </p>
+            </div>
+          ) : type === "data_inspector" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/40">
+              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                Default Source URL(s) or Table Name
+                <textarea
+                  rows={2}
+                  value={inspectorSources}
+                  onChange={(e) => setInspectorSources(e.target.value)}
+                  placeholder="https://.../data.parquet (one per line) OR db.table"
+                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                />
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Format
+                  <select
+                    value={inspectorFormat}
+                    onChange={(e) => setInspectorFormat(e.target.value)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="parquet">Parquet</option>
+                    <option value="csv">CSV</option>
+                    <option value="json">JSON</option>
+                    <option value="table">Table</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  DuckDB Target
+                  <input
+                    value={inspectorTargetName}
+                    onChange={(e) => setInspectorTargetName(e.target.value)}
+                    placeholder="dashboard.inspected_data"
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) font-mono text-xs text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Sample Limit
+                  <input
+                    type="number"
+                    min={10}
+                    max={500}
+                    value={inspectorSampleLimit}
+                    onChange={(e) => setInspectorSampleLimit(Number(e.target.value) || 50)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                  Profile Limit
+                  <input
+                    type="number"
+                    min={100}
+                    value={inspectorProfileLimit}
+                    onChange={(e) => setInspectorProfileLimit(Number(e.target.value) || 10000)}
+                    className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                  />
+                </label>
+              </div>
+              <label className="inline-flex items-center gap-2 text-(--color-text-primary) cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={inspectorUnionByName}
+                  onChange={(e) => setInspectorUnionByName(e.target.checked)}
+                  className="accent-(--color-accent)"
+                />
+                <span>Enable union_by_name for multiple remote files</span>
               </label>
             </div>
           ) : type === "debounce_search" ? (
@@ -2387,20 +2642,46 @@ export default function WidgetEditorModal({
             </>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-(--color-border)">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-lg bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-1.5 rounded-lg bg-(--color-accent) text-white font-medium hover:bg-(--color-accent-hover) cursor-pointer"
-            >
-              Save Widget
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-(--color-border)">
+            {widget?.id ? (
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-(--color-text-secondary) cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={saveCheckpoint}
+                    onChange={(e) => setSaveCheckpoint(e.target.checked)}
+                    className="accent-indigo-500 cursor-pointer"
+                  />
+                  <History size={12} className="text-indigo-400" />
+                  <span>Save version checkpoint</span>
+                </label>
+                {saveCheckpoint && (
+                  <input
+                    value={checkpointMsg}
+                    onChange={(e) => setCheckpointMsg(e.target.value)}
+                    placeholder={`Edited "${title || widget?.title || "widget"}"`}
+                    className="w-52 px-2 py-1 rounded-md bg-(--color-bg-primary) border border-(--color-border) text-[11px] text-(--color-text-primary) outline-none focus:border-(--color-accent)"
+                  />
+                )}
+              </div>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg bg-(--color-bg-tertiary) text-(--color-text-primary) cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-(--color-accent) text-white font-medium hover:bg-(--color-accent-hover) cursor-pointer"
+              >
+                Save Widget
+              </button>
+            </div>
           </div>
         </form>
       </div>

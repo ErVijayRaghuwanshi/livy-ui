@@ -17,6 +17,7 @@ import {
 } from "../services/ai/llmProvider";
 import { runAgentConversation } from "../services/ai/agentRunner";
 import { executeSubAgentTool } from "../services/ai/subAgentTools";
+import { getComputeStatus } from "../services/ai/computeStatus";
 import { upsertMessageVector, searchMemory, clearMemory } from "../services/ai/vectorStore";
 import { generateEmbedding, SEMANTIC_EMBEDDING_MODEL } from "../services/ai/embeddingClient";
 import { useSqlFiles } from "./SqlFilesContext";
@@ -57,6 +58,7 @@ export function AiProvider({ children, editorRef }) {
   const geminiApiKey = settings["ai.geminiApiKey"] || "";
   const openaiApiKey = settings["ai.openaiApiKey"] || "";
   const customUrl = settings["ai.customUrl"] || "http://localhost:8000/v1";
+  const customModel = (settings["ai.customModel"] || "").trim();
   const customApiKey = settings["ai.customApiKey"] || "";
   const ollamaThinking = settings["ai.ollamaThinking"] || "disabled";
   const setOllamaThinking = (val) => updateSetting("ai.ollamaThinking", val);
@@ -79,32 +81,58 @@ export function AiProvider({ children, editorRef }) {
       return {
         workspaceMode: localStorage.getItem("livy-workspace-mode") || "sql",
         selectedDashboardId: localStorage.getItem("livy-selected-dashboard-id") || null,
+        showDashboardWelcome: localStorage.getItem("livy-dashboards-show-welcome") === "true",
       };
     } catch {
-      return { workspaceMode: "sql", selectedDashboardId: null };
+      return { workspaceMode: "sql", selectedDashboardId: null, showDashboardWelcome: false };
     }
   });
 
   useEffect(() => {
     const onWorkspaceChanged = (e) => {
       if (e?.detail) {
-        setWorkspaceCtx({
+        setWorkspaceCtx((prev) => ({
+          ...prev,
           workspaceMode: e.detail.workspaceMode || "sql",
           selectedDashboardId: e.detail.selectedDashboardId || null,
-        });
+        }));
+      }
+    };
+    const onWelcomeChanged = (e) => {
+      if (e?.detail && typeof e.detail.showWelcome === "boolean") {
+        setWorkspaceCtx((prev) => ({
+          ...prev,
+          showDashboardWelcome: e.detail.showWelcome,
+        }));
       }
     };
     window.addEventListener("livy-workspace-context-changed", onWorkspaceChanged);
-    return () => window.removeEventListener("livy-workspace-context-changed", onWorkspaceChanged);
+    window.addEventListener("livy-dashboard-welcome-changed", onWelcomeChanged);
+    return () => {
+      window.removeEventListener("livy-workspace-context-changed", onWorkspaceChanged);
+      window.removeEventListener("livy-dashboard-welcome-changed", onWelcomeChanged);
+    };
   }, []);
 
-  // Auto-attach currently active editor file or active dashboard JSON (VS Code Copilot behavior)
+  // Auto-attach currently active editor file or active dashboard JSON (VS Code Copilot behavior).
+  // On the Dashboards Welcome screen (or Dashboards mode with no dashboard selected), clear any
+  // auto-attached SQL tab so unrelated editor context is never dragged into dashboard prompts.
   useEffect(() => {
+    const inDashboardsMode = workspaceCtx.workspaceMode === "dashboards";
     const activeDashboard =
-      workspaceCtx.workspaceMode === "dashboards" && workspaceCtx.selectedDashboardId
+      inDashboardsMode && !workspaceCtx.showDashboardWelcome && workspaceCtx.selectedDashboardId
         ? (sqlFiles?.files || []).find((f) => f.id === workspaceCtx.selectedDashboardId)
         : null;
-    const active = activeDashboard || sqlFiles?.activeFile;
+
+    if (inDashboardsMode && !activeDashboard) {
+      setAttachedContexts((prev) => {
+        const next = prev.filter((c) => !c.isAutoAttached);
+        return next.length === prev.length ? prev : next;
+      });
+      return;
+    }
+
+    const active = inDashboardsMode ? activeDashboard : sqlFiles?.activeFile;
     if (!active || !active.id || active.id === "settings" || active.isSpecial) {
       return;
     }
@@ -145,7 +173,21 @@ export function AiProvider({ children, editorRef }) {
     sqlFiles?.files,
     workspaceCtx.workspaceMode,
     workspaceCtx.selectedDashboardId,
+    workspaceCtx.showDashboardWelcome,
   ]);
+
+  useEffect(() => {
+    const onOpenWithContext = (e) => {
+      const ctx = e?.detail?.context;
+      if (!ctx?.id) return;
+      setAttachedContexts((prev) => {
+        if (prev.some((c) => c.id === ctx.id)) return prev;
+        return [...prev, ctx];
+      });
+    };
+    window.addEventListener("livy-open-copilot-with-context", onOpenWithContext);
+    return () => window.removeEventListener("livy-open-copilot-with-context", onOpenWithContext);
+  }, []);
 
   const addAttachedContext = useCallback((item) => {
     if (!item || !item.id) return;
@@ -182,6 +224,8 @@ export function AiProvider({ children, editorRef }) {
       ? settings["ai.geminiModel"] || "gemini-3.8-flash"
       : provider === "openai"
       ? settings["ai.openaiModel"] || "gpt-4o-mini"
+      : provider === "custom"
+      ? customModel || "default"
       : settings["ai.defaultModel"] || "nemotron-3-nano:4b";
 
   // Resolved list of models
@@ -191,7 +235,7 @@ export function AiProvider({ children, editorRef }) {
       : provider === "openai"
       ? openaiModels.map((m) => ({ name: m.id || m.name, model: m.id || m.model, displayName: m.name, supportsTools: m.supportsTools ?? true }))
       : provider === "custom"
-      ? [{ name: "default", model: "default", displayName: "default", supportsTools: true }]
+      ? [{ name: customModel || "default", model: customModel || "default", displayName: customModel || "default", supportsTools: true }]
       : ollamaModels;
 
   // Status indicator
@@ -325,6 +369,8 @@ export function AiProvider({ children, editorRef }) {
         updateSetting("ai.geminiModel", modelName);
       } else if (provider === "openai") {
         updateSetting("ai.openaiModel", modelName);
+      } else if (provider === "custom") {
+        updateSetting("ai.customModel", modelName);
       } else {
         updateSetting("ai.defaultModel", modelName);
       }
@@ -345,6 +391,8 @@ export function AiProvider({ children, editorRef }) {
   // Clear chat history
   const clearChat = useCallback(() => {
     stopGeneration();
+    dismissedFileIdRef.current = null;
+    setAttachedContexts((prev) => prev.filter((c) => c.isAutoAttached));
     setMessages([createWelcomeMessage(activeEngine, activeDatabase)]);
     try {
       localStorage.removeItem(STORAGE_KEY_CHAT_HISTORY);
@@ -405,6 +453,8 @@ export function AiProvider({ children, editorRef }) {
             sections.push(`### Pinned Query Results (${rows.length} rows):\n\`\`\`json\n${JSON.stringify(sample, null, 2)}\n\`\`\``);
           }
         }
+      } else if (ctx.type === "inspector" && ctx.content) {
+        sections.push(String(ctx.content));
       } else if (ctx.type === "cluster") {
         const activeDb =
           livyContext?.activeHost?.database ||
@@ -421,9 +471,10 @@ export function AiProvider({ children, editorRef }) {
 
   // Send a message and trigger the agent loop
   const sendMessage = useCallback(
-    async (text, overrideContexts = null) => {
+    async (text, overrideContexts = null, options = {}) => {
       const userText = String(text || "").trim();
       if (!userText || isStreaming) return;
+      const excludeMessageId = options?.excludeMessageId || null;
 
       const currentContexts = overrideContexts || attachedContexts;
       const pinnedContext = resolveContextPayload(currentContexts);
@@ -462,34 +513,11 @@ export function AiProvider({ children, editorRef }) {
       );
       const supportsTools = currentModelObj?.supportsTools ?? true;
 
-      // Check compute reachability live
-      const isDuckDB = activeEngine === "duckdb";
-      const isDoris = activeEngine === "doris";
-      const isSpark = !isDuckDB && !isDoris;
-      const isOnline = livyContext?.isOnline ?? (typeof window !== "undefined" ? window.navigator.onLine : true);
-      const isServerReachable = livyContext?.isServerReachable;
-      const activeHost = livyContext?.activeHost || {};
-      const sessionId = livyContext?.sessionId;
-      const sessionState = livyContext?.sessionState;
-
-      const isComputeOffline = isDuckDB
-        ? isServerReachable === false
-        : !isOnline ||
-          isServerReachable === false ||
-          (isSpark && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed"));
-
-      let offlineReason = "";
-      if (isDuckDB && isServerReachable === false) {
-        offlineReason = "DuckDB-Wasm initialization failed";
-      } else if (!isDuckDB && !isOnline) {
-        offlineReason = "Browser is offline";
-      } else if (!isDuckDB && isServerReachable === false) {
-        offlineReason = `${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost.url || "cluster"} is offline or unreachable`;
-      } else if (isSpark && sessionId === null) {
-        offlineReason = "No active Spark session attached";
-      } else if (isSpark && (sessionState === "dead" || sessionState === "killed")) {
-        offlineReason = `Spark session #${sessionId} is ${sessionState}`;
-      }
+      // Check compute reachability live (shared helper)
+      const { isComputeOffline, offlineReason } = getComputeStatus({
+        activeEngine,
+        livyContext,
+      });
 
       // Build context bridge
       const runnerContext = {
@@ -505,7 +533,9 @@ export function AiProvider({ children, editorRef }) {
       };
 
       // Hybrid Vector Memory or Anchor + Sliding Window Conversation History
-      const validRawMessages = messages.filter((m) => m.id !== "welcome" && !m.isError && m.content);
+      const validRawMessages = messages.filter(
+        (m) => m.id !== "welcome" && m.id !== excludeMessageId && !m.isError && m.content
+      );
       const validHistory = validRawMessages.map((m) => ({
         role: m.role,
         content: m.content,
@@ -654,6 +684,18 @@ export function AiProvider({ children, editorRef }) {
       } catch (err) {
         if (err.name === "AbortError") {
           console.log("[AiContext] User aborted generation");
+          if (accumulatedText.trim()) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: uuidv4(),
+                role: "assistant",
+                content: `${accumulatedText}\n\n*(Generation stopped)*`,
+                reasoning: accumulatedReasoning,
+                timestamp: new Date().toISOString(),
+              },
+            ]);
+          }
         } else {
           console.error("[AiContext] Agent error:", err);
           let helpHint = "";
@@ -692,7 +734,6 @@ export function AiProvider({ children, editorRef }) {
       agentMode,
       attachedContexts,
       resolveContextPayload,
-      clearAttachedContexts,
       provider,
       hostUrl,
       geminiApiKey,
@@ -721,7 +762,7 @@ export function AiProvider({ children, editorRef }) {
         promptToRetry = lastUser?.content || "";
       }
       if (promptToRetry) {
-        sendMessage(promptToRetry);
+        sendMessage(promptToRetry, null, { excludeMessageId: failedMessageId });
       }
     },
     [messages, sendMessage]
@@ -800,7 +841,7 @@ export function AiProvider({ children, editorRef }) {
           break;
       }
     },
-    [editorRef, sqlFiles]
+    [editorRef, sqlFiles, livyContext, schemaContext, activeEngine]
   );
 
   const providerLabel =

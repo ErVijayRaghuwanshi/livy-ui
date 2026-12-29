@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useSharedWidgetState } from "../../hooks/useWidgetSharedState";
 import {
   BadgeCheck,
   ChevronLeft,
@@ -534,15 +535,15 @@ export function MediaGalleryWidget({ data, mapping = {} }) {
 /**
  * Declarative Short Video / Reel Player widget with autoplay, loop, auto-next & engagement stats.
  */
-export function ReelPlayerWidget({ data, mapping = {} }) {
+export function ReelPlayerWidget({ widgetId = null, data, mapping = {} }) {
   const rows = data?.rows || [];
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(() => Boolean(mapping.autoPlay));
-  const [loop, setLoop] = useState(() => Boolean(mapping.loop));
-  const [autoPlayNext, setAutoPlayNext] = useState(() => mapping.autoPlayNext !== false);
-  const [muted, setMuted] = useState(() => Boolean(mapping.autoPlay));
-  const [aspectRatio, setAspectRatio] = useState(() => normalizeAspectRatio(mapping.aspectRatio));
-  const [objectFit, setObjectFit] = useState(() => (mapping.objectFit === "cover" ? "cover" : "contain"));
+  const [activeIdx, setActiveIdx] = useSharedWidgetState(widgetId, "reelActiveIdx", 0);
+  const [autoPlay, setAutoPlay] = useSharedWidgetState(widgetId, "reelAutoPlay", () => Boolean(mapping.autoPlay));
+  const [loop, setLoop] = useSharedWidgetState(widgetId, "reelLoop", () => Boolean(mapping.loop));
+  const [autoPlayNext, setAutoPlayNext] = useSharedWidgetState(widgetId, "reelAutoPlayNext", () => mapping.autoPlayNext !== false);
+  const [muted, setMuted] = useSharedWidgetState(widgetId, "reelMuted", () => Boolean(mapping.autoPlay));
+  const [aspectRatio, setAspectRatio] = useSharedWidgetState(widgetId, "reelAspectRatio", () => normalizeAspectRatio(mapping.aspectRatio));
+  const [objectFit, setObjectFit] = useSharedWidgetState(widgetId, "reelObjectFit", () => (mapping.objectFit === "cover" ? "cover" : "contain"));
   const [naturalAspect, setNaturalAspect] = useState(null);
 
   useEffect(() => {
@@ -956,9 +957,9 @@ function JsonNode({ name, value, depth = 0, search = "" }) {
 /**
  * Declarative Collapsible JSON / Struct Inspector widget.
  */
-export function JsonInspectorWidget({ data, mapping = {} }) {
+export function JsonInspectorWidget({ widgetId = null, data, mapping = {} }) {
   const rows = data?.rows || [];
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSharedWidgetState(widgetId, "jsonSearch", "");
   const [copied, setCopied] = useState(false);
 
   const parsedValue = useMemo(() => {

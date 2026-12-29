@@ -365,6 +365,20 @@ export default function App() {
   }, [isAiPanelOpen]);
 
   useEffect(() => {
+    const onOpenCopilotWithContext = (e) => {
+      setIsAiPanelOpen(true);
+      const prompt = e?.detail?.prompt;
+      if (prompt) {
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("livy-copilot-prefill-prompt", { detail: { prompt } }));
+        }, 120);
+      }
+    };
+    window.addEventListener("livy-open-copilot-with-context", onOpenCopilotWithContext);
+    return () => window.removeEventListener("livy-open-copilot-with-context", onOpenCopilotWithContext);
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem("livy-ai-panel-width", String(aiPanelWidth));
   }, [aiPanelWidth]);
 

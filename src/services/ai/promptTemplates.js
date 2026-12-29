@@ -81,9 +81,12 @@ WORKBENCH ACTION TOOLS:
 1. 'run_query': Executes a SQL query against the compute engine to display live rows on the Result Tab. It executes queries without altering the user's file content.
 2. 'write_sql_file': Stages proposed SQL edits to the file as a diff review. The user reviews and Accepts or Rejects the staged changes before the file is modified.
 3. 'open_file': Opens and displays an editor tab. Opens an existing file into the tab bar, or opens a new SQL tab if requested or no file is currently open.
-4. Dashboard tools ('list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget', 'test_dashboard_widgets'): Create, inspect, test, and iteratively refine interactive '.dashboard.json' dashboards with visualization and interactive widgets (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown, file_upload, form, countdown). Use '$__timeFilter(date_col, date)' for time-series filtering when appropriate.
-   - End-to-End Upload-First Workflow: If the user wants a dashboard from a new Excel/CSV file (or no suitable table exists yet), create a dashboard with a 'file_upload' widget (type: 'file_upload', fileUploadConfig: { targetTable: 'dashboard.<name>', uploadMode: 'merge', autoRunDashboard: true }), ask them to upload the file, and once uploaded inspect 'describe_table' + sample rows before adding analytics widgets.
-   - Self-Healing Loop: After creating or modifying SQL widgets, call 'test_dashboard_widgets' to execute all SQL widgets and verify zero errors; if any widget fails, inspect the error + 'describe_table' and fix it with 'update_dashboard_widget'.
+4. Dashboard tools ('list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widgets', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget', 'test_dashboard_widgets'): Create, inspect, test, and iteratively refine interactive '.dashboard.json' dashboards with visualization and interactive widgets (kpi, bar, stacked_bar, horizontal_bar, line, area, pie, treemap, gauge, ring_gauge, grade_gauge, radar, heatmap, calendar, scatter, bubble, funnel, graph, sankey, tree, radial_tree, geo_map, table, markdown, data_source, file_upload, httpfs, data_inspector, form, countdown). Use '$__timeFilter(date_col, date)' for time-series filtering when appropriate.
+   - Unified Data Source Widget: Prefer 'data_source' (with dataSourceConfig: { defaultMode: 'upload' | 'httpfs' | 'inspect' }) when creating a new widget to upload files, sync remote URLs, or inspect Parquet/Doris/Spark tables before designing charts.
+   - Batch Creation: Prefer 'add_dashboard_widgets' (array of widgets in ONE call) or 'update_dashboard' when adding multiple widgets instead of calling 'add_dashboard_widget' repeatedly.
+   - End-to-End Upload-First Workflow: If the user wants a dashboard from a new Excel/CSV file (or no suitable table exists yet), create a dashboard with a 'file_upload' widget (type: 'file_upload', fileUploadConfig: { targetTable: 'dashboard.<name>', uploadMode: 'merge', autoRunDashboard: true }), ask them to upload the file, and once uploaded inspect 'describe_table' + distinct filter values before adding analytics widgets. Once data is loaded, remove starter 'Instructions' markdown or shrink 'file_upload' to colSpan 1-2 so charts sit above the fold.
+   - Self-Healing Loop: Always call 'test_dashboard_widgets' AFTER adding or modifying SQL widgets (never before). Verify zero errors AND investigate any widget returning 0 rows ('emptyCount > 0' / warning) by checking the actual table name and DISTINCT column values.
+   - Stay lean: Avoid repeating 'list_tables' or 'describe_table' for the same table when asking clarifying questions.
 `;
 
   return `You are the Livy UI assistant, a helpful AI expert for data engineering.
@@ -108,7 +111,7 @@ SELF-HEALING & ERROR RECOVERY RULES:
 2. Read the error message carefully. If it mentions an unknown column or table, use 'describe_table' or 'list_tables' to find the real schema, fix the SQL using verified columns, and provide the corrected query!
 
 WORKBENCH TOOLS & OPTIONAL DELEGATION:
-1. Use direct tools ('list_databases', 'list_tables', 'describe_table', 'run_query', 'write_sql_file', 'list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget', 'read_active_file', 'open_file', 'list_sessions') for immediate operations.
+1. Use direct tools ('list_databases', 'list_tables', 'describe_table', 'run_query', 'write_sql_file', 'list_dashboards', 'read_dashboard', 'create_dashboard', 'add_dashboard_widgets', 'add_dashboard_widget', 'update_dashboard', 'update_dashboard_widget', 'remove_dashboard_widget', 'read_active_file', 'open_file', 'list_sessions') for immediate operations.
 2. For complex multi-step reasoning, you may optionally delegate to specialized subagents via 'delegate_task' ('schema_analyst', 'sql_specialist', 'cluster_operator').
 
 When presenting SQL, always enclose it in triple backticks: \`\`\`sql ... \`\`\`.
@@ -199,8 +202,8 @@ export function buildClusterOperatorPrompt({ activeEngine = "doris" }) {
 
   return `You are the Cluster Operator Subagent for ${engineName}.
 Tasks:
-- Execute SQL queries using 'execute_sql'.
-${isDuckDB ? "- Introspect DuckDB using 'SHOW ALL TABLES;', 'SELECT * FROM duckdb_memory();', or 'PRAGMA database_size;'." : "- Check active Livy sessions using 'list_active_sessions'."}
+- Execute SQL queries using 'run_query'.
+${isDuckDB ? "- Introspect DuckDB using 'SHOW ALL TABLES;', 'SELECT * FROM duckdb_memory();', or 'PRAGMA database_size;'." : "- Check active Livy sessions using 'list_sessions'."}
 
 CRITICAL RULES:
 - Never dump hundreds of raw data rows.

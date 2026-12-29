@@ -13,6 +13,13 @@ import {
   DASHBOARD_FILE_EXT,
 } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
+import { saveDashboardVersion } from "../../utils/dashboardVersioning";
+import { getComputeStatus } from "./computeStatus";
+
+let widgetIdSeq = 0;
+function nextWidgetId(idx = 0) {
+  return `w_${Date.now()}_${++widgetIdSeq}_${idx}`;
+}
 
 /**
  * Supervisor tool specifications (what the Main Agent can see).
@@ -220,6 +227,30 @@ export const SUPERVISOR_TOOLS = [
           mergeKey: { type: "string", description: "Shorthand for fileUploadConfig.mergeKey." },
         },
         required: ["title", "type"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_dashboard_widgets",
+      description:
+        "Batch-appends multiple visualization widgets to an existing or active .dashboard.json file in ONE atomic call. Prefer this over calling add_dashboard_widget repeatedly when building a full dashboard.",
+      parameters: {
+        type: "object",
+        properties: {
+          dashboardFileName: {
+            type: "string",
+            description: "Optional target .dashboard.json filename. Defaults to active dashboard file.",
+          },
+          widgets: {
+            type: "array",
+            description:
+              "Array of widget objects: { title, description, type, sql, markdown, mapping, colSpan, rowSpan, layout }.",
+            items: { type: "object" },
+          },
+        },
+        required: ["widgets"],
       },
     },
   },
@@ -510,28 +541,74 @@ function isNetworkOrOfflineError(err) {
 
 /**
  * Resolves the target .dashboard.json file by explicit filename, active tab, or selected dashboard ID.
+ * Checks the per-turn `dashboardState` overlay first so consecutive/parallel tool calls in the same
+ * turn never read a stale React snapshot.
  */
-function resolveTargetDashboard(sqlFiles, dashboardFileName) {
+function resolveTargetDashboard(sqlFiles, dashboardFileName, dashboardState = null) {
+  const applyOverlay = (dash) => {
+    if (!dash || !dashboardState) return dash;
+    const byId = dashboardState.get(dash.id);
+    if (byId) return byId;
+    const byName = dash.name ? dashboardState.get(dash.name.toLowerCase()) : null;
+    if (byName) return byName;
+    return dash;
+  };
+
   const allFiles = sqlFiles?.files || [];
   const dashFiles = allFiles.filter((f) => f.name?.toLowerCase().endsWith(DASHBOARD_FILE_EXT));
   if (dashboardFileName) {
     const query = dashboardFileName.trim().toLowerCase();
-    const withExt = query.endsWith(DASHBOARD_FILE_EXT) ? query : `${query.replace(/\.json$/i, "")}${DASHBOARD_FILE_EXT}`;
-    const exact = dashFiles.find((f) => f.name.toLowerCase() === query || f.name.toLowerCase() === withExt);
-    if (exact) return exact;
+    const withExt = query.endsWith(DASHBOARD_FILE_EXT)
+      ? query
+      : `${query.replace(/\.json$/i, "")}${DASHBOARD_FILE_EXT}`;
+    if (dashboardState) {
+      const overlaid = dashboardState.get(query) || dashboardState.get(withExt);
+      if (overlaid) return overlaid;
+    }
+    const exact = dashFiles.find(
+      (f) => f.name.toLowerCase() === query || f.name.toLowerCase() === withExt
+    );
+    if (exact) return applyOverlay(exact);
   }
   if (sqlFiles?.activeFile?.name?.toLowerCase().endsWith(DASHBOARD_FILE_EXT)) {
-    return sqlFiles.activeFile;
+    return applyOverlay(sqlFiles.activeFile);
   }
   try {
     const selectedId = localStorage.getItem("livy-selected-dashboard-id");
     if (selectedId) {
       const selected = dashFiles.find((f) => f.id === selectedId);
-      if (selected) return selected;
+      if (selected) return applyOverlay(selected);
     }
   } catch {}
-  if (dashFiles.length === 1) return dashFiles[0];
+  if (dashFiles.length === 1) return applyOverlay(dashFiles[0]);
   return null;
+}
+
+/**
+ * Atomically persists dashboard content to both the per-turn `dashboardState` overlay
+ * and `sqlFiles.updateContent()`, saving a one-time "Pre-Copilot backup" version snapshot
+ * before the first mutation of an existing dashboard in the current turn.
+ */
+function persistDashboardContent(targetDash, nextContent, context = {}) {
+  const { sqlFiles, dashboardState, copilotBackedUpDashboards } = context;
+  if (!targetDash?.id) return;
+  if (copilotBackedUpDashboards && !copilotBackedUpDashboards.has(targetDash.id)) {
+    copilotBackedUpDashboards.add(targetDash.id);
+    if (targetDash.content && targetDash.content !== nextContent) {
+      saveDashboardVersion(targetDash.id, targetDash.content, {
+        message: "Pre-Copilot backup",
+        source: "pre-copilot",
+      });
+    }
+  }
+  const updatedDash = { ...targetDash, content: nextContent };
+  if (dashboardState) {
+    dashboardState.set(targetDash.id, updatedDash);
+    if (targetDash.name) {
+      dashboardState.set(targetDash.name.toLowerCase(), updatedDash);
+    }
+  }
+  sqlFiles?.updateContent?.(targetDash.id, nextContent);
 }
 
 /**
@@ -546,22 +623,10 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
     activeEngine = "doris",
   } = context;
 
-  const isDuckDB = livyContext?.isDuckDB || activeEngine === "duckdb";
-  const isDoris = !isDuckDB && (livyContext?.isDoris || activeEngine === "doris");
-  const isSpark = !isDuckDB && !isDoris;
-  const engineLabel = isDuckDB ? "DuckDB (In-Browser)" : isDoris ? "Apache Doris" : "Apache Spark";
-  const activeHost = livyContext?.activeHost || {};
+  const computeStatus = getComputeStatus({ activeEngine, livyContext });
+  const { isDuckDB, isDoris, engineLabel, activeHost } = computeStatus;
   const sessionId = livyContext?.sessionId;
-  const isServerReachable = livyContext?.isServerReachable;
-  const isOnline = livyContext?.isOnline ?? (typeof window !== "undefined" ? window.navigator.onLine : true);
-
-  const isComputeOffline =
-    context?.isComputeOffline ??
-    (isDuckDB
-      ? isServerReachable === false
-      : !isOnline ||
-        isServerReachable === false ||
-        (isSpark && (sessionId === null || livyContext?.sessionState === "not_started" || livyContext?.sessionState === "dead" || livyContext?.sessionState === "killed")));
+  const isComputeOffline = context?.isComputeOffline ?? computeStatus.isComputeOffline;
 
   const cleanToolName = (toolName || "").replace(/^[^:]+:/, "").trim();
 
@@ -1354,7 +1419,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
               }
             : null;
         return {
-          id: w.id || `w_${Date.now()}_${idx}`,
+          id: w.id || nextWidgetId(idx),
           title: w.title || `Widget ${idx + 1}`,
           ...(w.description ? { description: w.description } : {}),
           type: wType,
@@ -1364,6 +1429,8 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           ...(w.formFields ? { formFields: w.formFields } : {}),
           ...(w.formMode ? { formMode: w.formMode } : {}),
           ...(w.countdownConfig ? { countdownConfig: w.countdownConfig } : {}),
+          ...(w.inspectorConfig ? { inspectorConfig: w.inspectorConfig } : {}),
+          ...(w.dataSourceConfig ? { dataSourceConfig: w.dataSourceConfig } : {}),
           compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
           mapping: w.mapping || {},
           layout: w.layout || { colSpan: wType === "kpi" || wType === "gauge" ? 1 : 2, rowSpan: 1 },
@@ -1385,7 +1452,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       );
       let targetDashId = existingDash?.id || null;
       if (existingDash && typeof sqlFiles?.updateContent === "function") {
-        sqlFiles.updateContent(existingDash.id, content);
+        persistDashboardContent(existingDash, content, context);
       } else if (typeof sqlFiles?.addFile === "function") {
         const created = await sqlFiles.addFile({
           name: fileName,
@@ -1394,6 +1461,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           fileType: "dashboard",
         });
         targetDashId = created?.id || null;
+        if (targetDashId && context?.dashboardState) {
+          const entry = { id: targetDashId, name: fileName, content };
+          context.dashboardState.set(targetDashId, entry);
+          context.dashboardState.set(fileName.toLowerCase(), entry);
+        }
       }
       if (targetDashId && typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("livy-select-dashboard", { detail: { id: targetDashId } }));
@@ -1431,7 +1503,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
     }
 
     case "read_dashboard": {
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1469,7 +1545,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           error: "Editing dashboard files is disabled in Ask Mode.",
         };
       }
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1491,23 +1571,97 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
             }
           : null;
       const newWidget = {
-        id: `w_${Date.now()}`,
+        id: nextWidgetId(0),
         title: args.title,
         ...(args.description ? { description: args.description } : {}),
         type: wType,
         sql: args.sql || "",
+        ...(args.markdown ? { markdown: args.markdown } : {}),
         ...(uploadCfg ? { fileUploadConfig: uploadCfg } : {}),
         compute: { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
         mapping: args.mapping || {},
         layout: { colSpan: Number(args.colSpan) || (wType === "kpi" ? 1 : 2), rowSpan: 1 },
       };
       const updatedModel = { ...model, widgets: [...(model.widgets || []), newWidget] };
-      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      persistDashboardContent(targetDash, serializeDashboardContent(updatedModel), context);
       return {
         ok: true,
         fileName: targetDash.name,
         widgetId: newWidget.id,
         widgetTitle: newWidget.title,
+        widgetCount: updatedModel.widgets.length,
+      };
+    }
+
+    case "add_dashboard_widgets": {
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Editing dashboard files is disabled in Ask Mode.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
+      if (!targetDash) {
+        return {
+          ok: false,
+          error: "No target .dashboard.json file found. Specify 'dashboardFileName' or open a dashboard first.",
+        };
+      }
+      const incoming = Array.isArray(args.widgets) ? args.widgets : [];
+      if (incoming.length === 0) {
+        return { ok: false, error: "Provide a non-empty 'widgets' array." };
+      }
+      const { model, error } = parseDashboardContent(targetDash.content);
+      if (error) return { ok: false, error };
+      const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
+      const normalizedNew = incoming.map((w, idx) => {
+        const wType = w.type === "upload" ? "file_upload" : (w.type || "table");
+        const uploadCfg =
+          wType === "file_upload"
+            ? {
+                targetTable: w.fileUploadConfig?.targetTable || w.uploadTable || "",
+                uploadMode: w.fileUploadConfig?.uploadMode || w.uploadMode || "replace",
+                mergeKey: w.fileUploadConfig?.mergeKey || w.mergeKey || "",
+                autoRunDashboard: w.fileUploadConfig?.autoRunDashboard !== false,
+                ...(w.fileUploadConfig?.helperText ? { helperText: w.fileUploadConfig.helperText } : {}),
+              }
+            : null;
+        return {
+          id: w.id || nextWidgetId(idx),
+          title: w.title || `Widget ${idx + 1}`,
+          ...(w.description ? { description: w.description } : {}),
+          type: wType,
+          sql: w.sql || "",
+          ...(w.markdown ? { markdown: w.markdown } : {}),
+          ...(uploadCfg ? { fileUploadConfig: uploadCfg } : {}),
+          ...(w.formFields ? { formFields: w.formFields } : {}),
+          ...(w.formMode ? { formMode: w.formMode } : {}),
+          ...(w.countdownConfig ? { countdownConfig: w.countdownConfig } : {}),
+          ...(w.inspectorConfig ? { inspectorConfig: w.inspectorConfig } : {}),
+          ...(w.dataSourceConfig ? { dataSourceConfig: w.dataSourceConfig } : {}),
+          compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+          mapping: w.mapping || {},
+          layout: w.layout || {
+            colSpan: Number(w.colSpan) || (wType === "kpi" || wType === "gauge" ? 1 : 2),
+            rowSpan: Number(w.rowSpan) || 1,
+          },
+        };
+      });
+      const updatedModel = {
+        ...model,
+        widgets: [...(model.widgets || []), ...normalizedNew],
+      };
+      persistDashboardContent(targetDash, serializeDashboardContent(updatedModel), context);
+      return {
+        ok: true,
+        fileName: targetDash.name,
+        addedCount: normalizedNew.length,
+        addedWidgets: normalizedNew.map((w) => ({ id: w.id, title: w.title, type: w.type })),
         widgetCount: updatedModel.widgets.length,
       };
     }
@@ -1520,7 +1674,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           error: "Editing dashboard files is disabled in Ask Mode.",
         };
       }
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1531,16 +1689,34 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       if (error) return { ok: false, error };
       const engineChoice = isDuckDB ? "duckdb" : isDoris ? "doris" : "spark";
       const nextWidgets = Array.isArray(args.widgets)
-        ? args.widgets.map((w, idx) => ({
-            id: w.id || `w_${Date.now()}_${idx}`,
-            title: w.title || `Widget ${idx + 1}`,
-            type: w.type || "table",
-            sql: w.sql || "",
-            markdown: w.markdown || "",
-            compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
-            mapping: w.mapping || {},
-            layout: w.layout || { colSpan: w.type === "kpi" || w.type === "gauge" ? 1 : 2, rowSpan: 1 },
-          }))
+        ? args.widgets.map((w, idx) => {
+            const wType = w.type === "upload" ? "file_upload" : (w.type || "table");
+            const uploadCfg =
+              wType === "file_upload"
+                ? {
+                    targetTable: w.fileUploadConfig?.targetTable || w.uploadTable || "",
+                    uploadMode: w.fileUploadConfig?.uploadMode || w.uploadMode || "replace",
+                    mergeKey: w.fileUploadConfig?.mergeKey || w.mergeKey || "",
+                    autoRunDashboard: w.fileUploadConfig?.autoRunDashboard !== false,
+                    ...(w.fileUploadConfig?.helperText ? { helperText: w.fileUploadConfig.helperText } : {}),
+                  }
+                : w.fileUploadConfig || null;
+            return {
+              id: w.id || `w_${Date.now()}_${idx}`,
+              title: w.title || `Widget ${idx + 1}`,
+              ...(w.description ? { description: w.description } : {}),
+              type: wType,
+              sql: w.sql || "",
+              markdown: w.markdown || "",
+              ...(uploadCfg ? { fileUploadConfig: uploadCfg } : {}),
+              ...(w.formFields ? { formFields: w.formFields } : {}),
+              ...(w.formMode ? { formMode: w.formMode } : {}),
+              ...(w.countdownConfig ? { countdownConfig: w.countdownConfig } : {}),
+              compute: w.compute || { engine: engineChoice, hostId: activeHost?.id || null, database: "" },
+              mapping: w.mapping || {},
+              layout: w.layout || { colSpan: wType === "kpi" || wType === "gauge" ? 1 : 2, rowSpan: 1 },
+            };
+          })
         : model.widgets || [];
 
       const updatedModel = {
@@ -1550,7 +1726,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         ...(args.parameters && typeof args.parameters === "object" ? { parameters: args.parameters } : {}),
         widgets: nextWidgets,
       };
-      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      persistDashboardContent(targetDash, serializeDashboardContent(updatedModel), context);
       return {
         ok: true,
         fileName: targetDash.name,
@@ -1567,7 +1743,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           error: "Editing dashboard files is disabled in Ask Mode.",
         };
       }
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1589,13 +1769,21 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         };
       }
       const existing = widgets[matchIdx];
+      const nextType = args.type !== undefined ? (args.type === "upload" ? "file_upload" : args.type) : existing.type;
       const updatedWidget = {
         ...existing,
         ...(args.title !== undefined ? { title: args.title } : {}),
-        ...(args.type !== undefined ? { type: args.type } : {}),
+        ...(args.description !== undefined ? { description: args.description } : {}),
+        type: nextType,
         ...(args.sql !== undefined ? { sql: args.sql } : {}),
         ...(args.markdown !== undefined ? { markdown: args.markdown } : {}),
         ...(args.mapping !== undefined ? { mapping: args.mapping } : {}),
+        ...(args.fileUploadConfig !== undefined ? { fileUploadConfig: args.fileUploadConfig } : {}),
+        ...(args.formFields !== undefined ? { formFields: args.formFields } : {}),
+        ...(args.formMode !== undefined ? { formMode: args.formMode } : {}),
+        ...(args.countdownConfig !== undefined ? { countdownConfig: args.countdownConfig } : {}),
+        ...(args.inspectorConfig !== undefined ? { inspectorConfig: args.inspectorConfig } : {}),
+        ...(args.dataSourceConfig !== undefined ? { dataSourceConfig: args.dataSourceConfig } : {}),
         layout: {
           ...(existing.layout || { colSpan: 2, rowSpan: 1 }),
           ...(args.colSpan !== undefined ? { colSpan: Number(args.colSpan) } : {}),
@@ -1604,7 +1792,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       };
       const nextWidgets = widgets.map((w, idx) => (idx === matchIdx ? updatedWidget : w));
       const updatedModel = { ...model, widgets: nextWidgets };
-      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      persistDashboardContent(targetDash, serializeDashboardContent(updatedModel), context);
       return {
         ok: true,
         fileName: targetDash.name,
@@ -1622,7 +1810,11 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
           error: "Editing dashboard files is disabled in Ask Mode.",
         };
       }
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1646,7 +1838,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const removed = widgets[matchIdx];
       const nextWidgets = widgets.filter((_, idx) => idx !== matchIdx);
       const updatedModel = { ...model, widgets: nextWidgets };
-      sqlFiles?.updateContent?.(targetDash.id, serializeDashboardContent(updatedModel));
+      persistDashboardContent(targetDash, serializeDashboardContent(updatedModel), context);
       return {
         ok: true,
         fileName: targetDash.name,
@@ -1656,7 +1848,18 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
     }
 
     case "test_dashboard_widgets": {
-      const targetDash = resolveTargetDashboard(sqlFiles, args.dashboardFileName);
+      if (context?.agentMode === "ask") {
+        return {
+          ok: false,
+          action: "refused_in_ask_mode",
+          error: "Running dashboard widget queries is disabled in Ask Mode. Switch to Code Mode (⌥M) to test widgets.",
+        };
+      }
+      const targetDash = resolveTargetDashboard(
+        sqlFiles,
+        args.dashboardFileName,
+        context?.dashboardState
+      );
       if (!targetDash) {
         return {
           ok: false,
@@ -1669,6 +1872,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
       const results = [];
       let passedCount = 0;
       let failedCount = 0;
+      let emptyCount = 0;
       for (const w of sqlWidgets) {
         try {
           const res = await runDashboardWidgetQuery({
@@ -1681,13 +1885,20 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
             sessionId: livyContext?.sessionId ?? null,
             sessionState: livyContext?.sessionState || null,
           });
+          const rowCount = res?.rowCount ?? res?.rows?.length ?? 0;
           passedCount++;
+          if (rowCount === 0) {
+            emptyCount++;
+          }
           results.push({
             id: w.id,
             title: w.title,
             type: w.type,
             ok: true,
-            rowCount: res?.rowCount ?? res?.rows?.length ?? 0,
+            rowCount,
+            ...(rowCount === 0
+              ? { warning: "Query returned 0 rows — verify table name and WHERE filter values." }
+              : {}),
           });
         } catch (err) {
           failedCount++;
@@ -1706,6 +1917,7 @@ export async function executeSubAgentTool(toolName, args = {}, context = {}) {
         totalSqlWidgets: sqlWidgets.length,
         passedCount,
         failedCount,
+        emptyCount,
         results,
       };
     }

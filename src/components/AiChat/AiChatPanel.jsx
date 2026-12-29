@@ -1,13 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Sparkles,
-  Send,
   Square,
   Trash2,
   Brain,
-  Wrench,
   Loader2,
-  Terminal,
   FileCode,
   Table,
   PanelRightClose,
@@ -15,7 +12,6 @@ import {
   AlertCircle,
   MessageSquare,
   Zap,
-  AtSign,
   X,
   ChevronDown,
   Check,
@@ -40,7 +36,6 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
     attachedContexts,
     addAttachedContext,
     removeAttachedContext,
-    clearAttachedContexts,
     hostUrl,
     messages,
     isStreaming,
@@ -94,6 +89,21 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
       textareaRef.current.focus();
       textareaRef.current.style.height = "38px";
     }
+    const onPrefill = (e) => {
+      const prompt = e?.detail?.prompt;
+      if (typeof prompt === "string" && prompt.trim()) {
+        setInput(prompt);
+        setTimeout(() => {
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = `${Math.min(Math.max(textareaRef.current.scrollHeight, 38), 120)}px`;
+          }
+        }, 30);
+      }
+    };
+    window.addEventListener("livy-copilot-prefill-prompt", onPrefill);
+    return () => window.removeEventListener("livy-copilot-prefill-prompt", onPrefill);
   }, []);
 
   // Detect user scroll position to pause auto-scroll when reading above and show floating scroll-to-bottom button
@@ -188,13 +198,20 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
     }
   };
 
-  const placeholderText = !isOnline
+  const streamingHtml = useMemo(
+    () => (streamingContent ? renderMarkdownHtml(streamingContent) : ""),
+    [streamingContent]
+  );
+
+  const placeholderText = isStreaming
+    ? `${provider === "ollama" && ollamaThinking === "disabled" ? "Generating..." : "Thinking..."} (Esc to stop)`
+    : !isOnline
     ? provider === "ollama"
       ? `Ollama offline at ${hostUrl}...`
-      : `API key required in Settings...`
+      : "API key required in Settings..."
     : agentMode === "ask"
     ? "Ask anything (read-only)... ⌥M toggles mode"
-    : "Describe SQL or edits to perform... ⌥M toggles mode";
+    : "Chat with Copilot... ⌥M toggles mode";
 
   return (
     <div className="flex flex-col h-full bg-(--color-bg-primary) select-none">
@@ -406,6 +423,11 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
                     const encoded = runBtn.getAttribute("data-code");
                     if (encoded) {
                       handleActionCard("run", decodeURIComponent(encoded));
+                      const originalHtml = runBtn.innerHTML;
+                      runBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                      setTimeout(() => {
+                        runBtn.innerHTML = originalHtml;
+                      }, 1500);
                     }
                     return;
                   }
@@ -416,11 +438,16 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
                     const encoded = copyBtn.getAttribute("data-code");
                     if (encoded) {
                       navigator.clipboard.writeText(decodeURIComponent(encoded));
+                      const originalHtml = copyBtn.innerHTML;
+                      copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                      setTimeout(() => {
+                        copyBtn.innerHTML = originalHtml;
+                      }, 2000);
                     }
                   }
                 }}
               >
-                <div dangerouslySetInnerHTML={{ __html: renderMarkdownHtml(streamingContent) }} />
+                <div dangerouslySetInnerHTML={{ __html: streamingHtml }} />
                 <span className="inline-block w-1.5 h-3 ml-0.5 bg-purple-400 animate-pulse align-middle" />
               </div>
             )}
@@ -514,7 +541,7 @@ export default function AiChatPanel({ onClose, onOpenSettings }) {
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
               rows={1}
-              placeholder={isStreaming ? `${provider === "ollama" && ollamaThinking === "disabled" ? "Generating..." : "Thinking..."} (Esc to stop)` : "Chat with Copilot..."}
+              placeholder={placeholderText}
               className="w-full bg-transparent text-[#e0e0e0] text-xs px-3 pt-2 pb-1 resize-none focus:outline-none placeholder-[#666666] min-h-[38px] max-h-32 leading-relaxed"
             />
 

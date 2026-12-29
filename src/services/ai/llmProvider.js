@@ -220,6 +220,104 @@ export function getProviderConfig({
   }
 }
 
+let toolCallIdSeq = 0;
+function nextToolCallId(idx) {
+  return `call_${idx}_${Date.now()}_${++toolCallIdSeq}`;
+}
+
+/**
+ * Shared helper to attach Gemini thought_signature metadata to an assistant
+ * message containing tool_calls (or preserve provider extra_content).
+ */
+export function applyGeminiThoughtSignature(message, { provider, toolCalls, extraContent }) {
+  if (provider === "gemini") {
+    const fallbackSig =
+      toolCalls?.[0]?.thought_signature ||
+      extraContent?.google?.thought_signature ||
+      "skip_thought_signature_validator";
+    message.thought_signature = fallbackSig;
+    message.extra_content = {
+      google: {
+        thought_signature: fallbackSig,
+      },
+    };
+  } else if (extraContent && Object.keys(extraContent).length > 0) {
+    message.extra_content = extraContent;
+  }
+  return message;
+}
+
+/**
+ * Stateful streaming <think>...</think> parser that safely handles tags split
+ * across arbitrary chunk boundaries (e.g. "<thi" + "nk>").
+ */
+export function createThinkTagParser({ emitThinking = false, onContent, onReasoning }) {
+  const OPEN_TAG = "<think>";
+  const CLOSE_TAG = "</think>";
+  let inThink = false;
+  let pending = "";
+
+  function longestPartialSuffix(text, tag) {
+    const maxLen = Math.min(text.length, tag.length - 1);
+    for (let len = maxLen; len > 0; len--) {
+      if (text.endsWith(tag.slice(0, len))) {
+        return len;
+      }
+    }
+    return 0;
+  }
+
+  return {
+    push(chunk) {
+      if (!chunk) return;
+      pending += chunk;
+
+      while (pending.length > 0) {
+        if (!inThink) {
+          const openIdx = pending.indexOf(OPEN_TAG);
+          if (openIdx >= 0) {
+            if (openIdx > 0) onContent(pending.slice(0, openIdx));
+            pending = pending.slice(openIdx + OPEN_TAG.length);
+            inThink = true;
+          } else {
+            const partial = longestPartialSuffix(pending, OPEN_TAG);
+            const safeLen = pending.length - partial;
+            if (safeLen > 0) {
+              onContent(pending.slice(0, safeLen));
+              pending = pending.slice(safeLen);
+            }
+            break;
+          }
+        } else {
+          const closeIdx = pending.indexOf(CLOSE_TAG);
+          if (closeIdx >= 0) {
+            if (closeIdx > 0 && emitThinking) onReasoning(pending.slice(0, closeIdx));
+            pending = pending.slice(closeIdx + CLOSE_TAG.length);
+            inThink = false;
+          } else {
+            const partial = longestPartialSuffix(pending, CLOSE_TAG);
+            const safeLen = pending.length - partial;
+            if (safeLen > 0) {
+              if (emitThinking) onReasoning(pending.slice(0, safeLen));
+              pending = pending.slice(safeLen);
+            }
+            break;
+          }
+        }
+      }
+    },
+    flush() {
+      if (!pending) return;
+      if (inThink) {
+        if (emitThinking) onReasoning(pending);
+      } else {
+        onContent(pending);
+      }
+      pending = "";
+    },
+  };
+}
+
 /**
  * Helper to extract thought signature across various provider conventions (Gemini OpenAI wrapper)
  */
@@ -365,8 +463,151 @@ export async function streamUnifiedChat({
   let accumulatedToolCalls = [];
   let capturedThoughtSig = null;
   let accumulatedExtraContent = null;
-  let inThinkBlock = false;
   let buffer = "";
+  const emitThinking = ollamaThinking !== "disabled" && ollamaThinking !== false;
+
+  const thinkParser = createThinkTagParser({
+    emitThinking,
+    onContent: (text) => {
+      fullContent += text;
+      onChunk?.(text);
+    },
+    onReasoning: (text) => {
+      fullReasoning += text;
+      onReasoningChunk?.(text);
+    },
+  });
+
+  const processLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith(":")) return;
+    if (trimmed === "data: [DONE]") return;
+
+    const jsonStr = trimmed.startsWith("data: ")
+      ? trimmed.slice(6)
+      : config.isNativeOllama
+      ? trimmed
+      : null;
+    if (!jsonStr) return;
+
+    try {
+      const parsed = JSON.parse(jsonStr);
+
+      // Native Ollama /api/chat NDJSON response format
+      if (config.isNativeOllama && parsed.message) {
+        const msg = parsed.message;
+        if (msg.thinking && emitThinking) {
+          fullReasoning += msg.thinking;
+          onReasoningChunk?.(msg.thinking);
+        }
+        if (msg.content) {
+          thinkParser.push(msg.content);
+        }
+        if (Array.isArray(msg.tool_calls)) {
+          for (const tc of msg.tool_calls) {
+            const idx = accumulatedToolCalls.length;
+            const rawArgs = tc.function?.arguments;
+            accumulatedToolCalls.push({
+              id: tc.id || nextToolCallId(idx),
+              type: tc.type || "function",
+              function: {
+                name: tc.function?.name || "",
+                arguments: typeof rawArgs === "string" ? rawArgs : JSON.stringify(rawArgs || {}),
+              },
+            });
+          }
+        }
+        return;
+      }
+
+      // Extract thought signature at top payload level
+      const topSig = extractThoughtSignature(parsed);
+      if (topSig) capturedThoughtSig = topSig;
+
+      const choice = parsed.choices?.[0];
+      if (!choice) return;
+
+      // Extract thought signature at choice level
+      const choiceSig = extractThoughtSignature(choice);
+      if (choiceSig) capturedThoughtSig = choiceSig;
+
+      const delta = choice.delta || choice.message || {};
+
+      // Extract thought signature at delta level
+      const deltaSig = extractThoughtSignature(delta);
+      if (deltaSig) capturedThoughtSig = deltaSig;
+
+      // Thinking / reasoning tokens
+      if (delta.reasoning_content || delta.reasoning) {
+        const rChunk = delta.reasoning_content || delta.reasoning;
+        if (emitThinking) {
+          fullReasoning += rChunk;
+          onReasoningChunk?.(rChunk);
+        }
+      }
+
+      // Content tokens (chunk-boundary-safe <think> handling)
+      if (delta.content) {
+        thinkParser.push(delta.content);
+      }
+
+      // Capture Gemini extra_content at delta or choice level
+      const chunkExtra = delta.extra_content || choice.extra_content || parsed.extra_content;
+      if (chunkExtra) {
+        accumulatedExtraContent = {
+          ...(accumulatedExtraContent || {}),
+          ...chunkExtra,
+          google: {
+            ...(accumulatedExtraContent?.google || {}),
+            ...(chunkExtra.google || {}),
+          },
+        };
+      }
+
+      // Streaming tool calls
+      const rawToolCalls = delta.tool_calls || choice.message?.tool_calls;
+      if (Array.isArray(rawToolCalls)) {
+        for (const tc of rawToolCalls) {
+          const idx = tc.index ?? accumulatedToolCalls.length;
+          if (!accumulatedToolCalls[idx]) {
+            accumulatedToolCalls[idx] = {
+              id: tc.id || nextToolCallId(idx),
+              type: tc.type || "function",
+              function: {
+                name: tc.function?.name || "",
+                arguments: tc.function?.arguments || "",
+              },
+            };
+          } else {
+            if (tc.id) accumulatedToolCalls[idx].id = tc.id;
+            if (tc.function?.name) {
+              accumulatedToolCalls[idx].function.name += tc.function.name;
+            }
+            if (tc.function?.arguments) {
+              accumulatedToolCalls[idx].function.arguments += tc.function.arguments;
+            }
+          }
+
+          // Extract thought signature on tool call
+          const tcSig = extractThoughtSignature(tc) || extractThoughtSignature(tc.function);
+          if (tcSig) {
+            capturedThoughtSig = tcSig;
+            accumulatedToolCalls[idx].thought_signature = tcSig;
+          }
+
+          // Capture extra_content on tool call
+          if (tc.extra_content) {
+            accumulatedToolCalls[idx].extra_content = {
+              ...(accumulatedToolCalls[idx].extra_content || {}),
+              ...tc.extra_content,
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore chunk parse errors
+    }
+  };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -377,196 +618,16 @@ export async function streamUnifiedChat({
     buffer = lines.pop();
 
     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith(":")) continue;
-      if (trimmed === "data: [DONE]") continue;
-
-      const jsonStr = trimmed.startsWith("data: ") ? trimmed.slice(6) : config.isNativeOllama ? trimmed : null;
-      if (jsonStr) {
-        try {
-          const parsed = JSON.parse(jsonStr);
-
-          // Native Ollama /api/chat NDJSON response format
-          if (config.isNativeOllama && parsed.message) {
-            const msg = parsed.message;
-            if (msg.thinking) {
-              if (ollamaThinking !== "disabled" && ollamaThinking !== false) {
-                fullReasoning += msg.thinking;
-                onReasoningChunk?.(msg.thinking);
-              }
-            }
-            if (msg.content) {
-              let contentChunk = msg.content;
-              if (contentChunk.includes("<think>")) {
-                inThinkBlock = true;
-                const parts = contentChunk.split("<think>");
-                if (parts[0]) {
-                  fullContent += parts[0];
-                  onChunk?.(parts[0]);
-                }
-                contentChunk = parts.slice(1).join("<think>");
-              }
-              if (inThinkBlock) {
-                if (contentChunk.includes("</think>")) {
-                  inThinkBlock = false;
-                  const parts = contentChunk.split("</think>");
-                  if (parts[0] && ollamaThinking !== "disabled" && ollamaThinking !== false) {
-                    fullReasoning += parts[0];
-                    onReasoningChunk?.(parts[0]);
-                  }
-                  if (parts[1]) {
-                    fullContent += parts[1];
-                    onChunk?.(parts[1]);
-                  }
-                } else if (ollamaThinking !== "disabled" && ollamaThinking !== false) {
-                  fullReasoning += contentChunk;
-                  onReasoningChunk?.(contentChunk);
-                }
-              } else {
-                fullContent += contentChunk;
-                onChunk?.(contentChunk);
-              }
-            }
-            if (Array.isArray(msg.tool_calls)) {
-              for (const tc of msg.tool_calls) {
-                const idx = accumulatedToolCalls.length;
-                const rawArgs = tc.function?.arguments;
-                accumulatedToolCalls.push({
-                  id: tc.id || `call_${idx}_${Date.now()}`,
-                  type: tc.type || "function",
-                  function: {
-                    name: tc.function?.name || "",
-                    arguments: typeof rawArgs === "string" ? rawArgs : JSON.stringify(rawArgs || {}),
-                  },
-                });
-              }
-            }
-            continue;
-          }
-
-          // Extract thought signature at top payload level
-          const topSig = extractThoughtSignature(parsed);
-          if (topSig) capturedThoughtSig = topSig;
-
-          const choice = parsed.choices?.[0];
-          if (!choice) continue;
-
-          // Extract thought signature at choice level
-          const choiceSig = extractThoughtSignature(choice);
-          if (choiceSig) capturedThoughtSig = choiceSig;
-
-          const delta = choice.delta || choice.message || {};
-
-          // Extract thought signature at delta level
-          const deltaSig = extractThoughtSignature(delta);
-          if (deltaSig) capturedThoughtSig = deltaSig;
-
-          // Thinking / reasoning tokens
-          if (delta.reasoning_content || delta.reasoning) {
-            const rChunk = delta.reasoning_content || delta.reasoning;
-            if (ollamaThinking !== "disabled" && ollamaThinking !== false) {
-              fullReasoning += rChunk;
-              onReasoningChunk?.(rChunk);
-            }
-          }
-
-          // Content tokens (with handling for inline <think> tags from models like DeepSeek-R1)
-          if (delta.content) {
-            let contentChunk = delta.content;
-
-            if (contentChunk.includes("<think>")) {
-              inThinkBlock = true;
-              const parts = contentChunk.split("<think>");
-              if (parts[0]) {
-                fullContent += parts[0];
-                onChunk?.(parts[0]);
-              }
-              contentChunk = parts.slice(1).join("<think>");
-            }
-
-            if (inThinkBlock) {
-              if (contentChunk.includes("</think>")) {
-                inThinkBlock = false;
-                const parts = contentChunk.split("</think>");
-                if (parts[0] && ollamaThinking !== "disabled" && ollamaThinking !== false) {
-                  fullReasoning += parts[0];
-                  onReasoningChunk?.(parts[0]);
-                }
-                if (parts[1]) {
-                  fullContent += parts[1];
-                  onChunk?.(parts[1]);
-                }
-              } else {
-                if (ollamaThinking !== "disabled" && ollamaThinking !== false) {
-                  fullReasoning += contentChunk;
-                  onReasoningChunk?.(contentChunk);
-                }
-              }
-            } else {
-              fullContent += contentChunk;
-              onChunk?.(contentChunk);
-            }
-          }
-
-          // Capture Gemini extra_content at delta or choice level
-          const chunkExtra = delta.extra_content || choice.extra_content || parsed.extra_content;
-          if (chunkExtra) {
-            accumulatedExtraContent = {
-              ...(accumulatedExtraContent || {}),
-              ...chunkExtra,
-              google: {
-                ...(accumulatedExtraContent?.google || {}),
-                ...(chunkExtra.google || {}),
-              },
-            };
-          }
-
-          // Streaming tool calls
-          const rawToolCalls = delta.tool_calls || choice.message?.tool_calls;
-          if (Array.isArray(rawToolCalls)) {
-            for (const tc of rawToolCalls) {
-              const idx = tc.index ?? accumulatedToolCalls.length;
-              if (!accumulatedToolCalls[idx]) {
-                accumulatedToolCalls[idx] = {
-                  id: tc.id || `call_${idx}_${Date.now()}`,
-                  type: tc.type || "function",
-                  function: {
-                    name: tc.function?.name || "",
-                    arguments: tc.function?.arguments || "",
-                  },
-                };
-              } else {
-                if (tc.id) accumulatedToolCalls[idx].id = tc.id;
-                if (tc.function?.name) {
-                  accumulatedToolCalls[idx].function.name += tc.function.name;
-                }
-                if (tc.function?.arguments) {
-                  accumulatedToolCalls[idx].function.arguments += tc.function.arguments;
-                }
-              }
-
-              // Extract thought signature on tool call
-              const tcSig = extractThoughtSignature(tc) || extractThoughtSignature(tc.function);
-              if (tcSig) {
-                capturedThoughtSig = tcSig;
-                accumulatedToolCalls[idx].thought_signature = tcSig;
-              }
-
-              // Capture extra_content on tool call
-              if (tc.extra_content) {
-                accumulatedToolCalls[idx].extra_content = {
-                  ...(accumulatedToolCalls[idx].extra_content || {}),
-                  ...tc.extra_content,
-                };
-              }
-            }
-          }
-        } catch {
-          // ignore chunk parse errors
-        }
-      }
+      processLine(line);
     }
   }
+
+  // Flush any trailing decoded bytes and remaining line in buffer
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    processLine(buffer);
+  }
+  thinkParser.flush();
 
   const validToolCalls = accumulatedToolCalls.filter(
     (tc) => tc && tc.function && tc.function.name

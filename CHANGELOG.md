@@ -4,6 +4,26 @@ All notable changes to the Livy SQL Editor project will be documented in this fi
 
 ## [Unreleased]
 
+## [v6.4.0] - 2026-12-29
+### Added
+* **Universal Data Inspector (`DataInspectorWidget.jsx`, `dataInspectorQueries.js`)**: Inspect remote Parquet / CSV / JSON URLs in DuckDB (zero full download) plus local DuckDB, Apache Doris, and Apache Spark tables across `Schema`, `Sample`, `Profile`, `Metadata`, and Monaco `SQL` tabs with active table discovery, pre-flight URL probes, and smart identifier quoting.
+* **Unified `Data Source` Widget & Draft-First New Dashboard (`DataSourceWidget.jsx`, `DashboardsWorkspace.jsx`, `DashboardView.jsx`)**: Combined `Upload File`, `Remote URL / API`, and `Inspect / SQL` into a single `data_source` widget; `New Dashboard` now opens an in-memory draft canvas with `Save Dashboard` / `Discard`.
+* **Compact Categorized Widget Type Picker (`WidgetTypePicker.jsx`)**: Replaced the full-height native `<select>` with a searchable categorized popover (`max-h-[340px]`).
+* **Copy Widget & Full Dashboard as Image (`widgetImageExport.js`, `WidgetCard.jsx`, `DashboardView.jsx`)**: Added `html-to-image` export with zero extra header/toolbar icons via right-click context menu on widgets, empty canvas space, and dashboard title bar — including **Copy as Image**, **Download PNG**, Safari-safe `ClipboardItem`, dynamic DPR capping, and a clean report header strip (`Title • Time Range • Timestamp • Livy UI`).
+* **OpenStreetMap Layers for Geo Map (`TileGeoMap.jsx`, `SvgCharts.jsx`)**: Migrated default tile layer from CARTO Dark to OpenStreetMap (`osm`), added `Topo` (OpenTopoMap) and `HOT` (Humanitarian OSM) layers alongside `Vector` and `Satellite`, and enabled `crossOrigin: "anonymous"` for clean PNG exports.
+* **Maximize / Minimize State Sync (`useWidgetSharedState.js`)**: Persisted interactive widget state across maximize/minimize transitions (map style, overlays, viewport zoom/center, table filter/sort/pagination, active tabs, reel/JSON inspector, countdown alerts).
+* **Enhanced BI Dashboard Versioning & Import Conflict Handling (`dashboardVersioning.js`, `DashboardVersionModal.jsx`, `DashboardsWorkspace.jsx`)**: Raised snapshot limit to 30, added single-widget restore/re-add, delete snapshot, auto-checkpoint on edit `Done`, compact gaps action, undo-delete toast, and 5-option import conflict modal.
+* **Inline Target Table Name in File Upload (`FileUploadWidget.jsx`)**: Optional custom table name input with safe filename fallback.
+
+### Fixed
+* **AI Copilot Hardening & Dashboard Bugfixes**: Added `DOMPurify` sanitization, shared `getComputeStatus`, chunk-safe `<think>` tag parser, batch `add_dashboard_widgets`, per-turn `dashboardState` preventing lost updates, pre-Copilot backup snapshots, `ai.customModel` setting, and fixed welcome-screen context leakage.
+* **DuckDB `targetTable` Resolution (`duckdbApi.js`)**: Fixed `sanitizeDuckDBIdentifier` stripping `.custom_upload` into `dashboard.dashboard`.
+* **URL Encoding/Decoding in Form Widgets (`dashboardRunner.js`, `FormWidget.jsx`)**: Added `{{param|urlencode}}` / `{{param|urldecode}}` and per-field encoding selector.
+
+[Details in Release Notes](release-notes/v6.4.0.md)
+
+---
+
 ## [v6.1.0] - 2026-12-19
 ### Added
 * **PCAP Network Traffic Analytics & `wireduck` Support (`pcapParser.js`, `tlsDecryptor.js`, `pcap-analytics.dashboard.json`)**: Drag-and-drop `.pcap` / `.pcapng` ingestion via DuckDB `wireduck` (`read_pcap`) with a built-in pure-JS browser fallback parser, multi-file `append` mode, `Clear` (truncate) button, HTTP/chunked media reassembly (`image/*`, `audio/*`, `video/*`, `application/pdf`, `application/json`, `text/*`), and client-side TLS 1.2 / TLS 1.3 (`AES-GCM`) decryption via `SSLKEYLOGFILE` in a dedicated modal.

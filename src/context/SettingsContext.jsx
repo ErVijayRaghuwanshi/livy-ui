@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS = {
   "ai.openaiApiKey": "",
   "ai.openaiModel": "gpt-4o-mini",
   "ai.customUrl": "http://localhost:8000/v1",
+  "ai.customModel": "",
   "ai.customApiKey": "",
   "ai.autoExecute": false,
 

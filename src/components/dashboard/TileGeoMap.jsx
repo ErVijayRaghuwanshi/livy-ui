@@ -3,15 +3,25 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 const TILE_LAYERS = {
+  osm: {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19,
+  },
+  topo: {
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap",
+    maxZoom: 17,
+  },
+  hot: {
+    url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors, HOT",
+    maxZoom: 19,
+  },
   satellite: {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
     maxZoom: 18,
-  },
-  streets: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
   },
 };
 
@@ -37,11 +47,11 @@ function formatCompact(n) {
 }
 
 /**
- * Interactive Leaflet tile map supporting Satellite (Esri World Imagery + Borders/Roads) and Dark Streets modes.
+ * Interactive Leaflet tile map supporting OpenStreetMap (default) and Satellite (Esri World Imagery + Borders/Roads) modes.
  */
 export default function TileGeoMap({
   points = [],
-  styleMode = "satellite",
+  styleMode = "osm",
   vectorGeoJson = null,
   showOverlays = true,
   initialView = null,
@@ -164,10 +174,11 @@ export default function TileGeoMap({
       return;
     }
 
-    const cfg = TILE_LAYERS[styleMode] || TILE_LAYERS.satellite;
+    const cfg = TILE_LAYERS[styleMode] || TILE_LAYERS.osm;
     const baseLayer = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
       maxZoom: cfg.maxZoom,
+      crossOrigin: "anonymous",
     }).addTo(map);
     tileLayerRef.current = baseLayer;
 
@@ -176,6 +187,7 @@ export default function TileGeoMap({
         L.tileLayer(ov.url, {
           maxZoom: 18,
           opacity: ov.opacity,
+          crossOrigin: "anonymous",
         }).addTo(map)
       );
     }

@@ -23,6 +23,7 @@ import {
   Table,
 } from "lucide-react";
 import { marked } from "marked";
+import DOMPurify from "dompurify";
 import { useAi } from "../../context/AiContext";
 import { useSqlFiles } from "../../context/SqlFilesContext";
 import { highlightCode, escapeHtml } from "../../utils/syntaxHighlighter";
@@ -45,9 +46,12 @@ const customRenderer = {
     const highlightedCode = highlightCode(text, cleanLang || (isSql ? "sql" : ""));
     const encodedCode = encodeURIComponent(text);
 
+    const safeLang = escapeHtml(cleanLang || (isSql ? "sql" : "code"));
+    const safeLabel = escapeHtml(cleanLang || (isSql ? "sql" : "code"));
+
     return `<div class="code-block-wrapper my-2 rounded border border-(--color-border) overflow-hidden bg-(--color-bg-secondary)">
   <div class="flex items-center justify-between px-2.5 py-1 bg-[#1c1c1c] border-b border-(--color-border) text-[10px] text-[#888888] font-mono">
-    <span class="uppercase font-semibold tracking-wider text-purple-300/80">${cleanLang || (isSql ? "sql" : "code")}</span>
+    <span class="uppercase font-semibold tracking-wider text-purple-300/80">${safeLabel}</span>
     <div class="flex items-center gap-1">
       ${
         isSql
@@ -57,11 +61,11 @@ const customRenderer = {
           : ""
       }
       <button type="button" class="copy-code-btn flex items-center justify-center w-5 h-5 rounded hover:bg-(--color-bg-hover) text-[#888888] hover:text-white transition-colors cursor-pointer" data-code="${encodedCode}" title="Copy Code">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
       </button>
     </div>
   </div>
-  <pre class="p-2.5 overflow-x-auto text-[11px] font-mono leading-relaxed m-0! bg-transparent!"><code class="language-${cleanLang || (isSql ? "sql" : "code")}">${highlightedCode}</code></pre>
+  <pre class="p-2.5 overflow-x-auto text-[11px] font-mono leading-relaxed m-0! bg-transparent!"><code class="language-${safeLang}">${highlightedCode}</code></pre>
 </div>`;
   },
 };
@@ -338,7 +342,28 @@ function extractSuggestions(text) {
 export function renderMarkdownHtml(content) {
   if (!content) return "";
   try {
-    return marked.parse(content, { breaks: true, gfm: true });
+    const rawHtml = marked.parse(content, { breaks: true, gfm: true });
+    return DOMPurify.sanitize(rawHtml, {
+      ADD_TAGS: ["svg", "polygon", "rect", "path", "polyline"],
+      ADD_ATTR: [
+        "data-code",
+        "viewBox",
+        "fill",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "points",
+        "width",
+        "height",
+        "x",
+        "y",
+        "rx",
+        "ry",
+        "d",
+        "style",
+      ],
+    });
   } catch {
     return escapeHtml(content);
   }
@@ -375,6 +400,9 @@ export default function ChatMessage({ message }) {
         return <FileText size={10} className="text-blue-400 shrink-0" />;
       case "table":
         return <Table size={10} className="text-cyan-400 shrink-0" />;
+      case "datafile":
+      case "inspector":
+        return <Database size={10} className="text-yellow-400 shrink-0" />;
       case "editor":
         return <Code2 size={10} className="text-purple-400 shrink-0" />;
       case "result":
@@ -455,7 +483,9 @@ export default function ChatMessage({ message }) {
                   }`}
                   title={isClickable ? `Click to open ${badge.label} in editor tab` : badge.label}
                 >
-                  <span className="text-purple-400">≡</span>
+                  <span className="text-purple-400 flex items-center">
+                    {getBadgeIcon(badge.type) || "≡"}
+                  </span>
                   <span className="truncate max-w-[150px]">{badge.label}</span>
                 </button>
               );

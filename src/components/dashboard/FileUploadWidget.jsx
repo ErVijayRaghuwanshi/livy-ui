@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSharedWidgetState } from "../../hooks/useWidgetSharedState";
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -78,7 +79,8 @@ export default function FileUploadWidget({
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState(null);
   const [mountedInfo, setMountedInfo] = useState(null);
-  const [activeMode, setActiveMode] = useState(configuredMode);
+  const [activeMode, setActiveMode] = useSharedWidgetState(widget?.id, "uploadMode", configuredMode);
+  const [customTableName, setCustomTableName] = useSharedWidgetState(widget?.id, "uploadTableName", targetTable);
   const [showTlsModal, setShowTlsModal] = useState(false);
   const [tlsKeyLogText, setTlsKeyLogText] = useState("");
 
@@ -102,6 +104,10 @@ export default function FileUploadWidget({
   }, [configuredMode]);
 
   useEffect(() => {
+    setCustomTableName(targetTable);
+  }, [targetTable]);
+
+  useEffect(() => {
     let active = true;
     const checkMounted = async () => {
       try {
@@ -110,10 +116,15 @@ export default function FileUploadWidget({
       if (!active) return;
       const files = listMountedDuckDBFiles();
       if (targetTable) {
+        const bareTarget = targetTable.includes(".")
+          ? targetTable.split(".").slice(1).join(".")
+          : targetTable;
         const match = files.find(
           (f) =>
             f.tableName === targetTable ||
-            (Array.isArray(f.registeredTables) && f.registeredTables.includes(targetTable))
+            f.tableName === bareTarget ||
+            (Array.isArray(f.registeredTables) &&
+              (f.registeredTables.includes(targetTable) || f.registeredTables.includes(bareTarget)))
         );
         if (match) setMountedInfo(match);
       } else if (files.length > 0) {
@@ -161,7 +172,8 @@ export default function FileUploadWidget({
       const loadedNames = [];
       for (let i = 0; i < filesToProcess.length; i++) {
         const file = filesToProcess[i];
-        const resolvedTable = targetTable || sanitizeDuckDBIdentifier(file.name);
+        const effectiveTarget = customTableName.trim() || targetTable;
+        const resolvedTable = effectiveTarget || sanitizeDuckDBIdentifier(file.name);
         const baseMode =
           activeMode === "merge" && !mergeKey ? "append" : activeMode;
         const effectiveMode =
@@ -320,51 +332,54 @@ export default function FileUploadWidget({
               <span className="text-(--color-accent) underline">browse</span>
             </p>
             <p className="text-[11px] text-(--color-text-muted) mt-0.5 max-w-md">{helperText}</p>
-            {targetTable && (
-              <div
-                className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="px-2 py-0.5 rounded-md bg-(--color-bg-tertiary) border border-(--color-border) text-[10px] font-mono text-(--color-text-secondary)">
-                  Target: {targetTable}
-                </span>
-                <div className="inline-flex rounded-md border border-(--color-border) bg-(--color-bg-secondary) p-0.5 text-[10px] font-mono">
-                  {[
-                    { id: "append", label: "Append" },
-                    ...(mergeKey ? [{ id: "merge", label: `Merge (${mergeKey})` }] : []),
-                    { id: "replace", label: "Replace" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setActiveMode(opt.id)}
-                      className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
-                        activeMode === opt.id
-                          ? "bg-(--color-accent) text-white"
-                          : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {supportsTlsKeys && (
+            <div
+              className="mt-2 flex flex-wrap items-center justify-center gap-1.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <input
+                type="text"
+                value={customTableName}
+                onChange={(e) => setCustomTableName(e.target.value)}
+                placeholder="Table name (optional, defaults to filename)"
+                title="Optional target DuckDB table (e.g. dashboard.my_data). Leave blank to use the uploaded filename."
+                className="w-60 px-2 py-0.5 rounded-md bg-(--color-bg-secondary) border border-(--color-border) focus:border-(--color-accent) text-[10px] font-mono text-(--color-text-primary) outline-none placeholder:text-(--color-text-muted)"
+              />
+              <div className="inline-flex rounded-md border border-(--color-border) bg-(--color-bg-secondary) p-0.5 text-[10px] font-mono">
+                {[
+                  { id: "append", label: "Append" },
+                  ...(mergeKey ? [{ id: "merge", label: `Merge (${mergeKey})` }] : []),
+                  { id: "replace", label: "Replace" },
+                ].map((opt) => (
                   <button
+                    key={opt.id}
                     type="button"
-                    onClick={() => setShowTlsModal(true)}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono cursor-pointer transition-colors ${
-                      tlsSessionCount > 0
-                        ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                        : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-muted) hover:text-(--color-text-primary)"
+                    onClick={() => setActiveMode(opt.id)}
+                    className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                      activeMode === opt.id
+                        ? "bg-(--color-accent) text-white"
+                        : "text-(--color-text-muted) hover:text-(--color-text-primary)"
                     }`}
-                    title="Provide SSLKEYLOGFILE session keys to decrypt HTTPS traffic locally"
                   >
-                    <KeyRound size={10} />
-                    {tlsSessionCount > 0 ? `TLS Keys (${tlsSessionCount})` : "TLS Keys"}
+                    {opt.label}
                   </button>
-                )}
+                ))}
               </div>
-            )}
+              {supportsTlsKeys && (
+                <button
+                  type="button"
+                  onClick={() => setShowTlsModal(true)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono cursor-pointer transition-colors ${
+                    tlsSessionCount > 0
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                      : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-muted) hover:text-(--color-text-primary)"
+                  }`}
+                  title="Provide SSLKEYLOGFILE session keys to decrypt HTTPS traffic locally"
+                >
+                  <KeyRound size={10} />
+                  {tlsSessionCount > 0 ? `TLS Keys (${tlsSessionCount})` : "TLS Keys"}
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>

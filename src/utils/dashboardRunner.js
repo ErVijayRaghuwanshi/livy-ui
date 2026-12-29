@@ -6,6 +6,25 @@ import * as livyApi from "../services/livyApi.js";
 import * as dorisApi from "../services/dorisApi.js";
 import * as duckdbApi from "../services/duckdbApi.js";
 
+/**
+ * Safely URL-encodes a template parameter value for API URLs / query strings.
+ */
+export function safeUrlEncode(value = "") {
+  return encodeURIComponent(String(value ?? ""));
+}
+
+/**
+ * Safely URL-decodes a percent-encoded value without throwing on malformed sequences.
+ */
+export function safeUrlDecode(value = "") {
+  const s = String(value ?? "");
+  try {
+    return decodeURIComponent(s.replace(/\+/g, " "));
+  } catch {
+    return s;
+  }
+}
+
 function formatTimeFilterExpr(col, formatArg, bounds) {
   if (!col || bounds.isAll) return "1=1";
   const fmt = String(formatArg || "datetime")
@@ -125,9 +144,21 @@ export function interpolateDashboardSql(sql = "", parameters = {}, timeRange = n
     }
 
     const strVal = val === undefined || val === null ? "" : String(val);
-    result = result.replace(new RegExp(`\\{\\{\\s*${safeKey}\\s*\\}\\}`, "g"), strVal);
-    result = result.replace(new RegExp(`\\$\\{${safeKey}\\}`, "g"), strVal);
-    result = result.replace(new RegExp(`\\$${safeKey}\\b`, "g"), strVal);
+    const encodedVal = safeUrlEncode(strVal);
+    const decodedVal = safeUrlDecode(strVal);
+    // Support explicit inline URL encoding/decoding modifiers
+    result = result.replace(
+      new RegExp(`\\{\\{\\s*(?:${safeKey}\\s*\\|\\s*urlencode|urlencode\\s*:\\s*${safeKey})\\s*\\}\\}`, "gi"),
+      () => encodedVal
+    );
+    result = result.replace(
+      new RegExp(`\\{\\{\\s*(?:${safeKey}\\s*\\|\\s*urldecode|urldecode\\s*:\\s*${safeKey})\\s*\\}\\}`, "gi"),
+      () => decodedVal
+    );
+    // Use callback replacers so literal '$' sequences ($&, $1, etc.) in URLs/params are never interpreted
+    result = result.replace(new RegExp(`\\{\\{\\s*${safeKey}\\s*\\}\\}`, "g"), () => strVal);
+    result = result.replace(new RegExp(`\\$\\{${safeKey}\\}`, "g"), () => strVal);
+    result = result.replace(new RegExp(`\\$${safeKey}\\b`, "g"), () => strVal);
   });
 
   return result;

@@ -7,11 +7,14 @@ import {
   Download,
   Code2,
   Clock,
+  Trash2,
 } from "lucide-react";
 import {
   listDashboardVersions,
   saveDashboardVersion,
+  deleteDashboardVersion,
   summarizeDashboardDiff,
+  restoreWidgetFromVersion,
 } from "../../utils/dashboardVersioning";
 
 export default function DashboardVersionModal({
@@ -59,6 +62,28 @@ export default function DashboardVersionModal({
     a.download = `${base}_v${ver.versionNum}.dashboard.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDeleteVersion = (ver) => {
+    if (!dashboard?.id || !ver?.id) return;
+    setVersions(deleteDashboardVersion(dashboard.id, ver.id));
+    if (previewVersionId === ver.id) setPreviewVersionId(null);
+  };
+
+  const handleRestoreSingleWidget = (ver, widgetId, widgetTitle) => {
+    if (!dashboard?.id || !ver?.content || !widgetId) return;
+    try {
+      const res = restoreWidgetFromVersion(dashboard.content || "{}", ver.content, widgetId);
+      if (!res.ok) return;
+      saveDashboardVersion(dashboard.id, dashboard.content || "{}", {
+        message: `Pre-widget-restore backup (${widgetTitle})`,
+        source: "pre-restore",
+      });
+      onRestore?.(dashboard.id, res.content);
+      setVersions(listDashboardVersions(dashboard.id));
+    } catch {
+      // ignore invalid JSON snapshot
+    }
   };
 
   const previewVer = useMemo(
@@ -124,6 +149,8 @@ export default function DashboardVersionModal({
             versions.map((ver, idx) => {
               const prevVer = versions[idx + 1];
               const diff = prevVer ? summarizeDashboardDiff(prevVer.content, ver.content) : null;
+              const diffVsCurrent = summarizeDashboardDiff(dashboard?.content || "{}", ver.content);
+              const isCurrent = (dashboard?.content || "") === (ver.content || "");
               const isPreviewing = previewVersionId === ver.id;
 
               return (
@@ -137,6 +164,11 @@ export default function DashboardVersionModal({
                         <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[10px] font-mono font-semibold">
                           v{ver.versionNum}
                         </span>
+                        {isCurrent && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                            Current
+                          </span>
+                        )}
                         <span className="text-xs font-medium text-(--color-text-primary)">
                           {ver.message}
                         </span>
@@ -167,6 +199,38 @@ export default function DashboardVersionModal({
                           </span>
                         )}
                       </div>
+
+                      {!isCurrent &&
+                        (diffVsCurrent.addedItems.length > 0 ||
+                          diffVsCurrent.modifiedItems.length > 0 ||
+                          diffVsCurrent.removedItems.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-1 pt-1">
+                            {diffVsCurrent.addedItems.map((item) => (
+                              <button
+                                key={`readd-${item.id}`}
+                                type="button"
+                                onClick={() => handleRestoreSingleWidget(ver, item.id, item.title)}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] cursor-pointer"
+                                title={`Re-add "${item.title}" from v${ver.versionNum}`}
+                              >
+                                <RotateCcw size={9} />
+                                <span>Re-add {item.title}</span>
+                              </button>
+                            ))}
+                            {diffVsCurrent.modifiedItems.map((item) => (
+                              <button
+                                key={`mod-${item.id}`}
+                                type="button"
+                                onClick={() => handleRestoreSingleWidget(ver, item.id, item.title)}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[10px] cursor-pointer"
+                                title={`Restore "${item.title}" to its v${ver.versionNum} state`}
+                              >
+                                <RotateCcw size={9} />
+                                <span>Restore {item.title}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -193,9 +257,17 @@ export default function DashboardVersionModal({
                       </button>
                       <button
                         type="button"
+                        onClick={() => handleDeleteVersion(ver)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-(--color-border) bg-(--color-bg-secondary) text-[11px] text-(--color-text-muted) hover:text-rose-400 cursor-pointer"
+                        title="Delete this snapshot"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleRestoreVersion(ver)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-(--color-accent)/40 bg-(--color-accent)/10 hover:bg-(--color-accent)/20 text-[11px] text-(--color-accent) font-medium cursor-pointer"
-                        title="Restore this version"
+                        title="Restore this entire version"
                       >
                         <RotateCcw size={11} />
                         Restore

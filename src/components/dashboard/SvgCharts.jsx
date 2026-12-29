@@ -1,4 +1,9 @@
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
+import {
+  useSharedWidgetState,
+  getSharedWidgetValue,
+  setSharedWidgetValue,
+} from "../../hooks/useWidgetSharedState";
 import EChartBox, { ECHART_PALETTE } from "./EChartBox";
 import GeoMapManagerModal from "./GeoMapManagerModal";
 import TileGeoMap from "./TileGeoMap";
@@ -2216,17 +2221,25 @@ export function CalendarHeatmapChart({ data, mapping = {}, onSelectFilter }) {
   );
 }
 
-export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFilter }) {
+export function GeoMapChart({ widgetId = null, data, mapping = {}, zoomPaused = false, onSelectFilter }) {
   const [mapTick, setMapTick] = useState(0);
   const [managerOpen, setManagerOpen] = useState(false);
   const [installingWorld, setInstallingWorld] = useState(false);
-  const [mapStyle, setMapStyle] = useState(mapping.mapStyle || "vector");
-  const [showOverlays, setShowOverlays] = useState(mapping.showOverlays !== false);
-  const sharedViewRef = useRef(null); // { lat, lon, leafletZoom, echartsZoom }
+  const [mapStyle, setMapStyle] = useSharedWidgetState(widgetId, "mapStyle", mapping.mapStyle || "vector");
+  const [showOverlays, setShowOverlays] = useSharedWidgetState(widgetId, "showOverlays", mapping.showOverlays !== false);
+  const sharedViewRef = useRef(getSharedWidgetValue(widgetId, "geoView", null)); // { lat, lon, leafletZoom, echartsZoom }
+  const saveSharedView = (next) => {
+    sharedViewRef.current = next;
+    setSharedWidgetValue(widgetId, "geoView", next);
+  };
+  const prevMappingStyleRef = useRef(mapping.mapStyle);
 
   useEffect(() => {
-    if (mapping.mapStyle) setMapStyle(mapping.mapStyle);
-  }, [mapping.mapStyle]);
+    if (mapping.mapStyle && prevMappingStyleRef.current !== mapping.mapStyle) {
+      prevMappingStyleRef.current = mapping.mapStyle;
+      setMapStyle(mapping.mapStyle);
+    }
+  }, [mapping.mapStyle, setMapStyle]);
 
   useEffect(() => {
     const onMapsChanged = () => setMapTick((t) => t + 1);
@@ -2373,8 +2386,10 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
       )}
       {[
         { id: "vector", label: "Vector" },
+        { id: "osm", label: "OSM" },
+        { id: "topo", label: "Topo" },
+        { id: "hot", label: "HOT" },
         { id: "satellite", label: "Satellite" },
-        { id: "streets", label: "Dark" },
       ].map((opt) => (
         <button
           key={opt.id}
@@ -2409,12 +2424,12 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
           showOverlays={showOverlays}
           initialView={initialTileView}
           onViewChange={({ lat, lon, zoom }) => {
-            sharedViewRef.current = {
+            saveSharedView({
               lat,
               lon,
               leafletZoom: zoom,
               echartsZoom: Number(Math.pow(2, (zoom - 1.5) / 2.2).toFixed(2)),
-            };
+            });
           }}
           valKey={valKey}
           labelKey={labelKey}
@@ -2434,10 +2449,10 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            onClick={() => setMapStyle("satellite")}
+            onClick={() => setMapStyle("osm")}
             className="px-2.5 py-1.5 rounded-lg bg-(--color-accent) text-white text-xs font-medium hover:bg-(--color-accent-hover) cursor-pointer"
           >
-            Use Satellite View
+            Use OSM View
           </button>
           <button
             type="button"
@@ -2474,12 +2489,12 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
         getOption={getOption}
         zoomPaused={zoomPaused}
         onGeoRoam={({ lat, lon, zoom }) => {
-          sharedViewRef.current = {
+          saveSharedView({
             lat,
             lon,
             echartsZoom: zoom,
             leafletZoom: Math.max(2, Math.min(18, Math.round(Math.log2(Math.max(1, zoom)) * 2.2 + 1.5))),
-          };
+          });
         }}
         onPointClick={
           onSelectFilter && labelKey
@@ -2495,6 +2510,7 @@ export function GeoMapChart({ data, mapping = {}, zoomPaused = false, onSelectFi
 }
 
 export function MiniDataTable({
+  widgetId = null,
   data,
   mapping = {},
   activeFilter = null,
@@ -2506,12 +2522,12 @@ export function MiniDataTable({
   onLoadMore,
   onRowClick,
 }) {
-  const [sortCol, setSortCol] = useState(null);
-  const [sortAsc, setSortAsc] = useState(true);
-  const [wrapText, setWrapText] = useState(() => Boolean(mapping?.wrapText));
+  const [sortCol, setSortCol] = useSharedWidgetState(widgetId, "sortCol", null);
+  const [sortAsc, setSortAsc] = useSharedWidgetState(widgetId, "sortAsc", true);
+  const [wrapText, setWrapText] = useSharedWidgetState(widgetId, "wrapText", () => Boolean(mapping?.wrapText));
   const [colWidths, setColWidths] = useState(() => ({ ...(mapping?.columnWidths || {}) }));
-  const [page, setPage] = useState(0);
-  const [showAllRows, setShowAllRows] = useState(false);
+  const [page, setPage] = useSharedWidgetState(widgetId, "page", 0);
+  const [showAllRows, setShowAllRows] = useSharedWidgetState(widgetId, "showAllRows", false);
   const scrollRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(320);

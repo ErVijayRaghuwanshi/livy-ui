@@ -140,7 +140,15 @@ export const WIDGET_TYPES = [
   { id: "debounce_search", label: "Debounced Search & Picker" },
   { id: "file_upload", label: "File Upload (DuckDB)" },
   { id: "httpfs", label: "HTTPFS Data Source (DuckDB)" },
+  { id: "data_inspector", label: "Data Inspector (Parquet / Tables)" },
+  { id: "data_source", label: "Data Source (Upload / URL / Inspect)" },
 ];
+
+export const LEGACY_HIDDEN_WIDGET_TYPES = new Set([
+  "file_upload",
+  "httpfs",
+  "data_inspector",
+]);
 
 export const NON_SQL_WIDGET_TYPES = new Set([
   "markdown",
@@ -149,6 +157,8 @@ export const NON_SQL_WIDGET_TYPES = new Set([
   "file_upload",
   "gauge_clock",
   "httpfs",
+  "data_inspector",
+  "data_source",
 ]);
 
 /**
@@ -183,6 +193,34 @@ export function isDashboardFile(fileOrName) {
     return name.endsWith(DASHBOARD_FILE_EXT);
   }
   return String(fileOrName).toLowerCase().endsWith(DASHBOARD_FILE_EXT);
+}
+
+/**
+ * Creates a truly blank dashboard model with zero sample widgets or default parameters.
+ * Used for Draft-First creation on `New Dashboard`.
+ */
+export function createBlankDashboard(title = "Untitled Dashboard", computeEngine = "auto") {
+  const cleanTitle = String(title || "Untitled Dashboard")
+    .replace(/\.dashboard\.json$/i, "")
+    .trim() || "Untitled Dashboard";
+  const globalCfg = getGlobalDashboardSettings();
+
+  return {
+    version: 1,
+    title: cleanTitle,
+    description: "",
+    refreshIntervalSec: 0,
+    layoutMode: globalCfg.defaultLayoutMode === "auto" ? "auto" : "grid",
+    compute: {
+      engine: computeEngine || "auto",
+      overrideWidgets: Boolean(computeEngine && computeEngine !== "auto"),
+      hostId: null,
+      database: "",
+    },
+    timeRange: { preset: globalCfg.defaultTimeRangePreset || "all", from: null, to: null },
+    parameters: {},
+    widgets: [],
+  };
 }
 
 /**
@@ -473,7 +511,7 @@ export function normalizeWidgetLayout(widget) {
   const legacyRow = Math.min(2, Math.max(1, Number(layout.rowSpan) || 1));
   const defaultH =
     widget?.type === "kpi" || widget?.type === "stat" || widget?.type === "countdown"
-      ? 2
+      ? 3
       : widget?.type === "gauge" ||
         widget?.type === "grade_gauge" ||
         widget?.type === "ring_gauge" ||
@@ -481,6 +519,8 @@ export function normalizeWidgetLayout(widget) {
       ? 3
       : widget?.type === "table"
       ? 7
+      : widget?.type === "data_source" || widget?.type === "data_inspector"
+      ? 8
       : 5;
 
   const w = layout.w ? Math.min(12, Math.max(2, Number(layout.w))) : legacyCol * 3;
@@ -612,6 +652,123 @@ export function moveWidgetToGridPos(widgets = [], widgetId, targetX, targetY) {
     };
   });
   return resolveGridLayout(updated, widgetId);
+}
+
+/**
+ * Vertically compacts 12-column grid widgets by sliding each widget upward
+ * into the lowest non-colliding row while preserving x, w, and h.
+ * @param {Array<object>} widgets
+ * @returns {Array<object>}
+ */
+export function compactGridLayout(widgets = []) {
+  const resolved = resolveGridLayout(widgets || []);
+  const placed = [];
+
+  return resolved.map((widget) => {
+    const { x, w, h } = widget.layout;
+    let nextY = 0;
+    while (
+      placed.some(
+        (p) => x < p.x + p.w && x + w > p.x && nextY < p.y + p.h && nextY + h > p.y
+      )
+    ) {
+      nextY += 1;
+    }
+    const rect = { x, y: nextY, w, h };
+    placed.push(rect);
+    return {
+      ...widget,
+      layout: {
+        ...widget.layout,
+        x,
+        y: nextY,
+        w,
+        h,
+      },
+    };
+  });
+}
+
+/**
+ * Detects whether vertical empty space exists in the current 12-column grid layout.
+ * @param {Array<object>} widgets
+ * @returns {{ hasGaps: boolean, gapRows: number }}
+ */
+export function hasGridGaps(widgets = []) {
+  const resolved = resolveGridLayout(widgets || []);
+  const compacted = compactGridLayout(resolved);
+  const compById = new Map(compacted.map((w) => [w.id, w.layout.y]));
+  let gapRows = 0;
+  for (const w of resolved) {
+    const diff = w.layout.y - (compById.get(w.id) ?? w.layout.y);
+    if (diff > 0) gapRows += diff;
+  }
+  return { hasGaps: gapRows > 0, gapRows };
+}
+
+/**
+ * Merges incoming dashboard widgets into an existing dashboard model.
+ * Keeps existing widgets untouched and appends incoming widgets that are missing
+ * (matched by widget id or normalized title), placing them cleanly below existing panels.
+ * @param {object} existingModel
+ * @param {object} incomingModel
+ * @returns {{ model: object, addedCount: number, addedTitles: Array<string> }}
+ */
+export function mergeDashboardWidgets(existingModel, incomingModel) {
+  const existingWidgets = Array.isArray(existingModel?.widgets) ? existingModel.widgets : [];
+  const incomingWidgets = Array.isArray(incomingModel?.widgets) ? incomingModel.widgets : [];
+
+  const existingIds = new Set(existingWidgets.map((w) => w?.id).filter(Boolean));
+  const existingTitles = new Set(
+    existingWidgets.map((w) => String(w?.title || "").trim().toLowerCase()).filter(Boolean)
+  );
+
+  const isGrid = existingModel?.layoutMode !== "auto";
+  const resolvedExisting = isGrid ? resolveGridLayout(existingWidgets) : existingWidgets;
+  let maxBottomY = resolvedExisting.reduce(
+    (max, w) => Math.max(max, (Number(w?.layout?.y) || 0) + (Number(w?.layout?.h) || 0)),
+    0
+  );
+
+  const toAdd = [];
+  for (const w of incomingWidgets) {
+    if (!w || typeof w !== "object") continue;
+    const wTitle = String(w.title || "").trim().toLowerCase();
+    if ((w.id && existingIds.has(w.id)) || (wTitle && existingTitles.has(wTitle))) {
+      continue;
+    }
+    const norm = normalizeWidgetLayout(w);
+    const cloned = {
+      ...w,
+      id: w.id || uuidv4(),
+      layout: isGrid
+        ? {
+            ...(w.layout || {}),
+            x: 0,
+            y: maxBottomY,
+            w: norm.w,
+            h: norm.h,
+            colSpan: norm.colSpan,
+            rowSpan: norm.rowSpan,
+          }
+        : { ...(w.layout || {}) },
+    };
+    maxBottomY += norm.h;
+    toAdd.push(cloned);
+  }
+
+  const nextWidgets = isGrid
+    ? resolveGridLayout([...existingWidgets, ...toAdd])
+    : [...existingWidgets, ...toAdd];
+
+  return {
+    model: {
+      ...(existingModel || {}),
+      widgets: nextWidgets,
+    },
+    addedCount: toAdd.length,
+    addedTitles: toAdd.map((w) => w.title || w.id || "Untitled widget"),
+  };
 }
 
 /**

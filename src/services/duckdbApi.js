@@ -319,14 +319,35 @@ const LOCAL_BUNDLES = {
   },
 };
 
-export function sanitizeDuckDBIdentifier(name = "table_data") {
-  const cleaned = String(name || "table_data")
-    .replace(/\.[^/.]+$/, "")
+export function sanitizeDuckDBIdentifier(name = "table_data", { stripExtension = true } = {}) {
+  const raw = String(name || "table_data");
+  const base = stripExtension ? raw.replace(/\.[^/.]+$/, "") : raw;
+  const cleaned = base
     .replace(/[^a-zA-Z0-9_]/g, "_")
     .replace(/^_+/, "")
     .toLowerCase();
   if (!cleaned) return "table_data";
   return /^[0-9]/.test(cleaned) ? `t_${cleaned}` : cleaned;
+}
+
+/**
+ * Splits an optional schema-qualified DuckDB table identifier (e.g. "dashboard.custom_upload")
+ * without stripping the table name as if it were a file extension.
+ */
+export function resolveDuckDBTargetIdentifier(tableName, fileName, fallbackSchema = "default") {
+  const cleanFallback = String(fallbackSchema || "").trim();
+  let schema = cleanFallback && cleanFallback !== "memory" ? cleanFallback : "default";
+  if (tableName && String(tableName).trim()) {
+    const raw = String(tableName).trim();
+    if (raw.includes(".")) {
+      const parts = raw.split(".");
+      schema = sanitizeDuckDBIdentifier(parts[0], { stripExtension: false });
+      const table = sanitizeDuckDBIdentifier(parts.slice(1).join("_"), { stripExtension: false });
+      return { schema, table };
+    }
+    return { schema, table: sanitizeDuckDBIdentifier(raw, { stripExtension: false }) };
+  }
+  return { schema, table: sanitizeDuckDBIdentifier(fileName || "table_data", { stripExtension: true }) };
 }
 
 function normalizeArrowValue(val) {
@@ -911,14 +932,16 @@ async function mountIntoDbInstance(
     maxMediaBytes = 50 * 1024 * 1024,
   } = {}
 ) {
-  const cleanSchema = String(database || "").trim();
-  const targetSchema = cleanSchema && cleanSchema !== "memory" ? cleanSchema : "default";
-  const safeSchema = targetSchema.replace(/"/g, '""');
   const fileName = name || file?.name || fileHandle?.name || "dataset.csv";
   const detectedFormat = getDataFileFormat(fileName);
   const format = parser && parser !== "auto" ? parser : detectedFormat;
   const virtualPath = fileName;
-  const targetTable = sanitizeDuckDBIdentifier(tableName || fileName);
+  const { schema: targetSchema, table: targetTable } = resolveDuckDBTargetIdentifier(
+    tableName,
+    fileName,
+    database
+  );
+  const safeSchema = targetSchema.replace(/"/g, '""');
   const registeredTables = [];
 
   let resolvedFile = file;

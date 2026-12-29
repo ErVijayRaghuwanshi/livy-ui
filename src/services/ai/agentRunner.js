@@ -10,10 +10,11 @@
  * - Reduces multi-turn token consumption by 75% to 85%!
  */
 
-import { streamUnifiedChat } from "./llmProvider";
+import { streamUnifiedChat, applyGeminiThoughtSignature } from "./llmProvider";
 import { SUPERVISOR_TOOLS, executeSubAgentTool } from "./subAgentTools";
 import { executeSubAgent } from "./subAgentManager";
 import { buildSupervisorPrompt } from "./promptTemplates";
+import { getComputeStatus } from "./computeStatus";
 
 /**
  * Extracts SQL code blocks from markdown text to generate 1-click Action Cards.
@@ -30,6 +31,34 @@ export function extractSqlBlocks(text = "") {
     }
   }
   return blocks;
+}
+
+/**
+ * Deterministic fallback summary used if the LLM hits maxIterations and the
+ * synthesis turn returns empty or fails, so the UI never renders a blank bubble.
+ */
+export function buildFallbackToolSummary(toolResults = []) {
+  if (!Array.isArray(toolResults) || toolResults.length === 0) {
+    return "Completed processing your request, though no summary text was returned. Please try again if you need more detail.";
+  }
+  const lines = ["Completed the requested actions:"];
+  const counts = new Map();
+  let lastDash = null;
+  for (const tr of toolResults) {
+    const name = tr.name || "tool";
+    const ok = tr.result?.ok !== false;
+    const key = `${name}:${ok ? "ok" : "fail"}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+    if (tr.result?.fileName) lastDash = tr.result.fileName;
+  }
+  for (const [key, count] of counts.entries()) {
+    const [name, status] = key.split(":");
+    lines.push(`- \`${name}\` ×${count} (${status === "ok" ? "succeeded" : "failed"})`);
+  }
+  if (lastDash) {
+    lines.push(`\nUpdated dashboard: \`${lastDash}\`.`);
+  }
+  return lines.join("\n");
 }
 
 /**
@@ -76,36 +105,10 @@ export async function runAgentConversation({
     ollamaThinking,
   };
 
-  const isDuckDB = activeEngine === "duckdb";
-  const isDoris = activeEngine === "doris";
-  const isSpark = !isDuckDB && !isDoris;
-  const activeHost = livyContext?.activeHost || {};
-  const isOnline = livyContext?.isOnline ?? (typeof window !== "undefined" ? window.navigator.onLine : true);
-  const isServerReachable = livyContext?.isServerReachable;
-  const sessionId = livyContext?.sessionId;
-  const sessionState = livyContext?.sessionState;
-
-  const isComputeOffline =
-    contextIsOffline ??
-    (isDuckDB
-      ? isServerReachable === false
-      : !isOnline ||
-        isServerReachable === false ||
-        (isSpark && (sessionId === null || sessionState === "not_started" || sessionState === "dead" || sessionState === "killed")));
-
-  const offlineReason =
-    contextOfflineReason ||
-    (isDuckDB && isServerReachable === false
-      ? "DuckDB-Wasm initialization failed"
-      : !isDuckDB && !isOnline
-      ? "Browser is offline"
-      : !isDuckDB && isServerReachable === false
-      ? `${isDoris ? "Apache Doris FE" : "Livy Server"} at ${activeHost.url || "cluster"} is offline or unreachable`
-      : isSpark && sessionId === null
-      ? "No active Spark session attached"
-      : isSpark && (sessionState === "dead" || sessionState === "killed")
-      ? `Spark session #${sessionId} is ${sessionState}`
-      : "");
+  const computeStatus = getComputeStatus({ activeEngine, livyContext });
+  const { isDuckDB, isDoris, activeHost } = computeStatus;
+  const isComputeOffline = contextIsOffline ?? computeStatus.isComputeOffline;
+  const offlineReason = contextOfflineReason || computeStatus.offlineReason;
 
   const activeDatabase =
     activeHost?.database ||
@@ -138,11 +141,19 @@ export async function runAgentConversation({
   }
 
   let iteration = 0;
-  const maxIterations = 10;
+  const maxIterations = 14;
   let finalContent = "";
   let finalReasoning = "";
   const allToolResults = [];
   const executedDelegations = new Set();
+
+  // Per-turn atomic dashboard overlay prevents lost-update races when multiple
+  // dashboard tools run in the same turn against a frozen React sqlFiles snapshot.
+  const turnContext = {
+    ...context,
+    dashboardState: new Map(),
+    copilotBackedUpDashboards: new Set(),
+  };
 
   while (iteration < maxIterations) {
     iteration++;
@@ -158,9 +169,11 @@ export async function runAgentConversation({
               t.function?.name !== "open_file" &&
               t.function?.name !== "create_dashboard" &&
               t.function?.name !== "add_dashboard_widget" &&
+              t.function?.name !== "add_dashboard_widgets" &&
               t.function?.name !== "update_dashboard" &&
               t.function?.name !== "update_dashboard_widget" &&
-              t.function?.name !== "remove_dashboard_widget"
+              t.function?.name !== "remove_dashboard_widget" &&
+              t.function?.name !== "test_dashboard_widgets"
           )
         : SUPERVISOR_TOOLS;
 
@@ -224,29 +237,44 @@ export async function runAgentConversation({
       tool_calls: toolCalls,
     };
 
-    if (provider === "gemini") {
-      const fallbackSig =
-        toolCalls[0]?.thought_signature ||
-        extraContent?.google?.thought_signature ||
-        "skip_thought_signature_validator";
-      assistantMessageWithTools.thought_signature = fallbackSig;
-      assistantMessageWithTools.extra_content = {
-        google: {
-          thought_signature: fallbackSig,
-        },
-      };
-    } else if (extraContent && Object.keys(extraContent).length > 0) {
-      assistantMessageWithTools.extra_content = extraContent;
-    }
+    applyGeminiThoughtSignature(assistantMessageWithTools, {
+      provider,
+      toolCalls,
+      extraContent,
+    });
     conversationMessages.push(assistantMessageWithTools);
 
     for (const tc of toolCalls) {
       const toolName = (tc.function?.name || "").replace(/^[^:]+:/, "").trim();
       let args = {};
+      let parseError = null;
       try {
         args = JSON.parse(tc.function?.arguments || "{}");
       } catch (e) {
+        parseError = e;
         console.warn(`[AgentRunner] Could not parse tool arguments for ${toolName}:`, tc.function?.arguments);
+      }
+
+      if (parseError) {
+        const errorResult = {
+          ok: false,
+          error: `Invalid JSON arguments for tool '${toolName}': ${parseError.message}. Please retry with valid JSON.`,
+        };
+        allToolResults.push({ id: tc.id, name: toolName, args: {}, result: errorResult });
+        onToolCall?.({
+          id: tc.id,
+          name: toolName,
+          args: {},
+          status: "failed",
+          result: errorResult,
+        });
+        conversationMessages.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          name: tc.function?.name || toolName,
+          content: JSON.stringify(errorResult),
+        });
+        continue;
       }
 
       let toolResult;
@@ -255,7 +283,7 @@ export async function runAgentConversation({
       if (toolName === "delegate_task") {
         const subagentType = args.subagent || "subagent";
         const taskDescription = args.task || "";
-        const delegationKey = `${subagentType}:${taskDescription.slice(0, 100)}`;
+        const delegationKey = `${subagentType}:${taskDescription.trim()}`;
 
         if (executedDelegations.has(delegationKey)) {
           toolResult = {
@@ -305,7 +333,7 @@ export async function runAgentConversation({
             const subResult = await executeSubAgent({
               subagent: subagentType,
               task: taskDescription,
-              context,
+              context: turnContext,
               modelConfig,
               onToolCall,
               signal,
@@ -340,7 +368,7 @@ export async function runAgentConversation({
         });
 
         try {
-          toolResult = await executeSubAgentTool(toolName, args, context);
+          toolResult = await executeSubAgentTool(toolName, args, turnContext);
         } catch (err) {
           toolResult = { ok: false, error: err.message };
         }
@@ -391,11 +419,16 @@ export async function runAgentConversation({
         },
         signal,
       });
-      if (synthResult?.content) {
+      if (synthResult?.content?.trim()) {
         finalContent = synthResult.content;
       }
-    } catch {
-      // ignore synthesis fallback error
+    } catch (err) {
+      console.warn("[AgentRunner] Synthesis fallback failed:", err?.message || err);
+    }
+    if (!finalContent.trim() && allToolResults.length > 0) {
+      const fallbackText = buildFallbackToolSummary(allToolResults);
+      finalContent = fallbackText;
+      onChunk?.(fallbackText);
     }
   }
 

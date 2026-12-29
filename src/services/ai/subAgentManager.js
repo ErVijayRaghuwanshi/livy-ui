@@ -7,7 +7,7 @@
  * - Reduces token consumption by 75-85% across multi-turn chats.
  */
 
-import { streamUnifiedChat } from "./llmProvider";
+import { streamUnifiedChat, applyGeminiThoughtSignature } from "./llmProvider";
 import {
   SCHEMA_ANALYST_TOOLS,
   SQL_SPECIALIST_TOOLS,
@@ -105,20 +105,11 @@ export async function executeSubAgent({
       tool_calls: toolCalls,
     };
 
-    if (modelConfig.provider === "gemini") {
-      const fallbackSig =
-        toolCalls[0]?.thought_signature ||
-        extraContent?.google?.thought_signature ||
-        "skip_thought_signature_validator";
-      assistantMsg.thought_signature = fallbackSig;
-      assistantMsg.extra_content = {
-        google: {
-          thought_signature: fallbackSig,
-        },
-      };
-    } else if (extraContent) {
-      assistantMsg.extra_content = extraContent;
-    }
+    applyGeminiThoughtSignature(assistantMsg, {
+      provider: modelConfig.provider,
+      toolCalls,
+      extraContent,
+    });
 
     subagentMessages.push(assistantMsg);
 
@@ -166,6 +157,15 @@ export async function executeSubAgent({
         content: JSON.stringify(toolResult),
       });
     }
+  }
+
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      aborted: true,
+      subagent,
+      summary: finalSubagentResponse || "Subagent execution aborted by user.",
+    };
   }
 
   return {

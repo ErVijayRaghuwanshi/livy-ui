@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw, History } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Plus, RefreshCw, Code2, LayoutGrid, GitBranch, Settings, AlertCircle, X, Pencil, Check, PanelLeftOpen, Maximize2, Minimize2, Copy, AlignLeft, CheckCircle2, RotateCcw, History, ArrowUpToLine, Database, Sparkles, Save, Image as ImageIcon, Download, Loader2 } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { v4 as uuidv4 } from "uuid";
 import { useSqlFiles } from "../../context/SqlFilesContext";
@@ -7,8 +8,11 @@ import { useLivy } from "../../context/LivyContext";
 import {
   parseDashboardContent,
   serializeDashboardContent,
+  createDefaultDashboard,
   normalizeWidgetLayout,
   resolveGridLayout,
+  compactGridLayout,
+  hasGridGaps,
   moveWidgetToGridPos,
   isNonSqlWidget,
   getDependentWidgets,
@@ -16,12 +20,18 @@ import {
   resolveRowClickParams,
 } from "../../utils/dashboardSchema";
 import {
+  saveDashboardVersion,
+  hasUnversionedChanges,
+  buildAutoVersionMessage,
+} from "../../utils/dashboardVersioning";
+import {
   runDashboardWidgetQuery,
   removeParameterFromSql,
   resolveWidgetRowLimit,
 } from "../../utils/dashboardRunner";
 import { getGlobalDashboardSettings, parseRefreshPresets } from "../../utils/dashboardSettings";
 import { resolveHostForEngine } from "../../utils/tableCompute";
+import { copyDashboardAsImage, downloadDashboardAsImage } from "../../utils/widgetImageExport";
 import WidgetCard from "./WidgetCard";
 import WidgetEditorModal from "./WidgetEditorModal";
 import DataLineageView from "./DataLineageView";
@@ -31,6 +41,10 @@ import DashboardVersionModal from "./DashboardVersionModal";
 
 export default function DashboardView({
   file,
+  isDraft = false,
+  onUpdateDraftContent,
+  onSaveDraft,
+  onDiscardDraft,
   dashboards = [],
   sidebarOpen = true,
   onOpenSidebar,
@@ -53,14 +67,21 @@ export default function DashboardView({
     window.addEventListener("livy-dashboard-settings-changed", onSettingsChanged);
     return () => window.removeEventListener("livy-dashboard-settings-changed", onSettingsChanged);
   }, []);
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(Boolean(isDraft));
   const editSnapshotRef = useRef(null);
   const [showJsonSource, setShowJsonSource] = useState(false);
   const [runtimeByWidget, setRuntimeByWidget] = useState({});
   const [editingWidget, setEditingWidget] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [versionTick, setVersionTick] = useState(0);
+  const [deleteToast, setDeleteToast] = useState(null);
   const [maximizedWidget, setMaximizedWidget] = useState(null);
+  const [dashboardContextMenu, setDashboardContextMenu] = useState(null); // { x, y }
+  const [exportingDashboard, setExportingDashboard] = useState(false);
+  const [exportToast, setExportToast] = useState(null); // { type, message }
+  const dashboardMenuRef = useRef(null);
+  const exportToastTimerRef = useRef(null);
 
   useEffect(() => {
     if (!maximizedWidget) return;
@@ -70,6 +91,42 @@ export default function DashboardView({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [maximizedWidget]);
+
+  useEffect(() => {
+    if (!dashboardContextMenu) return;
+    const close = () => setDashboardContextMenu(null);
+    const handleOutside = (e) => {
+      if (dashboardMenuRef.current && !dashboardMenuRef.current.contains(e.target)) {
+        setDashboardContextMenu(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setDashboardContextMenu(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [dashboardContextMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (exportToastTimerRef.current) clearTimeout(exportToastTimerRef.current);
+    };
+  }, []);
+
+  const showDashboardExportToast = useCallback((type, message) => {
+    if (exportToastTimerRef.current) clearTimeout(exportToastTimerRef.current);
+    setExportToast({ type, message });
+    exportToastTimerRef.current = setTimeout(() => setExportToast(null), 3000);
+  }, []);
+
   const [lineageFocusWidgetId, setLineageFocusWidgetId] = useState(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState(null);
   const [refreshProgress, setRefreshProgress] = useState(null);
@@ -114,13 +171,117 @@ export default function DashboardView({
     setRefreshSec(model.refreshIntervalSec || 0);
   }, [file?.id, model.title, model.parameters, model.timeRange, model.refreshIntervalSec]);
 
+  const getDashboardTimeRangeLabel = useCallback(() => {
+    if (!timeRange?.preset || timeRange.preset === "all") return "All time";
+    if (timeRange.preset === "custom" && timeRange.from && timeRange.to) {
+      return `${timeRange.from} – ${timeRange.to}`;
+    }
+    return String(timeRange.preset);
+  }, [timeRange]);
+
+  const handleCopyDashboardImage = useCallback(async () => {
+    setDashboardContextMenu(null);
+    const gridEl = gridRef.current;
+    if (!gridEl || exportingDashboard) return;
+    setExportingDashboard(true);
+    try {
+      const res = await copyDashboardAsImage(gridEl, {
+        title: titleDraft || model.title || "Dashboard",
+        timeRangeLabel: getDashboardTimeRangeLabel(),
+      });
+      if (res.ok) {
+        if (res.mode === "clipboard") {
+          showDashboardExportToast("success", res.warning || "Copied dashboard as image");
+        } else {
+          showDashboardExportToast("info", res.warning || `Saved ${res.filename}`);
+        }
+      } else {
+        showDashboardExportToast("error", res.reason || "Failed to copy dashboard");
+      }
+    } finally {
+      setExportingDashboard(false);
+    }
+  }, [exportingDashboard, titleDraft, model.title, getDashboardTimeRangeLabel, showDashboardExportToast]);
+
+  const handleDownloadDashboardImage = useCallback(async () => {
+    setDashboardContextMenu(null);
+    const gridEl = gridRef.current;
+    if (!gridEl || exportingDashboard) return;
+    setExportingDashboard(true);
+    try {
+      const res = await downloadDashboardAsImage(gridEl, {
+        title: titleDraft || model.title || "Dashboard",
+        timeRangeLabel: getDashboardTimeRangeLabel(),
+      });
+      showDashboardExportToast("success", res.warning || `Saved ${res.filename}`);
+    } catch (err) {
+      showDashboardExportToast("error", err?.message || "Failed to download dashboard PNG");
+    } finally {
+      setExportingDashboard(false);
+    }
+  }, [exportingDashboard, titleDraft, model.title, getDashboardTimeRangeLabel, showDashboardExportToast]);
+
+  const handleDashboardContextMenu = useCallback(
+    (e) => {
+      if (subTab !== "bi" || showJsonSource || !gridRef.current) return;
+      if (e.shiftKey) return;
+      const target = e.target;
+      if (target?.closest?.('[data-widget-id], input, textarea, select, button, a, [contenteditable="true"], .monaco-editor')) {
+        return;
+      }
+      const selection = typeof window !== "undefined" ? window.getSelection?.()?.toString().trim() : "";
+      if (selection) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      const menuW = 212;
+      const menuH = 92;
+      const x = Math.min(Math.max(8, e.clientX), Math.max(8, window.innerWidth - menuW - 8));
+      const y = Math.min(Math.max(8, e.clientY), Math.max(8, window.innerHeight - menuH - 8));
+      setDashboardContextMenu({ x, y });
+    },
+    [subTab, showJsonSource]
+  );
+
   const commitModel = useCallback(
     (nextModel) => {
+      const serialized = serializeDashboardContent(nextModel);
+      if (isDraft) {
+        onUpdateDraftContent?.(serialized);
+        return;
+      }
       if (!file?.id) return;
-      updateContent(file.id, serializeDashboardContent(nextModel));
+      updateContent(file.id, serialized);
     },
-    [file?.id, updateContent]
+    [isDraft, onUpdateDraftContent, file?.id, updateContent]
   );
+
+  const handleAddDataSourceWidget = () => {
+    const newWidget = {
+      id: uuidv4(),
+      title: "Data Source",
+      type: "data_source",
+      sql: "",
+      dataSourceConfig: { defaultMode: "upload" },
+      compute: {
+        engine: model?.compute?.engine === "auto" ? "duckdb" : model?.compute?.engine || "duckdb",
+        hostId: null,
+        database: "",
+      },
+      mapping: {},
+      layout: { colSpan: 4, rowSpan: 1 },
+    };
+    commitModel({ ...model, widgets: [...(model.widgets || []), newWidget] });
+  };
+
+  const handleLoadSampleWidgets = () => {
+    const sample = createDefaultDashboard(model.title || "Analytics Dashboard");
+    commitModel({
+      ...model,
+      parameters: sample.parameters,
+      widgets: sample.widgets,
+    });
+  };
 
   const commitTitle = () => {
     const clean = titleDraft.trim() || "Untitled Dashboard";
@@ -409,22 +570,67 @@ export default function DashboardView({
     return () => clearInterval(timer);
   }, [refreshSec, runAllWidgets]);
 
-  const handleSaveWidget = (nextWidget) => {
+  const handleSaveWidget = (nextWidget, versionMeta = null) => {
+    const prevContent = file?.content || "{}";
     const existingIdx = (model.widgets || []).findIndex((w) => w.id === nextWidget.id);
     const nextWidgets =
       existingIdx >= 0
         ? model.widgets.map((w, idx) => (idx === existingIdx ? nextWidget : w))
         : [...(model.widgets || []), nextWidget];
-    commitModel({ ...model, widgets: nextWidgets });
+    const nextModel = { ...model, widgets: nextWidgets };
+    const nextContent = serializeDashboardContent(nextModel);
+    commitModel(nextModel);
+    if (file?.id && versionMeta?.saveVersion) {
+      saveDashboardVersion(file.id, prevContent, {
+        message: `Pre-edit backup (${nextWidget.title || "widget"})`,
+        source: "pre-edit",
+      });
+      saveDashboardVersion(file.id, nextContent, {
+        message:
+          versionMeta.versionMessage ||
+          buildAutoVersionMessage(prevContent, nextContent, `Edited "${nextWidget.title || "widget"}"`),
+        source: "widget-edit",
+      });
+      setVersionTick((t) => t + 1);
+    }
     setIsEditorOpen(false);
     setEditingWidget(null);
   };
 
   const handleDeleteWidget = (widgetId) => {
+    const prevContent = file?.content || "{}";
+    const target = (model.widgets || []).find((w) => w.id === widgetId);
+    const remaining = (model.widgets || []).filter((w) => w.id !== widgetId);
+    if (file?.id) {
+      saveDashboardVersion(file.id, prevContent, {
+        message: `Pre-delete backup (before removing "${target?.title || "widget"}")`,
+        source: "pre-delete",
+      });
+      setVersionTick((t) => t + 1);
+    }
     commitModel({
       ...model,
-      widgets: (model.widgets || []).filter((w) => w.id !== widgetId),
+      widgets: remaining,
     });
+    const gapInfo = layoutMode === "grid" ? hasGridGaps(remaining) : { hasGaps: false, gapRows: 0 };
+    setDeleteToast({
+      widgetTitle: target?.title || "Widget",
+      prevContent,
+      hasGaps: gapInfo.hasGaps,
+      gapRows: gapInfo.gapRows,
+    });
+  };
+
+  const handleUndoDelete = () => {
+    if (!deleteToast?.prevContent || !file?.id) return;
+    updateContent(file.id, deleteToast.prevContent);
+    setDeleteToast(null);
+  };
+
+  const handleCompactGrid = () => {
+    const compacted = compactGridLayout(model.widgets || []);
+    commitModel({ ...model, widgets: compacted });
+    setDeleteToast(null);
   };
 
   const handleMoveWidget = (widgetId, delta) => {
@@ -454,6 +660,39 @@ export default function DashboardView({
     () => (layoutMode === "grid" ? resolveGridLayout(model.widgets || []) : model.widgets || []),
     [layoutMode, model.widgets]
   );
+
+  const gridGapInfo = useMemo(
+    () => (layoutMode === "grid" ? hasGridGaps(resolvedWidgets) : { hasGaps: false, gapRows: 0 }),
+    [layoutMode, resolvedWidgets]
+  );
+
+  const isUnversioned = useMemo(
+    () => hasUnversionedChanges(file?.id, file?.content || ""),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [file?.id, file?.content, versionTick]
+  );
+
+  const finishEditSession = () => {
+    if (
+      file?.id &&
+      editSnapshotRef.current !== null &&
+      editSnapshotRef.current !== (file?.content ?? "")
+    ) {
+      saveDashboardVersion(file.id, file.content || "{}", {
+        message: buildAutoVersionMessage(
+          editSnapshotRef.current,
+          file.content || "{}",
+          "Edit session checkpoint"
+        ),
+        source: "auto-edit",
+      });
+      setVersionTick((t) => t + 1);
+    }
+    editSnapshotRef.current = null;
+    setIsEditMode(false);
+    setShowJsonSource(false);
+    if (paramsDirty) runAllWidgets();
+  };
 
   const engineHosts = useMemo(() => {
     const targetEngine = model?.compute?.engine || "auto";
@@ -779,7 +1018,10 @@ export default function DashboardView({
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-(--color-bg-primary) overflow-hidden">
       {/* Frozen Grafana-style Top Toolbar */}
-      <div className="shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 pt-3 pb-2.5 border-b border-(--color-border) bg-(--color-bg-primary)">
+      <div
+        onContextMenu={handleDashboardContextMenu}
+        className="shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 pt-3 pb-2.5 border-b border-(--color-border) bg-(--color-bg-primary)"
+      >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {isEditMode ? (
             <input
@@ -801,6 +1043,11 @@ export default function DashboardView({
             >
               {titleDraft}
             </h1>
+          )}
+          {isDraft && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-semibold shrink-0">
+              Draft
+            </span>
           )}
           {refreshProgress ? (
             <span
@@ -961,15 +1208,11 @@ export default function DashboardView({
           <button
             type="button"
             onClick={() => {
-              const exitingEdit = isEditMode;
-              if (!exitingEdit) {
+              if (!isEditMode) {
                 editSnapshotRef.current = file?.content ?? null;
-              }
-              setIsEditMode((v) => !v);
-              if (exitingEdit) {
-                editSnapshotRef.current = null;
-                setShowJsonSource(false);
-                if (paramsDirty) runAllWidgets();
+                setIsEditMode(true);
+              } else {
+                finishEditSession();
               }
             }}
             className={`inline-flex items-center justify-center p-1.5 rounded-lg border cursor-pointer transition-colors ${
@@ -977,7 +1220,7 @@ export default function DashboardView({
                 ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
                 : "bg-(--color-bg-secondary) border-(--color-border) text-(--color-text-secondary) hover:text-(--color-text-primary)"
             }`}
-            title={isEditMode ? "Done editing" : "Edit dashboard (add, drag, resize panels)"}
+            title={isEditMode ? "Done editing (auto-saves version checkpoint)" : "Edit dashboard (add, drag, resize panels)"}
           >
             {isEditMode ? <Check size={13} /> : <Pencil size={13} />}
           </button>
@@ -985,10 +1228,13 @@ export default function DashboardView({
           <button
             type="button"
             onClick={() => setShowVersionHistory(true)}
-            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer transition-colors"
-            title="Version History & Checkpoints"
+            className="relative inline-flex items-center justify-center p-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer transition-colors"
+            title={isUnversioned ? "Version History (unversioned changes)" : "Version History & Checkpoints"}
           >
             <History size={13} />
+            {isUnversioned && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-(--color-bg-primary)" />
+            )}
           </button>
 
           {onToggleLeftBar && (
@@ -1061,6 +1307,27 @@ export default function DashboardView({
               </div>
             )}
 
+            {subTab === "bi" && !showJsonSource && layoutMode === "grid" && (
+              <button
+                type="button"
+                onClick={handleCompactGrid}
+                disabled={!gridGapInfo.hasGaps}
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  gridGapInfo.hasGaps
+                    ? "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                    : "bg-(--color-bg-primary) border-(--color-border) text-(--color-text-secondary)"
+                }`}
+                title={
+                  gridGapInfo.hasGaps
+                    ? `Close empty vertical space (${gridGapInfo.gapRows} gap row${gridGapInfo.gapRows === 1 ? "" : "s"})`
+                    : "No empty gaps detected in grid"
+                }
+              >
+                <ArrowUpToLine size={12} />
+                Compact
+              </button>
+            )}
+
             {subTab === "bi" && !showJsonSource && (
               <button
                 type="button"
@@ -1089,9 +1356,25 @@ export default function DashboardView({
               JSON
             </button>
 
+            {isDraft && (
+              <button
+                type="button"
+                onClick={() => onSaveDraft?.(file?.content)}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium cursor-pointer"
+                title="Save this draft as a .dashboard.json file"
+              >
+                <Save size={12} />
+                Save Dashboard
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
+                if (isDraft) {
+                  onDiscardDraft?.();
+                  return;
+                }
                 if (
                   editSnapshotRef.current !== null &&
                   file?.id &&
@@ -1105,7 +1388,7 @@ export default function DashboardView({
                 setParamsDirty(false);
               }}
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-secondary) hover:text-(--color-error) hover:border-(--color-error)/40 font-medium cursor-pointer transition-colors"
-              title="Discard all edits made in this edit session"
+              title={isDraft ? "Discard this unsaved draft" : "Discard all edits made in this edit session"}
             >
               <RotateCcw size={12} />
               Discard
@@ -1113,12 +1396,7 @@ export default function DashboardView({
 
             <button
               type="button"
-              onClick={() => {
-                editSnapshotRef.current = null;
-                setIsEditMode(false);
-                setShowJsonSource(false);
-                if (paramsDirty) runAllWidgets();
-              }}
+              onClick={finishEditSession}
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-medium hover:bg-emerald-500/25 cursor-pointer"
             >
               <Check size={12} />
@@ -1129,7 +1407,10 @@ export default function DashboardView({
       )}
 
       {/* Scrollable Dashboard Content */}
-      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 sm:px-2.5 py-2.5 space-y-3">
+      <div
+        onContextMenu={handleDashboardContextMenu}
+        className="flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 sm:px-2.5 py-2.5 space-y-3"
+      >
       {parseError && (
         <div className="flex items-center gap-2 p-2.5 rounded-lg border border-(--color-error)/40 bg-(--color-error)/10 text-xs text-(--color-error)">
           <AlertCircle size={14} />
@@ -1357,7 +1638,67 @@ export default function DashboardView({
             </div>
           )}
 
-          {/* Responsive Auto or 12-Column 2D Grafana Grid */}
+          {/* Empty Canvas Onboarding State */}
+          {resolvedWidgets.length === 0 ? (
+            <div className="flex flex-col items-center justify-center min-h-[340px] px-6 py-12 rounded-xl border-2 border-dashed border-(--color-border) bg-(--color-bg-secondary)/30 text-center space-y-4">
+              <div className="p-3 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400">
+                <LayoutGrid size={24} />
+              </div>
+              <div className="space-y-1 max-w-md">
+                <h3 className="text-sm font-semibold text-(--color-text-primary)">
+                  {isDraft ? "Start designing your draft dashboard" : "This dashboard is empty"}
+                </h3>
+                <p className="text-xs text-(--color-text-muted)">
+                  Add a visualization panel, attach a Data Source (upload a file, sync a URL, or inspect a table), or let Copilot build it for you.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingWidget(null);
+                    setIsEditorOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) hover:bg-(--color-accent-hover) text-white text-xs font-medium cursor-pointer"
+                >
+                  <Plus size={13} />
+                  Add Panel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddDataSourceWidget}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-medium cursor-pointer"
+                >
+                  <Database size={13} />
+                  Add Data Source
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("livy-open-copilot-with-context", {
+                        detail: {
+                          prompt: `Help me design a dashboard titled "${model.title || "Untitled Dashboard"}". Start by inspecting available tables or adding a data_source widget.`,
+                        },
+                      })
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-xs font-medium cursor-pointer"
+                >
+                  <Sparkles size={13} />
+                  Design with Copilot
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleWidgets}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) text-xs cursor-pointer"
+                >
+                  Load Sample Demo
+                </button>
+              </div>
+            </div>
+          ) : (
+          /* Responsive Auto or 12-Column 2D Grafana Grid */
           <div
             ref={gridRef}
             className={
@@ -1417,9 +1758,12 @@ export default function DashboardView({
                 onUpdateParameters={handleBatchParamChange}
                 onExecuteWidgetSql={handleExecuteWidgetSql}
                 onRunAll={runAllWidgets}
+                onCopyDashboardImage={handleCopyDashboardImage}
+                onDownloadDashboardImage={handleDownloadDashboardImage}
               />
             ))}
           </div>
+          )}
         </>
       )}
 
@@ -1480,11 +1824,109 @@ export default function DashboardView({
         onSave={handleSaveWidget}
       />
 
+      {deleteToast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-(--color-border) bg-(--color-bg-secondary) shadow-2xl text-xs text-(--color-text-primary)">
+          <span>
+            Removed <strong className="font-medium">&ldquo;{deleteToast.widgetTitle}&rdquo;</strong>
+          </span>
+          <button
+            type="button"
+            onClick={handleUndoDelete}
+            className="px-2 py-0.5 rounded-md border border-(--color-border) bg-(--color-bg-primary) hover:bg-(--color-bg-tertiary) text-(--color-text-primary) font-medium cursor-pointer"
+          >
+            Undo
+          </button>
+          {deleteToast.hasGaps && (
+            <button
+              type="button"
+              onClick={handleCompactGrid}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-medium cursor-pointer"
+            >
+              <ArrowUpToLine size={11} />
+              Compact gaps
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDeleteToast(null)}
+            className="p-0.5 rounded hover:bg-(--color-bg-tertiary) text-(--color-text-muted) cursor-pointer"
+            title="Dismiss"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
+      {exportToast && (
+        <div
+          data-no-capture="true"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-(--color-bg-secondary) shadow-2xl text-xs font-medium ${
+            exportToast.type === "error"
+              ? "border-(--color-error)/50 text-(--color-error)"
+              : exportToast.type === "info"
+              ? "border-(--color-accent)/50 text-(--color-text-primary)"
+              : "border-(--color-success)/50 text-(--color-success)"
+          }`}
+        >
+          {exportToast.type === "error" ? (
+            <AlertCircle size={13} className="shrink-0" />
+          ) : (
+            <Check size={13} className="shrink-0" />
+          )}
+          <span>{exportToast.message}</span>
+        </div>
+      )}
+
+      {dashboardContextMenu &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={dashboardMenuRef}
+            data-no-capture="true"
+            role="menu"
+            style={{ top: dashboardContextMenu.y, left: dashboardContextMenu.x }}
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed z-[9999] w-52 rounded-xl border border-(--color-border) bg-(--color-bg-primary) shadow-2xl py-1 text-xs"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleCopyDashboardImage}
+              disabled={exportingDashboard}
+              className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {exportingDashboard ? (
+                <Loader2 size={13} className="animate-spin text-(--color-accent) shrink-0" />
+              ) : (
+                <ImageIcon size={13} className="text-emerald-400 shrink-0" />
+              )}
+              <span>Copy Dashboard as Image</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleDownloadDashboardImage}
+              disabled={exportingDashboard}
+              className="flex items-center gap-2 w-full px-3 py-1.5 text-left text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download size={13} className="text-(--color-text-secondary) shrink-0" />
+              <span>Download Dashboard PNG</span>
+            </button>
+          </div>,
+          document.body
+        )}
+
       {showVersionHistory && (
         <DashboardVersionModal
           dashboard={file}
-          onRestore={(id, content) => updateContent(id, content)}
-          onClose={() => setShowVersionHistory(false)}
+          onRestore={(id, content) => {
+            updateContent(id, content);
+            setVersionTick((t) => t + 1);
+          }}
+          onClose={() => {
+            setShowVersionHistory(false);
+            setVersionTick((t) => t + 1);
+          }}
         />
       )}
       </div>

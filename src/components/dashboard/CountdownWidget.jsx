@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useSharedWidgetState } from "../../hooks/useWidgetSharedState";
 import { Bell, BellOff, Volume2, VolumeX, CheckCircle2, Clock, Sparkles } from "lucide-react";
 
 function parseTargetTimestampMs(raw) {
@@ -64,8 +65,8 @@ export default function CountdownWidget({ widget, data }) {
   const rawTarget = firstRow[targetField];
   const rawRemSec = firstRow[remainingSecField];
 
-  const [notifyEnabled, setNotifyEnabled] = useState(() => mapping.enableNotification !== false);
-  const [soundEnabled, setSoundEnabled] = useState(() => Boolean(mapping.enableSound));
+  const [notifyEnabled, setNotifyEnabled] = useSharedWidgetState(widget?.id, "cdNotify", () => mapping.enableNotification !== false);
+  const [soundEnabled, setSoundEnabled] = useSharedWidgetState(widget?.id, "cdSound", () => Boolean(mapping.enableSound));
   const [permState, setPermState] = useState(() =>
     typeof Notification !== "undefined" ? Notification.permission : "unsupported"
   );
