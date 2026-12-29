@@ -3,21 +3,37 @@ import { X, Keyboard } from "lucide-react";
 
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 const mod = isMac ? "⌘" : "Ctrl";
+const alt = isMac ? "⌥" : "Alt";
 
 const SHORTCUTS = [
-  { keys: [`${mod}+Enter`], description: "Run SQL (selected text or all)" },
-  { keys: [`${mod}+Shift+F`], description: "Format SQL" },
-  { keys: [`${mod}+Shift+M`], description: "Minify SQL to one line" },
-  { keys: [`${mod}+B`], description: "Toggle Schema Explorer sidebar" },
-  { keys: [`${mod}+K`], description: "Focus schema search" },
+  { keys: [`${mod}+Enter`], description: "Run SQL (selected text or statement at cursor)" },
+  { keys: [`${mod}+Shift+F`], description: "Format SQL (statement-by-statement)" },
+  { keys: [`${mod}+Shift+M`], description: "Minify SQL (statement-by-statement)" },
+  { keys: [isMac ? "⌥+Shift+V" : "Alt+Shift+V"], description: "Toggle SQL validation" },
+  { keys: [`${mod}+S`], description: "Save SQL file" },
+  { keys: [`${mod}+Shift+A`], description: "Toggle Chat" },
+  { keys: [isMac ? "⌥+Z" : "Alt+Z"], description: "Toggle Word Wrap" },
+  { keys: [`${mod}+G`], description: "Go to Line / Column..." },
+  { keys: [`${mod}+B`], description: "Toggle sidebar" },
+  { keys: [`${mod}+Shift+E`], description: "Focus File Explorer" },
+  { keys: [`${mod}+Shift+K`], description: "Focus Schema Explorer" },
+  { keys: [`${mod}+Shift+V`], description: "Toggle Markdown preview (Edit / Split / Preview)" },
+  { keys: [`${mod}+E`], description: "Emmet: Expand abbreviation (Markdown)" },
   { keys: [`${mod}+.`], description: "Manage Livy hosts" },
   { keys: [`${mod}+\``], description: "Toggle result panel" },
-  { keys: [`${mod}+Shift+N`], description: "New SQL tab" },
-  { keys: [`${mod}+Shift+W`], description: "Close active tab" },
-  { keys: [`${mod}+PageUp`], description: "Previous tab" },
-  { keys: [`${mod}+PageDown`], description: "Next tab" },
-  { keys: [`${mod}+H`], description: "Query history" },
-  { keys: [`${mod}+/`], description: "Show keyboard shortcuts" },
+  { keys: [`${mod}+O`], description: "Open local folder or Git repository" },
+  { keys: [isMac ? "⌘+⌥+N" : "Ctrl+Alt+N"], description: "New SQL file" },
+  { keys: [isMac ? "⌘+⌥+M" : "Ctrl+Alt+M"], description: "New Markdown file" },
+  { keys: [isMac ? "⌘+⌥+W" : "Ctrl+Alt+W"], description: "Close active tab" },
+  { keys: [`${mod}+Shift+T`, isMac ? "⌘+⌥+T" : "Ctrl+Alt+T"], description: "Restore last closed tab" },
+  { keys: ["Alt+[", "Alt+PageUp", "Ctrl+Shift+Tab", `${mod}+Shift+[`], description: "Previous tab" },
+  { keys: ["Alt+]", "Alt+PageDown", "Ctrl+Tab", `${mod}+Shift+]`], description: "Next tab" },
+  { keys: ["Alt+1...9"], description: "Go to tab 1-9" },
+  { keys: ["Ctrl+H"], description: "Query history" },
+  { keys: [`${mod}+/`], description: "Toggle line comment" },
+  { keys: ["?"], description: "Show keyboard shortcuts" },
+  { keys: ["F2"], description: "Rename file (in File Explorer)" },
+  { keys: isMac ? ["Delete", "Backspace"] : ["Del"], description: "Delete file (in File Explorer)" },
   { keys: ["Esc"], description: "Close modals / dropdowns" },
 ];
 

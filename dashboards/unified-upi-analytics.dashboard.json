@@ -1,0 +1,698 @@
+{
+  "version": 1,
+  "title": "Unified UPI Analytics (Google Pay + BHIM · Jun – Dec 2026)",
+  "description": "Unified DuckDB-WASM dashboard combining Google Pay (254 txns) and BHIM UPI (307 txns) into unified_upi_transactions (561 unique rows): app transition tracking, cashflow KPIs, category & account splits, heatmaps, Sankey flows, failure audits, and full ledger.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "source": "ALL",
+    "direction": "ALL",
+    "status": "ALL",
+    "payment_method": "ALL",
+    "category": "ALL",
+    "search": "ALL",
+    "min_amount": "0",
+    "limit": "600"
+  },
+  "widgets": [
+    {
+      "id": "uni-intro-md",
+      "title": "Unified UPI Analytics (Jun – Dec 2026)",
+      "description": "Overview of the combined Google Pay and BHIM UPI analytics dashboard.",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Unified Google Pay + BHIM UPI\n- **Source**: Drop `unified_upi_transactions.csv` into **Upload Unified CSV** (`unified_upi_transactions`, deduplicated by `txn_id`).\n- **Coverage**: 561 unique transactions (254 Google Pay + 307 BHIM UPI · 01 Jun – 20 Dec 2026).\n- **Totals**: ₹12,50,953.73 sent (`SUCCESS`) · ₹2,06,076.00 received (`SUCCESS`) · 10 failed attempts tracked separately.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-file-upload",
+      "title": "Upload Unified CSV (unified_upi_transactions)",
+      "description": "Drag-and-drop CSV/Excel uploader merging unified UPI transactions by txn_id.",
+      "type": "file_upload",
+      "sql": "",
+      "fileUploadConfig": {
+        "targetTable": "unified_upi_transactions",
+        "targetParam": "",
+        "acceptedExtensions": ".csv,.xlsx,.xls,.tsv,.parquet,.json",
+        "helperText": "Drop unified_upi_transactions.csv (or future merged exports) — matching txn_id rows update cleanly without duplicates.",
+        "autoRunDashboard": true,
+        "uploadMode": "merge",
+        "mergeKey": "txn_id",
+        "parser": "auto"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-filter-form",
+      "title": "Unified Filters",
+      "description": "Filter by app source, direction, status, payment account, category, recipient/handle, and minimum amount.",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "source",
+            "label": "App Source",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Google Pay",
+              "BHIM UPI"
+            ]
+          },
+          {
+            "name": "direction",
+            "label": "Direction",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Sent",
+              "Received"
+            ]
+          },
+          {
+            "name": "status",
+            "label": "Status",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "SUCCESS",
+              "FAILURE"
+            ]
+          },
+          {
+            "name": "payment_method",
+            "label": "Payment Method",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Axis Bank (6876)",
+              "RuPay Credit Card (XX97)",
+              "Kotak Bank (6999)"
+            ]
+          },
+          {
+            "name": "category",
+            "label": "Category",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL"
+            ],
+            "optionsSql": "SELECT DISTINCT category AS val FROM unified_upi_transactions WHERE category IS NOT NULL ORDER BY 1"
+          },
+          {
+            "name": "search",
+            "label": "Recipient / Handle Contains",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "min_amount",
+            "label": "Min Amount (INR)",
+            "inputType": "text",
+            "defaultValue": "0",
+            "required": false
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-kpi-sent",
+      "title": "Total Sent · SUCCESS (INR)",
+      "description": "Total successful outgoing UPI payments.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN direction = 'Sent' AND status = 'SUCCESS' THEN amount ELSE 0 END), 0), 2) AS sent_ok FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "sent_ok",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "rose",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-kpi-received",
+      "title": "Total Received · SUCCESS (INR)",
+      "description": "Total successful incoming UPI credits.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN direction = 'Received' AND status = 'SUCCESS' THEN amount ELSE 0 END), 0), 2) AS recv_ok FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "recv_ok",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "emerald",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 2,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-kpi-net",
+      "title": "Net Cashflow · SUCCESS (INR)",
+      "description": "Successful incoming credits minus successful outgoing debits.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN (CASE WHEN direction = 'Received' THEN amount ELSE -amount END) ELSE 0 END), 0), 2) AS net_inr FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "net_inr",
+        "format": "number",
+        "suffix": "INR",
+        "valueSize": "lg",
+        "colorMode": "value",
+        "baseColor": "indigo",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 4,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-kpi-count",
+      "title": "Total Transactions",
+      "description": "Total filtered UPI transactions across both apps.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT COUNT(*) AS txn_count FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "txn_count",
+        "format": "number",
+        "suffix": "txns",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "blue",
+        "thresholds": []
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-kpi-failures",
+      "title": "Failed Attempts",
+      "description": "Count of failed transactions matching active filters.",
+      "type": "stat",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT SUM(CASE WHEN status <> 'SUCCESS' THEN 1 ELSE 0 END) AS failed_txns FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "failed_txns",
+        "format": "number",
+        "suffix": "failed",
+        "valueSize": "xl",
+        "colorMode": "value",
+        "baseColor": "amber",
+        "thresholds": [
+          {
+            "value": 1,
+            "color": "rose"
+          }
+        ]
+      },
+      "layout": {
+        "x": 8,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-grade-success-rate",
+      "title": "Success Rate (%)",
+      "description": "Share of all UPI transactions completing with SUCCESS status.",
+      "type": "grade_gauge",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT ROUND(100.0 * SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS success_pct FROM filtered",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "success_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "x": 10,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-bar-monthly",
+      "title": "Monthly Sent vs Received · SUCCESS (INR)",
+      "description": "Combined monthly cashflow across Google Pay and BHIM UPI.",
+      "type": "bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT month,\n       ROUND(SUM(CASE WHEN direction = 'Sent' AND status = 'SUCCESS' THEN amount ELSE 0 END), 2) AS sent_inr,\n       ROUND(SUM(CASE WHEN direction = 'Received' AND status = 'SUCCESS' THEN amount ELSE 0 END), 2) AS received_inr\nFROM filtered\nGROUP BY month\nORDER BY month ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "month",
+        "yFields": [
+          "sent_inr",
+          "received_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-pie-source",
+      "title": "Outgoing Spend by App Source (INR)",
+      "description": "Share of successful outgoing spend via Google Pay vs BHIM UPI.",
+      "type": "pie",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT source,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY source\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "labelField": "source",
+        "valueField": "total_inr"
+      },
+      "layout": {
+        "x": 8,
+        "y": 8,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-area-daily-spend",
+      "title": "Daily Outgoing Spend Trend · SUCCESS (INR)",
+      "description": "Daily successful outgoing UPI payments across June – December 2026.",
+      "type": "area",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       ROUND(SUM(CASE WHEN direction = 'Sent' AND status = 'SUCCESS' THEN amount ELSE 0 END), 2) AS daily_sent_inr\nFROM filtered\nGROUP BY txn_date\nORDER BY txn_date ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "txn_date",
+        "yFields": [
+          "daily_sent_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-stacked-monthly-source",
+      "title": "Monthly Transaction Count by App",
+      "description": "Transition of UPI activity from Google Pay to BHIM UPI by month.",
+      "type": "stacked_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT month,\n       SUM(CASE WHEN source = 'Google Pay' THEN 1 ELSE 0 END) AS gpay_txns,\n       SUM(CASE WHEN source = 'BHIM UPI' THEN 1 ELSE 0 END) AS bhim_txns\nFROM filtered\nGROUP BY month\nORDER BY month ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "month",
+        "yFields": [
+          "gpay_txns",
+          "bhim_txns"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 13,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-hbar-category",
+      "title": "Outgoing Spend by Category · SUCCESS (INR)",
+      "description": "Ranked outgoing spending categories across both statements.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT category,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY category\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "category",
+        "yFields": [
+          "total_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "w": 8,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-pie-payment-method",
+      "title": "Spend by Account (INR)",
+      "description": "Share of successful outgoing spend by bank/card account.",
+      "type": "pie",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT payment_method,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY payment_method\nORDER BY total_inr DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "labelField": "payment_method",
+        "valueField": "total_inr"
+      },
+      "layout": {
+        "x": 8,
+        "y": 18,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-hbar-top-amount",
+      "title": "Top 12 Recipients by Amount · SUCCESS (INR)",
+      "description": "Highest-value outgoing payees across both statements.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT counterparty,\n       ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY counterparty\nORDER BY total_inr DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "counterparty",
+        "yFields": [
+          "total_inr"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-hbar-top-freq",
+      "title": "Top 12 Most Frequent Recipients (Count)",
+      "description": "Recipients with the highest number of successful outgoing transactions.",
+      "type": "horizontal_bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT counterparty,\n       COUNT(*) AS txns\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY counterparty\nORDER BY txns DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "counterparty",
+        "yFields": [
+          "txns"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-calendar-activity",
+      "title": "Daily Transaction Calendar Heatmap",
+      "description": "Calendar view of combined daily UPI transaction volume.",
+      "type": "calendar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CAST(txn_date AS VARCHAR) AS txn_date,\n       COUNT(*) AS txns\nFROM filtered\nGROUP BY txn_date\nORDER BY txn_date ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "txn_date",
+        "valueField": "txns"
+      },
+      "layout": {
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-heatmap-dow-hour",
+      "title": "Transaction Activity (Day x Hour)",
+      "description": "Combined weekday and hour-of-day transaction density.",
+      "type": "heatmap",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT day_of_week,\n       LPAD(CAST(hour AS VARCHAR), 2, '0') || ':00' AS hour_of_day,\n       COUNT(*) AS txns\nFROM filtered\nGROUP BY day_of_week, hour",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "day_of_week",
+        "yField": "hour_of_day",
+        "valueField": "txns"
+      },
+      "layout": {
+        "x": 6,
+        "y": 28,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-sankey-flow",
+      "title": "App -> Account -> Category Flow (INR)",
+      "description": "Flow of successful outgoing spend from app source through account into spending category.",
+      "type": "sankey",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT source AS src, payment_method AS tgt, ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY source, payment_method\nUNION ALL\nSELECT payment_method AS src, category AS tgt, ROUND(SUM(amount), 2) AS total_inr\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY payment_method, category",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "src",
+        "yField": "tgt",
+        "valueField": "total_inr"
+      },
+      "layout": {
+        "x": 0,
+        "y": 33,
+        "w": 7,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-bar-size-buckets",
+      "title": "Transaction Size Distribution · Sent SUCCESS",
+      "description": "Number of successful outgoing transactions by INR bracket.",
+      "type": "bar",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT CASE\n         WHEN amount <= 25 THEN '1. <= 25'\n         WHEN amount <= 100 THEN '2. 26 - 100'\n         WHEN amount <= 500 THEN '3. 101 - 500'\n         WHEN amount <= 2500 THEN '4. 501 - 2,500'\n         WHEN amount <= 15000 THEN '5. 2,501 - 15,000'\n         ELSE '6. > 15,000'\n       END AS amount_bucket,\n       COUNT(*) AS txns\nFROM filtered\nWHERE direction = 'Sent' AND status = 'SUCCESS'\nGROUP BY amount_bucket\nORDER BY amount_bucket ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "amount_bucket",
+        "yFields": [
+          "txns"
+        ]
+      },
+      "layout": {
+        "x": 7,
+        "y": 33,
+        "w": 5,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-table-failures",
+      "title": "Failed Transactions Audit (FAILURE)",
+      "description": "All failed debit and credit attempts across the unified dataset.",
+      "type": "table",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT source,\n       CAST(txn_date AS VARCHAR) AS txn_date,\n       txn_time,\n       direction,\n       pay_collect,\n       payment_method,\n       counterparty,\n       upi_handle,\n       amount,\n       txn_id\nFROM filtered\nWHERE status <> 'SUCCESS'\nORDER BY txn_ts DESC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 5,
+        "colSpan": 4,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "uni-table-ledger",
+      "title": "Full Unified UPI Transaction Ledger",
+      "description": "Searchable ledger of all 561 transactions across Google Pay and BHIM UPI.",
+      "type": "table",
+      "sql": "WITH filtered AS (\n  SELECT\n    CAST(txn_id AS VARCHAR) AS txn_id,\n    CAST(source AS VARCHAR) AS source,\n    TRY_CAST(txn_date AS DATE) AS txn_date,\n    CAST(txn_time AS VARCHAR) AS txn_time,\n    TRY_CAST(txn_timestamp AS TIMESTAMP) AS txn_ts,\n    CAST(month AS VARCHAR) AS month,\n    CAST(day_of_week AS VARCHAR) AS day_of_week,\n    TRY_CAST(hour AS INTEGER) AS hour,\n    CAST(direction AS VARCHAR) AS direction,\n    CAST(status AS VARCHAR) AS status,\n    CAST(pay_collect AS VARCHAR) AS pay_collect,\n    CAST(payment_method AS VARCHAR) AS payment_method,\n    CAST(category AS VARCHAR) AS category,\n    CAST(counterparty AS VARCHAR) AS counterparty,\n    COALESCE(CAST(upi_handle AS VARCHAR), '') AS upi_handle,\n    COALESCE(TRY_CAST(amount AS DOUBLE), 0.0) AS amount,\n    CAST(source_page AS VARCHAR) AS source_page\n  FROM unified_upi_transactions\n  WHERE $__timeFilter(txn_date, date)\n    AND ('{{source}}' = 'ALL' OR source = '{{source}}')\n    AND ('{{direction}}' = 'ALL' OR direction = '{{direction}}')\n    AND ('{{status}}' = 'ALL' OR status = '{{status}}')\n    AND ('{{payment_method}}' = 'ALL' OR payment_method = '{{payment_method}}')\n    AND ('{{category}}' = 'ALL' OR category = '{{category}}')\n    AND ('{{search}}' = 'ALL' OR LOWER(counterparty) LIKE '%' || LOWER('{{search}}') || '%' OR LOWER(COALESCE(upi_handle, '')) LIKE '%' || LOWER('{{search}}') || '%')\n    AND TRY_CAST(amount AS DOUBLE) >= COALESCE(TRY_CAST('{{min_amount}}' AS DOUBLE), 0)\n)\nSELECT source,\n       CAST(txn_date AS VARCHAR) AS txn_date,\n       txn_time,\n       direction,\n       status,\n       pay_collect,\n       payment_method,\n       category,\n       counterparty,\n       upi_handle,\n       amount,\n       txn_id\nFROM filtered\nORDER BY txn_ts DESC\nLIMIT {{limit}}",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 8,
+        "colSpan": 4,
+        "rowSpan": 2
+      }
+    }
+  ]
+}

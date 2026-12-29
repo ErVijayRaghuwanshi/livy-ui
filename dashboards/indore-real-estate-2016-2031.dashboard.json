@@ -1,0 +1,2269 @@
+{
+  "version": 1,
+  "title": "Indore Real Estate Market (2016–2031 Forecast)",
+  "description": "10-year historical trend (2016–2026) + 5-year indicative forecast (2027–2031) across Indore hotspots, IT hubs, education hubs, Metro Yellow Line, geo map, ecosystem graph, image gallery, and video reels.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": false,
+    "hostId": null,
+    "database": ""
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "corridor": "All",
+    "segment": "All",
+    "scenario": "Base"
+  },
+  "widgets": [
+    {
+      "id": "ire-00-ticker",
+      "title": "Indore Real Estate Live Ticker (text_marquee)",
+      "description": "Animated dot-matrix ticker highlighting key 2016–2031 Indore real estate stats.",
+      "type": "text_marquee",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "text": "INDORE REAL ESTATE 2016–2031 • SUPER CORRIDOR +92% (F) • NIPANIA ₹6,500/SQFT • VIJAY NAGAR ₹6,000/SQFT • METRO YELLOW LINE • TCS & INFOSYS SEZ • IIT & IIM INDORE • 18 HOTSPOTS MAPPED",
+        "animation": "scroll_left",
+        "fontStyle": "dot_matrix",
+        "fontSize": 20,
+        "speedSec": 26,
+        "color": "#38bdf8",
+        "bgColor": "#090d16",
+        "pauseOnHover": true
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 3,
+        "colSpan": 3,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "ire-00-led",
+      "title": "Indore Market Clock (digital_display)",
+      "description": "7-segment LED clock display alongside the top headline ticker.",
+      "type": "digital_display",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "displayStyle": "seven_segment",
+        "mode": "clock",
+        "digitSize": 34,
+        "color": "#f59e0b",
+        "bgColor": "#090d16",
+        "label": "INDORE LIVE IST",
+        "showGhostSegments": true
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "ire-01-guide",
+      "title": "Indore Real Estate Analysis Guide (2016–2031)",
+      "description": "Scope, baseline rate sources, and indicative forecast disclaimer.",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Indore Real Estate Market — Decade Review & 5-Year Outlook\nCovers **2016–2026 historical trends** and **2027–2031 indicative forecasts** (`₹ / sq ft`) across Indore's primary residential, IT, education, transit, and industrial corridors.\n- **2025–2026 Baseline Ranges:** Vijay Nagar (`₹5,500–₹6,500`), Nipania (`₹6,250–₹6,800`), Super Corridor (`₹4,200–₹4,400`), Rau (`₹3,300–₹3,800`) based on public portal averages.\n- **Indicative Forecast Notice:** 2016–2024 historical points and 2027–2031 projections are **modeled trend curves** for exploration — verify RERA & registry rates before investing.\n- **Media Placeholders:** The **Photo Gallery** and **Corridor Reels** widgets at the bottom include inline SVG placeholders so you can swap in your real `image_url` and `video_url` links anytime.",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "w": 8,
+        "h": 4,
+        "colSpan": 3,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "ire-02-filters",
+      "title": "Market Controls (form)",
+      "description": "Filter scenario, corridor focus, and property segment.",
+      "type": "form",
+      "sql": "",
+      "compute": {
+        "engine": "auto",
+        "hostId": null,
+        "database": ""
+      },
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Scenario",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "columns": "1",
+        "buttonAlign": "right",
+        "showReset": true,
+        "fields": [
+          {
+            "name": "scenario",
+            "label": "2027–2031 Forecast Scenario",
+            "inputType": "select",
+            "defaultValue": "Base",
+            "options": [
+              "Conservative",
+              "Base",
+              "Bullish"
+            ]
+          },
+          {
+            "name": "corridor",
+            "label": "Corridor Focus",
+            "inputType": "select",
+            "defaultValue": "All",
+            "options": [
+              "All",
+              "Super Corridor",
+              "Nipania",
+              "Vijay Nagar",
+              "AB Bypass",
+              "Rau",
+              "Bhawarkuan",
+              "Palasia"
+            ]
+          },
+          {
+            "name": "segment",
+            "label": "Property Type",
+            "inputType": "select",
+            "defaultValue": "All",
+            "options": [
+              "All",
+              "Apartments",
+              "Plots",
+              "Villas",
+              "Commercial"
+            ]
+          }
+        ]
+      },
+      "mapping": {},
+      "layout": {
+        "x": 8,
+        "y": 3,
+        "w": 4,
+        "h": 4,
+        "colSpan": 1,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "ire-03-kpi-avg-price",
+      "title": "Prime Avg Rate 2026 (kpi)",
+      "description": "Average apartment rate across Vijay Nagar, Nipania & Palasia (₹/sq ft).",
+      "type": "kpi",
+      "sql": "SELECT 6567 AS avg_rate, '₹/sq ft · Prime 2026 Avg' AS delta",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "avg_rate",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "x": 0,
+        "y": 7,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "avg_rate",
+            "type": "integer"
+          },
+          {
+            "name": "delta",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "avg_rate": 6567,
+            "delta": "₹/sq ft · Prime 2026 Avg"
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-04-kpi-cagr-10y",
+      "title": "10-Yr Avg Appreciation (kpi)",
+      "description": "Indicative 2016–2026 CAGR across major Indore residential corridors.",
+      "type": "kpi",
+      "sql": "SELECT 8.6 AS cagr_pct, '% CAGR · 2016–2026 (Indicative)' AS delta",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "cagr_pct",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "layout": {
+        "x": 3,
+        "y": 7,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "cagr_pct",
+            "type": "double"
+          },
+          {
+            "name": "delta",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "cagr_pct": 8.6,
+            "delta": "% CAGR · 2016–2026 (Indicative)"
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-05-stat-forecast",
+      "title": "Super Corridor 2031 (F) (stat)",
+      "description": "Projected 2031 rate (₹/sq ft) driven by IT SEZ & Metro Yellow Line.",
+      "type": "stat",
+      "sql": "SELECT CASE WHEN '{{scenario}}' = 'Bullish' THEN 9100 WHEN '{{scenario}}' = 'Conservative' THEN 7150 ELSE 8250 END AS rate_2031, '₹/sq ft · {{scenario}} Scenario' AS delta",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "rate_2031",
+        "deltaField": "delta",
+        "suffix": " ₹/sqft",
+        "colorMode": "value",
+        "thresholds": [
+          {
+            "value": 7000,
+            "color": "amber"
+          },
+          {
+            "value": 8000,
+            "color": "emerald"
+          }
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 7,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "rate_2031",
+            "type": "integer"
+          },
+          {
+            "name": "delta",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "rate_2031": 8250,
+            "delta": "₹/sq ft · Base Scenario"
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-06-gauge-demand",
+      "title": "IT + Metro Demand Index (gauge)",
+      "description": "Composite demand index reflecting IT SEZ expansion, Airport & Metro Yellow Line.",
+      "type": "gauge",
+      "sql": "SELECT 88 AS index_score",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "valueField": "index_score",
+        "min": 0,
+        "max": 100,
+        "suffix": ""
+      },
+      "layout": {
+        "x": 9,
+        "y": 7,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "index_score",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "index_score": 88
+          }
+        ],
+        "rowCount": 1,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-07-line-decade",
+      "title": "10-Yr Price Trend + 5-Yr Forecast (₹/sq ft) (line)",
+      "description": "Historical (2016–2026) and Base-Case Forecast (2027–2031 F) across key Indore corridors (indicative modeled curve).",
+      "type": "line",
+      "sql": "SELECT * FROM (VALUES ('2016', 3000, 2700, 1850, 2300, 1700, 2600, 4400), ('2017', 3200, 2950, 2050, 2450, 1830, 2780, 4600), ('2018', 3450, 3250, 2250, 2650, 1980, 2980, 4820), ('2019', 3650, 3480, 2430, 2820, 2120, 3180, 5050), ('2020', 3850, 3700, 2600, 3000, 2250, 3350, 5250), ('2021', 4180, 4080, 2890, 3260, 2460, 3620, 5540), ('2022', 4550, 4500, 3200, 3550, 2680, 3920, 5860), ('2023', 4920, 4980, 3470, 3820, 2920, 4220, 6180), ('2024', 5300, 5500, 3750, 4100, 3150, 4520, 6520), ('2025', 5650, 6000, 4020, 4380, 3360, 4800, 6860), ('2026', 6000, 6500, 4300, 4650, 3550, 5050, 7200), ('2027 (F)', 6550, 7200, 4950, 5150, 3920, 5480, 7700), ('2028 (F)', 7100, 7950, 5650, 5700, 4320, 5930, 8220), ('2029 (F)', 7700, 8750, 6450, 6280, 4750, 6400, 8760), ('2030 (F)', 8350, 9600, 7300, 6900, 5200, 6890, 9320), ('2031 (F)', 9050, 10500, 8250, 7550, 5700, 7400, 9900)) AS t(year, vijay_nagar, nipania, super_corridor, ab_bypass, rau, bhawarkuan, palasia)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "year",
+        "yFields": [
+          "vijay_nagar",
+          "nipania",
+          "super_corridor",
+          "ab_bypass",
+          "rau",
+          "bhawarkuan",
+          "palasia"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 10,
+        "w": 8,
+        "h": 6,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "year",
+            "type": "varchar"
+          },
+          {
+            "name": "vijay_nagar",
+            "type": "integer"
+          },
+          {
+            "name": "nipania",
+            "type": "integer"
+          },
+          {
+            "name": "super_corridor",
+            "type": "integer"
+          },
+          {
+            "name": "ab_bypass",
+            "type": "integer"
+          },
+          {
+            "name": "rau",
+            "type": "integer"
+          },
+          {
+            "name": "bhawarkuan",
+            "type": "integer"
+          },
+          {
+            "name": "palasia",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "year": "2016",
+            "vijay_nagar": 3000,
+            "nipania": 2700,
+            "super_corridor": 1850,
+            "ab_bypass": 2300,
+            "rau": 1700,
+            "bhawarkuan": 2600,
+            "palasia": 4400
+          },
+          {
+            "year": "2017",
+            "vijay_nagar": 3200,
+            "nipania": 2950,
+            "super_corridor": 2050,
+            "ab_bypass": 2450,
+            "rau": 1830,
+            "bhawarkuan": 2780,
+            "palasia": 4600
+          },
+          {
+            "year": "2018",
+            "vijay_nagar": 3450,
+            "nipania": 3250,
+            "super_corridor": 2250,
+            "ab_bypass": 2650,
+            "rau": 1980,
+            "bhawarkuan": 2980,
+            "palasia": 4820
+          },
+          {
+            "year": "2019",
+            "vijay_nagar": 3650,
+            "nipania": 3480,
+            "super_corridor": 2430,
+            "ab_bypass": 2820,
+            "rau": 2120,
+            "bhawarkuan": 3180,
+            "palasia": 5050
+          },
+          {
+            "year": "2020",
+            "vijay_nagar": 3850,
+            "nipania": 3700,
+            "super_corridor": 2600,
+            "ab_bypass": 3000,
+            "rau": 2250,
+            "bhawarkuan": 3350,
+            "palasia": 5250
+          },
+          {
+            "year": "2021",
+            "vijay_nagar": 4180,
+            "nipania": 4080,
+            "super_corridor": 2890,
+            "ab_bypass": 3260,
+            "rau": 2460,
+            "bhawarkuan": 3620,
+            "palasia": 5540
+          },
+          {
+            "year": "2022",
+            "vijay_nagar": 4550,
+            "nipania": 4500,
+            "super_corridor": 3200,
+            "ab_bypass": 3550,
+            "rau": 2680,
+            "bhawarkuan": 3920,
+            "palasia": 5860
+          },
+          {
+            "year": "2023",
+            "vijay_nagar": 4920,
+            "nipania": 4980,
+            "super_corridor": 3470,
+            "ab_bypass": 3820,
+            "rau": 2920,
+            "bhawarkuan": 4220,
+            "palasia": 6180
+          },
+          {
+            "year": "2024",
+            "vijay_nagar": 5300,
+            "nipania": 5500,
+            "super_corridor": 3750,
+            "ab_bypass": 4100,
+            "rau": 3150,
+            "bhawarkuan": 4520,
+            "palasia": 6520
+          },
+          {
+            "year": "2025",
+            "vijay_nagar": 5650,
+            "nipania": 6000,
+            "super_corridor": 4020,
+            "ab_bypass": 4380,
+            "rau": 3360,
+            "bhawarkuan": 4800,
+            "palasia": 6860
+          },
+          {
+            "year": "2026",
+            "vijay_nagar": 6000,
+            "nipania": 6500,
+            "super_corridor": 4300,
+            "ab_bypass": 4650,
+            "rau": 3550,
+            "bhawarkuan": 5050,
+            "palasia": 7200
+          },
+          {
+            "year": "2027 (F)",
+            "vijay_nagar": 6550,
+            "nipania": 7200,
+            "super_corridor": 4950,
+            "ab_bypass": 5150,
+            "rau": 3920,
+            "bhawarkuan": 5480,
+            "palasia": 7700
+          },
+          {
+            "year": "2028 (F)",
+            "vijay_nagar": 7100,
+            "nipania": 7950,
+            "super_corridor": 5650,
+            "ab_bypass": 5700,
+            "rau": 4320,
+            "bhawarkuan": 5930,
+            "palasia": 8220
+          },
+          {
+            "year": "2029 (F)",
+            "vijay_nagar": 7700,
+            "nipania": 8750,
+            "super_corridor": 6450,
+            "ab_bypass": 6280,
+            "rau": 4750,
+            "bhawarkuan": 6400,
+            "palasia": 8760
+          },
+          {
+            "year": "2030 (F)",
+            "vijay_nagar": 8350,
+            "nipania": 9600,
+            "super_corridor": 7300,
+            "ab_bypass": 6900,
+            "rau": 5200,
+            "bhawarkuan": 6890,
+            "palasia": 9320
+          },
+          {
+            "year": "2031 (F)",
+            "vijay_nagar": 9050,
+            "nipania": 10500,
+            "super_corridor": 8250,
+            "ab_bypass": 7550,
+            "rau": 5700,
+            "bhawarkuan": 7400,
+            "palasia": 9900
+          }
+        ],
+        "rowCount": 16,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-08-area-supply",
+      "title": "Demand Mix Shift % (area)",
+      "description": "Evolution of Apartments, Plots, Villas, and Commercial demand share (2016–2031 F).",
+      "type": "area",
+      "sql": "SELECT * FROM (VALUES ('2016', 42, 36, 12, 10), ('2020', 46, 31, 12, 11), ('2024', 51, 25, 11, 13), ('2026', 53, 22, 11, 14), ('2029 (F)', 54, 18, 12, 16), ('2031 (F)', 55, 15, 12, 18)) AS t(year, apartments, plots, villas, commercial)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "year",
+        "yFields": [
+          "apartments",
+          "plots",
+          "villas",
+          "commercial"
+        ]
+      },
+      "layout": {
+        "x": 8,
+        "y": 10,
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "year",
+            "type": "varchar"
+          },
+          {
+            "name": "apartments",
+            "type": "integer"
+          },
+          {
+            "name": "plots",
+            "type": "integer"
+          },
+          {
+            "name": "villas",
+            "type": "integer"
+          },
+          {
+            "name": "commercial",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "year": "2016",
+            "apartments": 42,
+            "plots": 36,
+            "villas": 12,
+            "commercial": 10
+          },
+          {
+            "year": "2020",
+            "apartments": 46,
+            "plots": 31,
+            "villas": 12,
+            "commercial": 11
+          },
+          {
+            "year": "2024",
+            "apartments": 51,
+            "plots": 25,
+            "villas": 11,
+            "commercial": 13
+          },
+          {
+            "year": "2026",
+            "apartments": 53,
+            "plots": 22,
+            "villas": 11,
+            "commercial": 14
+          },
+          {
+            "year": "2029 (F)",
+            "apartments": 54,
+            "plots": 18,
+            "villas": 12,
+            "commercial": 16
+          },
+          {
+            "year": "2031 (F)",
+            "apartments": 55,
+            "plots": 15,
+            "villas": 12,
+            "commercial": 18
+          }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-09-geo-hotspots",
+      "title": "Indore Hotspots, IT & Education Hubs (geo_map)",
+      "description": "Unified Leaflet Vector / Satellite / Dark map of major Indore growth hubs, IT SEZ, Airport, IIT/IIM & Pithampur.",
+      "type": "geo_map",
+      "sql": "SELECT place, category, lon::DOUBLE AS lon, lat::DOUBLE AS lat, rate_sqft::INTEGER AS rate_sqft FROM (VALUES ('Vijay Nagar (Commercial & Residential)', 'Prime Hub', 75.8937::DOUBLE, 22.7533::DOUBLE, 6000), ('Nipania (Fastest Appreciating East)', 'Residential', 75.9154::DOUBLE, 22.7706::DOUBLE, 6500), ('Super Corridor (IT SEZ & Metro Spine)', 'IT & Growth', 75.8058::DOUBLE, 22.7689::DOUBLE, 4300), ('TCS / Infosys SEZ Campuses', 'IT Hub', 75.8012::DOUBLE, 22.7852::DOUBLE, 4500), ('Indore Airport (Devi Ahilyabai Holkar)', 'Transit', 75.8011::DOUBLE, 22.7218::DOUBLE, 4100), ('Crystal IT Park (Bhawarkuan)', 'IT Hub', 75.8693::DOUBLE, 22.6873::DOUBLE, 5200), ('Bhawarkuan (Coaching & Student Hub)', 'Education', 75.8655::DOUBLE, 22.6912::DOUBLE, 4900), ('Palasia (Old / New Central Hub)', 'Prime Hub', 75.8878::DOUBLE, 22.7244::DOUBLE, 7200), ('AB Bypass (Townships & Villas)', 'Growth Corridor', 75.9195::DOUBLE, 22.7295::DOUBLE, 4650), ('Rau (Affordable & IIM Corridor)', 'Education / Growth', 75.8037::DOUBLE, 22.6334::DOUBLE, 3550), ('IIM Indore', 'Education', 75.7955::DOUBLE, 22.6251::DOUBLE, 3700), ('IIT Indore (Simrol)', 'Education', 75.9207::DOUBLE, 22.5204::DOUBLE, 2850), ('Pithampur Industrial Hub', 'Industrial', 75.6967::DOUBLE, 22.6013::DOUBLE, 2600), ('MR-10 / Scheme 140', 'Commercial & IT', 75.8788::DOUBLE, 22.7618::DOUBLE, 5900), ('Bicholi Mardana (Townships)', 'Residential', 75.9065::DOUBLE, 22.7072::DOUBLE, 5400), ('Silicon City / CAT Road', 'Mid-Segment', 75.8295::DOUBLE, 22.6584::DOUBLE, 3900), ('Mangliya / Dewas Naka', 'Logistics & Growth', 75.9158::DOUBLE, 22.8012::DOUBLE, 3650), ('Rajwada Central Heritage', 'Central Hub', 75.8555::DOUBLE, 22.7186::DOUBLE, 6800), ('Indore Junction (INDB)', 'Transit', 75.8685::DOUBLE, 22.7166::DOUBLE, 6200), ('Phoenix Citadel Mall', 'Retail Landmark', 75.9225::DOUBLE, 22.7568::DOUBLE, 6300), ('Chappan Dukan (56 Shops)', 'Lifestyle Hub', 75.8842::DOUBLE, 22.7248::DOUBLE, 7400), ('Sarafa Bazaar (Night Market)', 'Heritage Retail', 75.8535::DOUBLE, 22.7167::DOUBLE, 6900), ('Lal Bagh Palace', 'Heritage', 75.8473::DOUBLE, 22.7024::DOUBLE, 5100), ('Khajrana Ganesh Temple', 'Civic Landmark', 75.9088::DOUBLE, 22.7263::DOUBLE, 5600), ('Kanch Mandir', 'Heritage', 75.8511::DOUBLE, 22.7196::DOUBLE, 6400), ('Krishnapura Chhatris', 'Heritage', 75.8577::DOUBLE, 22.7171::DOUBLE, 6500), ('Annapurna Temple Belt', 'Residential', 75.8358::DOUBLE, 22.6901::DOUBLE, 4700), ('Patalpani / Mhow Belt', 'Tourism & Plots', 75.7981::DOUBLE, 22.5023::DOUBLE, 2450), ('Ralamandal Wildlife Belt', 'Eco / Villas', 75.9022::DOUBLE, 22.6512::DOUBLE, 3200)) AS t(place, category, lon, lat, rate_sqft)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "lon",
+        "yField": "lat",
+        "valueField": "rate_sqft",
+        "labelField": "place",
+        "mapStyle": "satellite"
+      },
+      "layout": {
+        "x": 0,
+        "y": 16,
+        "w": 7,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "place",
+            "type": "varchar"
+          },
+          {
+            "name": "category",
+            "type": "varchar"
+          },
+          {
+            "name": "lon",
+            "type": "double"
+          },
+          {
+            "name": "lat",
+            "type": "double"
+          },
+          {
+            "name": "rate_sqft",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "place": "Vijay Nagar (Commercial & Residential)",
+            "category": "Prime Hub",
+            "lon": 75.8937,
+            "lat": 22.7533,
+            "rate_sqft": 6000
+          },
+          {
+            "place": "Nipania (Fastest Appreciating East)",
+            "category": "Residential",
+            "lon": 75.9154,
+            "lat": 22.7706,
+            "rate_sqft": 6500
+          },
+          {
+            "place": "Super Corridor (IT SEZ & Metro Spine)",
+            "category": "IT & Growth",
+            "lon": 75.8058,
+            "lat": 22.7689,
+            "rate_sqft": 4300
+          },
+          {
+            "place": "TCS / Infosys SEZ Campuses",
+            "category": "IT Hub",
+            "lon": 75.8012,
+            "lat": 22.7852,
+            "rate_sqft": 4500
+          },
+          {
+            "place": "Indore Airport (Devi Ahilyabai Holkar)",
+            "category": "Transit",
+            "lon": 75.8011,
+            "lat": 22.7218,
+            "rate_sqft": 4100
+          },
+          {
+            "place": "Crystal IT Park (Bhawarkuan)",
+            "category": "IT Hub",
+            "lon": 75.8693,
+            "lat": 22.6873,
+            "rate_sqft": 5200
+          },
+          {
+            "place": "Bhawarkuan (Coaching & Student Hub)",
+            "category": "Education",
+            "lon": 75.8655,
+            "lat": 22.6912,
+            "rate_sqft": 4900
+          },
+          {
+            "place": "Palasia (Old / New Central Hub)",
+            "category": "Prime Hub",
+            "lon": 75.8878,
+            "lat": 22.7244,
+            "rate_sqft": 7200
+          },
+          {
+            "place": "AB Bypass (Townships & Villas)",
+            "category": "Growth Corridor",
+            "lon": 75.9195,
+            "lat": 22.7295,
+            "rate_sqft": 4650
+          },
+          {
+            "place": "Rau (Affordable & IIM Corridor)",
+            "category": "Education / Growth",
+            "lon": 75.8037,
+            "lat": 22.6334,
+            "rate_sqft": 3550
+          },
+          {
+            "place": "IIM Indore",
+            "category": "Education",
+            "lon": 75.7955,
+            "lat": 22.6251,
+            "rate_sqft": 3700
+          },
+          {
+            "place": "IIT Indore (Simrol)",
+            "category": "Education",
+            "lon": 75.9207,
+            "lat": 22.5204,
+            "rate_sqft": 2850
+          },
+          {
+            "place": "Pithampur Industrial Hub",
+            "category": "Industrial",
+            "lon": 75.6967,
+            "lat": 22.6013,
+            "rate_sqft": 2600
+          },
+          {
+            "place": "MR-10 / Scheme 140",
+            "category": "Commercial & IT",
+            "lon": 75.8788,
+            "lat": 22.7618,
+            "rate_sqft": 5900
+          },
+          {
+            "place": "Bicholi Mardana (Townships)",
+            "category": "Residential",
+            "lon": 75.9065,
+            "lat": 22.7072,
+            "rate_sqft": 5400
+          },
+          {
+            "place": "Silicon City / CAT Road",
+            "category": "Mid-Segment",
+            "lon": 75.8295,
+            "lat": 22.6584,
+            "rate_sqft": 3900
+          },
+          {
+            "place": "Mangliya / Dewas Naka",
+            "category": "Logistics & Growth",
+            "lon": 75.9158,
+            "lat": 22.8012,
+            "rate_sqft": 3650
+          },
+          {
+            "place": "Rajwada Central Heritage",
+            "category": "Central Hub",
+            "lon": 75.8555,
+            "lat": 22.7186,
+            "rate_sqft": 6800
+          },
+          {
+            "place": "Indore Junction (INDB)",
+            "category": "Transit",
+            "lon": 75.8685,
+            "lat": 22.7166,
+            "rate_sqft": 6200
+          },
+          {
+            "place": "Phoenix Citadel Mall",
+            "category": "Retail Landmark",
+            "lon": 75.9225,
+            "lat": 22.7568,
+            "rate_sqft": 6300
+          },
+          {
+            "place": "Chappan Dukan (56 Shops)",
+            "category": "Lifestyle Hub",
+            "lon": 75.8842,
+            "lat": 22.7248,
+            "rate_sqft": 7400
+          },
+          {
+            "place": "Sarafa Bazaar (Night Market)",
+            "category": "Heritage Retail",
+            "lon": 75.8535,
+            "lat": 22.7167,
+            "rate_sqft": 6900
+          },
+          {
+            "place": "Lal Bagh Palace",
+            "category": "Heritage",
+            "lon": 75.8473,
+            "lat": 22.7024,
+            "rate_sqft": 5100
+          },
+          {
+            "place": "Khajrana Ganesh Temple",
+            "category": "Civic Landmark",
+            "lon": 75.9088,
+            "lat": 22.7263,
+            "rate_sqft": 5600
+          },
+          {
+            "place": "Kanch Mandir",
+            "category": "Heritage",
+            "lon": 75.8511,
+            "lat": 22.7196,
+            "rate_sqft": 6400
+          },
+          {
+            "place": "Krishnapura Chhatris",
+            "category": "Heritage",
+            "lon": 75.8577,
+            "lat": 22.7171,
+            "rate_sqft": 6500
+          },
+          {
+            "place": "Annapurna Temple Belt",
+            "category": "Residential",
+            "lon": 75.8358,
+            "lat": 22.6901,
+            "rate_sqft": 4700
+          },
+          {
+            "place": "Patalpani / Mhow Belt",
+            "category": "Tourism & Plots",
+            "lon": 75.7981,
+            "lat": 22.5023,
+            "rate_sqft": 2450
+          },
+          {
+            "place": "Ralamandal Wildlife Belt",
+            "category": "Eco / Villas",
+            "lon": 75.9022,
+            "lat": 22.6512,
+            "rate_sqft": 3200
+          }
+        ],
+        "rowCount": 29,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-10-hbar-rates",
+      "title": "2026 Avg Rates by Locality (₹/sq ft) (horizontal_bar)",
+      "description": "Ranked comparison of average residential rates across Indore micro-markets.",
+      "type": "horizontal_bar",
+      "sql": "SELECT * FROM (VALUES ('Palasia', 7200), ('Nipania', 6500), ('Vijay Nagar', 6000), ('Bicholi Mardana', 5400), ('Crystal IT / Bhawarkuan', 5050), ('AB Bypass', 4650), ('Super Corridor', 4300), ('Rau', 3550), ('Simrol (IIT Belt)', 2850)) AS t(locality, rate_2026)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "locality",
+        "yFields": [
+          "rate_2026"
+        ]
+      },
+      "layout": {
+        "x": 7,
+        "y": 16,
+        "w": 5,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "locality",
+            "type": "varchar"
+          },
+          {
+            "name": "rate_2026",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "locality": "Palasia",
+            "rate_2026": 7200
+          },
+          {
+            "locality": "Nipania",
+            "rate_2026": 6500
+          },
+          {
+            "locality": "Vijay Nagar",
+            "rate_2026": 6000
+          },
+          {
+            "locality": "Bicholi Mardana",
+            "rate_2026": 5400
+          },
+          {
+            "locality": "Crystal IT / Bhawarkuan",
+            "rate_2026": 5050
+          },
+          {
+            "locality": "AB Bypass",
+            "rate_2026": 4650
+          },
+          {
+            "locality": "Super Corridor",
+            "rate_2026": 4300
+          },
+          {
+            "locality": "Rau",
+            "rate_2026": 3550
+          },
+          {
+            "locality": "Simrol (IIT Belt)",
+            "rate_2026": 2850
+          }
+        ],
+        "rowCount": 9,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-11-graph-ecosystem",
+      "title": "Indore Growth Ecosystem (graph)",
+      "description": "Force-directed topology connecting Metro Yellow Line, IT SEZ, Airport, Education & Industrial hubs with circular icons and edge labels.",
+      "type": "graph",
+      "sql": "SELECT * FROM (VALUES ('Metro Yellow Line', 'Super Corridor', 10, 'Transit Spine', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23111827%22%3EMT%3C%2Ftext%3E%3C%2Fsvg%3E', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E'), ('Metro Yellow Line', 'Vijay Nagar', 9, 'Direct Link', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23111827%22%3EMT%3C%2Ftext%3E%3C%2Fsvg%3E', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23f97316%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EVN%3C%2Ftext%3E%3C%2Fsvg%3E'), ('TCS & Infosys SEZ', 'Super Corridor', 10, 'Tech Jobs', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%230ea5e9%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EIT%3C%2Ftext%3E%3C%2Fsvg%3E', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E'), ('Indore Airport', 'Super Corridor', 8, '10-Min Access', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%236366f1%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EAP%3C%2Ftext%3E%3C%2Fsvg%3E', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E'), ('IIT / IIM / DAVV', 'Rau & Simrol', 8, 'Student Demand', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23a855f7%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EED%3C%2Ftext%3E%3C%2Fsvg%3E', ''), ('Pithampur Auto Hub', 'Rau & Simrol', 7, 'Industrial Jobs', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23ec4899%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EIN%3C%2Ftext%3E%3C%2Fsvg%3E', ''), ('Super Corridor', 'Nipania', 7, 'Residential Spill', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E', '')) AS t(src, dst, weight, edge_label, src_img, dst_img)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "src",
+        "yField": "dst",
+        "valueField": "weight",
+        "edgeLabelField": "edge_label",
+        "sourceImageField": "src_img",
+        "targetImageField": "dst_img",
+        "showEdgeLabels": true
+      },
+      "layout": {
+        "x": 0,
+        "y": 22,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "src",
+            "type": "varchar"
+          },
+          {
+            "name": "dst",
+            "type": "varchar"
+          },
+          {
+            "name": "weight",
+            "type": "integer"
+          },
+          {
+            "name": "edge_label",
+            "type": "varchar"
+          },
+          {
+            "name": "src_img",
+            "type": "varchar"
+          },
+          {
+            "name": "dst_img",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "src": "Metro Yellow Line",
+            "dst": "Super Corridor",
+            "weight": 10,
+            "edge_label": "Transit Spine",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23111827%22%3EMT%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E"
+          },
+          {
+            "src": "Metro Yellow Line",
+            "dst": "Vijay Nagar",
+            "weight": 9,
+            "edge_label": "Direct Link",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23111827%22%3EMT%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23f97316%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EVN%3C%2Ftext%3E%3C%2Fsvg%3E"
+          },
+          {
+            "src": "TCS & Infosys SEZ",
+            "dst": "Super Corridor",
+            "weight": 10,
+            "edge_label": "Tech Jobs",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%230ea5e9%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EIT%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E"
+          },
+          {
+            "src": "Indore Airport",
+            "dst": "Super Corridor",
+            "weight": 8,
+            "edge_label": "10-Min Access",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%236366f1%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EAP%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E"
+          },
+          {
+            "src": "IIT / IIM / DAVV",
+            "dst": "Rau & Simrol",
+            "weight": 8,
+            "edge_label": "Student Demand",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23a855f7%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EED%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": ""
+          },
+          {
+            "src": "Pithampur Auto Hub",
+            "dst": "Rau & Simrol",
+            "weight": 7,
+            "edge_label": "Industrial Jobs",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23ec4899%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3EIN%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": ""
+          },
+          {
+            "src": "Super Corridor",
+            "dst": "Nipania",
+            "weight": 7,
+            "edge_label": "Residential Spill",
+            "src_img": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%2310b981%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.35%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3ESC%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "dst_img": ""
+          }
+        ],
+        "rowCount": 7,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-12-radar-corridors",
+      "title": "Corridor Investment Radar (radar)",
+      "description": "Multi-axis comparison of Super Corridor, Nipania & Vijay Nagar (0–100 indicative index).",
+      "type": "radar",
+      "sql": "SELECT * FROM (VALUES ('Appreciation Potential', 95, 88, 74), ('Rental Yield', 72, 76, 82), ('Metro / Airport Access', 96, 74, 88), ('Social Infrastructure', 68, 86, 96), ('Affordability', 82, 56, 52), ('Commercial Activity', 78, 72, 95)) AS t(metric, super_corridor, nipania, vijay_nagar)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "metric",
+        "yFields": [
+          "super_corridor",
+          "nipania",
+          "vijay_nagar"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 22,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "metric",
+            "type": "varchar"
+          },
+          {
+            "name": "super_corridor",
+            "type": "integer"
+          },
+          {
+            "name": "nipania",
+            "type": "integer"
+          },
+          {
+            "name": "vijay_nagar",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "metric": "Appreciation Potential",
+            "super_corridor": 95,
+            "nipania": 88,
+            "vijay_nagar": 74
+          },
+          {
+            "metric": "Rental Yield",
+            "super_corridor": 72,
+            "nipania": 76,
+            "vijay_nagar": 82
+          },
+          {
+            "metric": "Metro / Airport Access",
+            "super_corridor": 96,
+            "nipania": 74,
+            "vijay_nagar": 88
+          },
+          {
+            "metric": "Social Infrastructure",
+            "super_corridor": 68,
+            "nipania": 86,
+            "vijay_nagar": 96
+          },
+          {
+            "metric": "Affordability",
+            "super_corridor": 82,
+            "nipania": 56,
+            "vijay_nagar": 52
+          },
+          {
+            "metric": "Commercial Activity",
+            "super_corridor": 78,
+            "nipania": 72,
+            "vijay_nagar": 95
+          }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-13-sbar-drivers",
+      "title": "Property Type Mix by Corridor % (stacked_bar)",
+      "description": "Share of Apartments, Plots, Villas & Commercial inventory per corridor.",
+      "type": "stacked_bar",
+      "sql": "SELECT * FROM (VALUES ('Vijay Nagar', 52, 8, 10, 30), ('Nipania', 58, 14, 18, 10), ('Super Corridor', 44, 36, 6, 14), ('AB Bypass', 40, 28, 24, 8), ('Rau', 48, 38, 8, 6)) AS t(corridor, apartments, plots, villas, commercial)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "corridor",
+        "yFields": [
+          "apartments",
+          "plots",
+          "villas",
+          "commercial"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "corridor",
+            "type": "varchar"
+          },
+          {
+            "name": "apartments",
+            "type": "integer"
+          },
+          {
+            "name": "plots",
+            "type": "integer"
+          },
+          {
+            "name": "villas",
+            "type": "integer"
+          },
+          {
+            "name": "commercial",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "corridor": "Vijay Nagar",
+            "apartments": 52,
+            "plots": 8,
+            "villas": 10,
+            "commercial": 30
+          },
+          {
+            "corridor": "Nipania",
+            "apartments": 58,
+            "plots": 14,
+            "villas": 18,
+            "commercial": 10
+          },
+          {
+            "corridor": "Super Corridor",
+            "apartments": 44,
+            "plots": 36,
+            "villas": 6,
+            "commercial": 14
+          },
+          {
+            "corridor": "AB Bypass",
+            "apartments": 40,
+            "plots": 28,
+            "villas": 24,
+            "commercial": 8
+          },
+          {
+            "corridor": "Rau",
+            "apartments": 48,
+            "plots": 38,
+            "villas": 8,
+            "commercial": 6
+          }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-14-pie-buyers",
+      "title": "Buyer Demand Share (pie)",
+      "description": "Indicative buyer mix across IT, families, students/investors & NRIs.",
+      "type": "pie",
+      "sql": "SELECT * FROM (VALUES ('IT & Tech Professionals', 32), ('End-Users & Families', 38), ('Students & Rental Investors', 18), ('NRIs & HNI Investors', 12)) AS t(segment, share_pct)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "segment",
+        "yFields": [
+          "share_pct"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 28,
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "segment",
+            "type": "varchar"
+          },
+          {
+            "name": "share_pct",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "segment": "IT & Tech Professionals",
+            "share_pct": 32
+          },
+          {
+            "segment": "End-Users & Families",
+            "share_pct": 38
+          },
+          {
+            "segment": "Students & Rental Investors",
+            "share_pct": 18
+          },
+          {
+            "segment": "NRIs & HNI Investors",
+            "share_pct": 12
+          }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-15-treemap-hubs",
+      "title": "Growth Hub Demand Weight (treemap)",
+      "description": "Relative housing/commercial pull from major employment & education clusters.",
+      "type": "treemap",
+      "sql": "SELECT * FROM (VALUES ('Super Corridor IT SEZ', 32), ('Vijay Nagar Commercial', 24), ('Pithampur Industrial', 18), ('Crystal & Atulya IT', 14), ('IIT / IIM / DAVV Cluster', 12)) AS t(hub, demand_weight)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "hub",
+        "yFields": [
+          "demand_weight"
+        ]
+      },
+      "layout": {
+        "x": 9,
+        "y": 28,
+        "w": 3,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "hub",
+            "type": "varchar"
+          },
+          {
+            "name": "demand_weight",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "hub": "Super Corridor IT SEZ",
+            "demand_weight": 32
+          },
+          {
+            "hub": "Vijay Nagar Commercial",
+            "demand_weight": 24
+          },
+          {
+            "hub": "Pithampur Industrial",
+            "demand_weight": 18
+          },
+          {
+            "hub": "Crystal & Atulya IT",
+            "demand_weight": 14
+          },
+          {
+            "hub": "IIT / IIM / DAVV Cluster",
+            "demand_weight": 12
+          }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-16-bubble-invest",
+      "title": "2026 Price vs 5-Yr Growth vs Yield (bubble)",
+      "description": "Bubble chart balancing entry price (₹/sq ft), 5-year appreciation %, and rental yield %.",
+      "type": "bubble",
+      "sql": "SELECT locality, price_2026::INTEGER AS price_2026, growth_5y_pct::INTEGER AS growth_5y_pct, rental_yield::DOUBLE AS rental_yield FROM (VALUES ('Super Corridor', 4300, 92, 3.8::DOUBLE), ('Nipania', 6500, 62, 3.5::DOUBLE), ('Vijay Nagar', 6000, 51, 4.1::DOUBLE), ('AB Bypass', 4650, 62, 3.4::DOUBLE), ('Rau', 3550, 61, 4.5::DOUBLE), ('Palasia', 7200, 38, 3.9::DOUBLE)) AS t(locality, price_2026, growth_5y_pct, rental_yield)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "price_2026",
+        "yField": "growth_5y_pct",
+        "sizeField": "rental_yield",
+        "labelField": "locality"
+      },
+      "layout": {
+        "x": 0,
+        "y": 33,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "locality",
+            "type": "varchar"
+          },
+          {
+            "name": "price_2026",
+            "type": "integer"
+          },
+          {
+            "name": "growth_5y_pct",
+            "type": "integer"
+          },
+          {
+            "name": "rental_yield",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "locality": "Super Corridor",
+            "price_2026": 4300,
+            "growth_5y_pct": 92,
+            "rental_yield": 3.8
+          },
+          {
+            "locality": "Nipania",
+            "price_2026": 6500,
+            "growth_5y_pct": 62,
+            "rental_yield": 3.5
+          },
+          {
+            "locality": "Vijay Nagar",
+            "price_2026": 6000,
+            "growth_5y_pct": 51,
+            "rental_yield": 4.1
+          },
+          {
+            "locality": "AB Bypass",
+            "price_2026": 4650,
+            "growth_5y_pct": 62,
+            "rental_yield": 3.4
+          },
+          {
+            "locality": "Rau",
+            "price_2026": 3550,
+            "growth_5y_pct": 61,
+            "rental_yield": 4.5
+          },
+          {
+            "locality": "Palasia",
+            "price_2026": 7200,
+            "growth_5y_pct": 38,
+            "rental_yield": 3.9
+          }
+        ],
+        "rowCount": 6,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-17-timeline-infra",
+      "title": "Infrastructure & Growth Milestones (timeline)",
+      "description": "Chronological view of Indore real estate catalysts from 2016 through 2031 (F).",
+      "type": "timeline",
+      "sql": "SELECT * FROM (VALUES ('2016–2017', 'Super Corridor & Smart City Kickoff', 'Indore named India''s cleanest city streak begins; Super Corridor plots gain early traction.', 'info', 'city'), ('2018–2020', 'TCS & Infosys SEZ Campuses Scale', 'Major IT campuses anchor white-collar housing demand along Super Corridor and MR-10.', 'ok', 'it'), ('2021–2024', 'Nipania & AB Bypass Boom', 'Phoenix Citadel, gated societies, and luxury townships drive double-digit eastern appreciation.', 'ok', 'residential'), ('2025–2026', 'Indore Metro Yellow Line Opens', 'Priority corridor connects Gandhi Nagar, Super Corridor & Bhawarsala toward Vijay Nagar.', 'ok', 'transit'), ('2027–2031 (F)', 'GCC Wave, Ring Road & Simrol Growth', 'Forecast: private IT parks, airport expansion & IIT/IIM talent pull sustain demand.', 'info', 'forecast')) AS t(ts, title, description, status, actor)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "timeField": "ts",
+        "titleField": "title",
+        "descriptionField": "description",
+        "statusField": "status",
+        "actorField": "actor"
+      },
+      "layout": {
+        "x": 6,
+        "y": 33,
+        "w": 6,
+        "h": 5,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "ts",
+            "type": "varchar"
+          },
+          {
+            "name": "title",
+            "type": "varchar"
+          },
+          {
+            "name": "description",
+            "type": "varchar"
+          },
+          {
+            "name": "status",
+            "type": "varchar"
+          },
+          {
+            "name": "actor",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "ts": "2016–2017",
+            "title": "Super Corridor & Smart City Kickoff",
+            "description": "Indore named India's cleanest city streak begins; Super Corridor plots gain early traction.",
+            "status": "info",
+            "actor": "city"
+          },
+          {
+            "ts": "2018–2020",
+            "title": "TCS & Infosys SEZ Campuses Scale",
+            "description": "Major IT campuses anchor white-collar housing demand along Super Corridor and MR-10.",
+            "status": "ok",
+            "actor": "it"
+          },
+          {
+            "ts": "2021–2024",
+            "title": "Nipania & AB Bypass Boom",
+            "description": "Phoenix Citadel, gated societies, and luxury townships drive double-digit eastern appreciation.",
+            "status": "ok",
+            "actor": "residential"
+          },
+          {
+            "ts": "2025–2026",
+            "title": "Indore Metro Yellow Line Opens",
+            "description": "Priority corridor connects Gandhi Nagar, Super Corridor & Bhawarsala toward Vijay Nagar.",
+            "status": "ok",
+            "actor": "transit"
+          },
+          {
+            "ts": "2027–2031 (F)",
+            "title": "GCC Wave, Ring Road & Simrol Growth",
+            "description": "Forecast: private IT parks, airport expansion & IIT/IIM talent pull sustain demand.",
+            "status": "info",
+            "actor": "forecast"
+          }
+        ],
+        "rowCount": 5,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-18-table-localities",
+      "title": "Indore Micro-Market & Hub Directory (table)",
+      "description": "Detailed comparison table of rates (₹/sq ft), 5-year forecast, anchors, and rental yields.",
+      "type": "table",
+      "sql": "SELECT * FROM (VALUES ('Super Corridor', 'IT & Metro Spine', 1850, 4300, 8250, '+92%', 'Plots & High-Rise', 'TCS, Infosys, Airport, Metro', 3.8), ('Nipania', 'Prime Residential', 2700, 6500, 10500, '+62%', 'Gated Flats & Villas', 'Phoenix Citadel, AB Road', 3.5), ('Vijay Nagar', 'Commercial Core', 3000, 6000, 9050, '+51%', 'Flats & Office', 'MR-10, Hotels, Retail', 4.1), ('AB Bypass', 'Luxury Corridor', 2300, 4650, 7550, '+62%', 'Townships & Villas', 'Eastern Ring Road, Schools', 3.4), ('Rau', 'Affordable & Edu', 1700, 3550, 5700, '+61%', 'Budget Flats & Plots', 'IIM Indore, Medicaps, Pithampur', 4.5), ('Bhawarkuan / Crystal IT', 'Education & IT', 2600, 5050, 7400, '+47%', 'Flats & Hostels', 'Crystal IT Park, DAVV', 4.8), ('Palasia', 'Legacy Prime', 4400, 7200, 9900, '+38%', 'Builder Floors & Retail', 'Central Indore, Hospitals', 3.9), ('Simrol (IIT Belt)', 'Emerging Edu', 1100, 2850, 4950, '+74%', 'Plots & Farmhouses', 'IIT Indore, Khandwa Rd', 3.2), ('MR-10 / Scheme 140', 'Commercial & IT', 2850, 5900, 8900, '+51%', 'High-Rise & Offices', 'Metro Interchange, Hotels', 4.2), ('Bicholi Mardana', 'Premium Residential', 2450, 5400, 8200, '+52%', 'Gated Villas & Flats', 'AB Bypass, Schools', 3.6), ('Dewas Naka / Mangliya', 'Logistics & Growth', 1550, 3650, 5900, '+62%', 'Plots & Warehousing', 'AB Road, Freight Corridor', 4), ('Silicon City / CAT Rd', 'Mid-Segment', 1850, 3900, 6050, '+55%', 'Apartments & Row Houses', 'Rau-Pithampur & CAT', 4.3)) AS t(locality, category, rate_2016, rate_2026, forecast_2031, growth_5y, property_type, anchor, yield_pct)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "showSearch": true
+      },
+      "layout": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "locality",
+            "type": "varchar"
+          },
+          {
+            "name": "category",
+            "type": "varchar"
+          },
+          {
+            "name": "rate_2016",
+            "type": "integer"
+          },
+          {
+            "name": "rate_2026",
+            "type": "integer"
+          },
+          {
+            "name": "forecast_2031",
+            "type": "integer"
+          },
+          {
+            "name": "growth_5y",
+            "type": "varchar"
+          },
+          {
+            "name": "property_type",
+            "type": "varchar"
+          },
+          {
+            "name": "anchor",
+            "type": "varchar"
+          },
+          {
+            "name": "yield_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "locality": "Super Corridor",
+            "category": "IT & Metro Spine",
+            "rate_2016": 1850,
+            "rate_2026": 4300,
+            "forecast_2031": 8250,
+            "growth_5y": "+92%",
+            "property_type": "Plots & High-Rise",
+            "anchor": "TCS, Infosys, Airport, Metro",
+            "yield_pct": 3.8
+          },
+          {
+            "locality": "Nipania",
+            "category": "Prime Residential",
+            "rate_2016": 2700,
+            "rate_2026": 6500,
+            "forecast_2031": 10500,
+            "growth_5y": "+62%",
+            "property_type": "Gated Flats & Villas",
+            "anchor": "Phoenix Citadel, AB Road",
+            "yield_pct": 3.5
+          },
+          {
+            "locality": "Vijay Nagar",
+            "category": "Commercial Core",
+            "rate_2016": 3000,
+            "rate_2026": 6000,
+            "forecast_2031": 9050,
+            "growth_5y": "+51%",
+            "property_type": "Flats & Office",
+            "anchor": "MR-10, Hotels, Retail",
+            "yield_pct": 4.1
+          },
+          {
+            "locality": "AB Bypass",
+            "category": "Luxury Corridor",
+            "rate_2016": 2300,
+            "rate_2026": 4650,
+            "forecast_2031": 7550,
+            "growth_5y": "+62%",
+            "property_type": "Townships & Villas",
+            "anchor": "Eastern Ring Road, Schools",
+            "yield_pct": 3.4
+          },
+          {
+            "locality": "Rau",
+            "category": "Affordable & Edu",
+            "rate_2016": 1700,
+            "rate_2026": 3550,
+            "forecast_2031": 5700,
+            "growth_5y": "+61%",
+            "property_type": "Budget Flats & Plots",
+            "anchor": "IIM Indore, Medicaps, Pithampur",
+            "yield_pct": 4.5
+          },
+          {
+            "locality": "Bhawarkuan / Crystal IT",
+            "category": "Education & IT",
+            "rate_2016": 2600,
+            "rate_2026": 5050,
+            "forecast_2031": 7400,
+            "growth_5y": "+47%",
+            "property_type": "Flats & Hostels",
+            "anchor": "Crystal IT Park, DAVV",
+            "yield_pct": 4.8
+          },
+          {
+            "locality": "Palasia",
+            "category": "Legacy Prime",
+            "rate_2016": 4400,
+            "rate_2026": 7200,
+            "forecast_2031": 9900,
+            "growth_5y": "+38%",
+            "property_type": "Builder Floors & Retail",
+            "anchor": "Central Indore, Hospitals",
+            "yield_pct": 3.9
+          },
+          {
+            "locality": "Simrol (IIT Belt)",
+            "category": "Emerging Edu",
+            "rate_2016": 1100,
+            "rate_2026": 2850,
+            "forecast_2031": 4950,
+            "growth_5y": "+74%",
+            "property_type": "Plots & Farmhouses",
+            "anchor": "IIT Indore, Khandwa Rd",
+            "yield_pct": 3.2
+          },
+          {
+            "locality": "MR-10 / Scheme 140",
+            "category": "Commercial & IT",
+            "rate_2016": 2850,
+            "rate_2026": 5900,
+            "forecast_2031": 8900,
+            "growth_5y": "+51%",
+            "property_type": "High-Rise & Offices",
+            "anchor": "Metro Interchange, Hotels",
+            "yield_pct": 4.2
+          },
+          {
+            "locality": "Bicholi Mardana",
+            "category": "Premium Residential",
+            "rate_2016": 2450,
+            "rate_2026": 5400,
+            "forecast_2031": 8200,
+            "growth_5y": "+52%",
+            "property_type": "Gated Villas & Flats",
+            "anchor": "AB Bypass, Schools",
+            "yield_pct": 3.6
+          },
+          {
+            "locality": "Dewas Naka / Mangliya",
+            "category": "Logistics & Growth",
+            "rate_2016": 1550,
+            "rate_2026": 3650,
+            "forecast_2031": 5900,
+            "growth_5y": "+62%",
+            "property_type": "Plots & Warehousing",
+            "anchor": "AB Road, Freight Corridor",
+            "yield_pct": 4
+          },
+          {
+            "locality": "Silicon City / CAT Rd",
+            "category": "Mid-Segment",
+            "rate_2016": 1850,
+            "rate_2026": 3900,
+            "forecast_2031": 6050,
+            "growth_5y": "+55%",
+            "property_type": "Apartments & Row Houses",
+            "anchor": "Rau-Pithampur & CAT",
+            "yield_pct": 4.3
+          }
+        ],
+        "rowCount": 12,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-19-media-gallery",
+      "title": "Indore Hotspots Photo Gallery (media_gallery)",
+      "description": "Visual gallery of major hubs — replace inline SVG image_url values with your real photos anytime.",
+      "type": "media_gallery",
+      "sql": "SELECT * FROM (VALUES ('https://indoresupercorridor.com/assets/images/aerial-view.webp', 'Super Corridor IT SEZ', 'Primary tech & Metro Yellow Line spine', 'IT HUB', 'https://en.wikipedia.org/wiki/Super_Corridor,_Indore'), ('https://www.somayasampat.com/snkcms/images/project/t/tcs-indore-cover.jpg', 'TCS Campus Indore', 'Anchor IT campus in Super Corridor SEZ', 'IT SEZ', 'https://www.somayasampat.com/'), ('https://i0.wp.com/mcdberl.com/wp-content/uploads/2024/11/Infosys-Campus-Indore-Project-Featured-image.webp?fit=1920%2C1080&ssl=1', 'Infosys Campus Indore', 'Major tech employer driving SEZ demand', 'IT SEZ', 'https://www.infosys.com/'), ('https://apollocreations.com/wp-content/uploads/2021/08/AP-12-2.jpg', 'Vijay Nagar Commercial Core', '₹5,500–₹6,500/sq ft avg residential', 'PRIME', 'https://en.wikipedia.org/wiki/Indore'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Indore_Metro.png?width=960', 'Indore Metro Yellow Line', 'Key transit catalyst (2025–2030)', 'TRANSIT', 'https://commons.wikimedia.org/wiki/File:Indore_Metro.png'), ('https://ssinfinitus.com/wp-content/uploads/2023/12/02-2.jpg', 'Nipania Residential Belt', 'Fastest-appreciating eastern hub', 'RESIDENTIAL', 'https://en.wikipedia.org/wiki/Indore'), ('https://amba.ams3.cdn.digitaloceanspaces.com/content/AA3B37B069CD78B5A49E08286B2E0AB3/4571-2048.webp', 'Education Cluster (IIM & IIT Indore)', 'Strong student & rental demand', 'EDUCATION', 'https://en.wikipedia.org/wiki/Indian_Institute_of_Management_Indore'), ('https://upload.wikimedia.org/wikipedia/commons/4/45/Indore_IT_Crystal_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original', 'Crystal IT Park & AB Bypass', 'Core IT + luxury township belt', 'GROWTH', 'https://commons.wikimedia.org/wiki/File:Indore_IT_Crystal_Park.jpg'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Indore_Rajwada.jpg?width=960', 'Rajwada Central Heritage', 'Historic core & commercial landmark', 'HERITAGE', 'https://commons.wikimedia.org/wiki/File:Indore_Rajwada.jpg'), ('https://upload.wikimedia.org/wikipedia/commons/f/f7/IndoreAirport_FrontView.JPG', 'Devi Ahilyabai Holkar Airport (IDR)', '10-min access to Super Corridor IT SEZ', 'TRANSIT', 'https://commons.wikimedia.org/wiki/File:IndoreAirport_FrontView.JPG'), ('https://upload.wikimedia.org/wikipedia/commons/8/8f/Indore_Junction_MG_2.jpg', 'Indore Junction (INDB)', 'Major central rail connectivity hub', 'TRANSIT', 'https://commons.wikimedia.org/wiki/File:Indore_Junction_MG_2.jpg'), ('https://content.jdmagicbox.com/comp/indore/t3/0731px731.x731.220611204849.d6t3/catalogue/phoenix-citadel-mall-khajrana-indore-malls-q3e1wxz3dc.jpg', 'Phoenix Citadel Mall', 'Anchor retail driver for Nipania & Bypass', 'RETAIL', 'https://en.wikipedia.org/wiki/Indore'), ('https://www.collegebatch.com/static/clg-gallery/indian-institute-of-technology-indore-239004.webp', 'IIT Indore Campus (Simrol)', 'Premier engineering hub driving Khandwa Rd', 'EDUCATION', 'https://www.iiti.ac.in/'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Lalbagh_palace,_Indore.jpg?width=960', 'Lal Bagh Palace', 'Iconic Holkar landmark in West Indore', 'HERITAGE', 'https://commons.wikimedia.org/wiki/File:Lalbagh_palace,_Indore.jpg'), ('https://upload.wikimedia.org/wikipedia/commons/a/ab/Khajrana_Ganesh_Temple.jpg', 'Khajrana Ganesh Temple', 'Cultural anchor near eastern growth belt', 'LANDMARK', 'https://commons.wikimedia.org/wiki/File:Khajrana_Ganesh_Temple.jpg'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Kanch_Mandir,_Indore.jpg?width=960', 'Kanch Mandir', 'Famous glass temple in central Indore', 'HERITAGE', 'https://commons.wikimedia.org/wiki/File:Kanch_Mandir,_Indore.jpg'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Krishnapura_Chhatri.jpg?width=960', 'Krishnapura Chhatris', 'Central heritage riverfront landmark', 'HERITAGE', 'https://commons.wikimedia.org/wiki/File:Krishnapura_Chhatri.jpg'), ('https://commons.wikimedia.org/wiki/Special:FilePath/Annapurna_Mandir.jpg?width=960', 'Annapurna Temple Belt', 'Established South-West residential zone', 'RESIDENTIAL', 'https://commons.wikimedia.org/wiki/File:Annapurna_Mandir.jpg'), ('https://upload.wikimedia.org/wikipedia/commons/e/e3/Patalpani_Waterfall.jpg', 'Patalpani / Mhow Belt', 'Weekend farmhouse & plotted getaway corridor', 'TOURISM', 'https://commons.wikimedia.org/wiki/File:Patalpani_Waterfall.jpg')) AS t(image_url, title, subtitle, badge, link)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "imageField": "image_url",
+        "titleField": "title",
+        "subtitleField": "subtitle",
+        "badgeField": "badge",
+        "linkField": "link"
+      },
+      "layout": {
+        "x": 0,
+        "y": 45,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "image_url",
+            "type": "varchar"
+          },
+          {
+            "name": "title",
+            "type": "varchar"
+          },
+          {
+            "name": "subtitle",
+            "type": "varchar"
+          },
+          {
+            "name": "badge",
+            "type": "varchar"
+          },
+          {
+            "name": "link",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "image_url": "https://indoresupercorridor.com/assets/images/aerial-view.webp",
+            "title": "Super Corridor IT SEZ",
+            "subtitle": "Primary tech & Metro Yellow Line spine",
+            "badge": "IT HUB",
+            "link": "https://en.wikipedia.org/wiki/Super_Corridor,_Indore"
+          },
+          {
+            "image_url": "https://www.somayasampat.com/snkcms/images/project/t/tcs-indore-cover.jpg",
+            "title": "TCS Campus Indore",
+            "subtitle": "Anchor IT campus in Super Corridor SEZ",
+            "badge": "IT SEZ",
+            "link": "https://www.somayasampat.com/"
+          },
+          {
+            "image_url": "https://i0.wp.com/mcdberl.com/wp-content/uploads/2024/11/Infosys-Campus-Indore-Project-Featured-image.webp?fit=1920%2C1080&ssl=1",
+            "title": "Infosys Campus Indore",
+            "subtitle": "Major tech employer driving SEZ demand",
+            "badge": "IT SEZ",
+            "link": "https://www.infosys.com/"
+          },
+          {
+            "image_url": "https://apollocreations.com/wp-content/uploads/2021/08/AP-12-2.jpg",
+            "title": "Vijay Nagar Commercial Core",
+            "subtitle": "₹5,500–₹6,500/sq ft avg residential",
+            "badge": "PRIME",
+            "link": "https://en.wikipedia.org/wiki/Indore"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Indore_Metro.png?width=960",
+            "title": "Indore Metro Yellow Line",
+            "subtitle": "Key transit catalyst (2025–2030)",
+            "badge": "TRANSIT",
+            "link": "https://commons.wikimedia.org/wiki/File:Indore_Metro.png"
+          },
+          {
+            "image_url": "https://ssinfinitus.com/wp-content/uploads/2023/12/02-2.jpg",
+            "title": "Nipania Residential Belt",
+            "subtitle": "Fastest-appreciating eastern hub",
+            "badge": "RESIDENTIAL",
+            "link": "https://en.wikipedia.org/wiki/Indore"
+          },
+          {
+            "image_url": "https://amba.ams3.cdn.digitaloceanspaces.com/content/AA3B37B069CD78B5A49E08286B2E0AB3/4571-2048.webp",
+            "title": "Education Cluster (IIM & IIT Indore)",
+            "subtitle": "Strong student & rental demand",
+            "badge": "EDUCATION",
+            "link": "https://en.wikipedia.org/wiki/Indian_Institute_of_Management_Indore"
+          },
+          {
+            "image_url": "https://upload.wikimedia.org/wikipedia/commons/4/45/Indore_IT_Crystal_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+            "title": "Crystal IT Park & AB Bypass",
+            "subtitle": "Core IT + luxury township belt",
+            "badge": "GROWTH",
+            "link": "https://commons.wikimedia.org/wiki/File:Indore_IT_Crystal_Park.jpg"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Indore_Rajwada.jpg?width=960",
+            "title": "Rajwada Central Heritage",
+            "subtitle": "Historic core & commercial landmark",
+            "badge": "HERITAGE",
+            "link": "https://commons.wikimedia.org/wiki/File:Indore_Rajwada.jpg"
+          },
+          {
+            "image_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/IndoreAirport_FrontView.JPG",
+            "title": "Devi Ahilyabai Holkar Airport (IDR)",
+            "subtitle": "10-min access to Super Corridor IT SEZ",
+            "badge": "TRANSIT",
+            "link": "https://commons.wikimedia.org/wiki/File:IndoreAirport_FrontView.JPG"
+          },
+          {
+            "image_url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Indore_Junction_MG_2.jpg",
+            "title": "Indore Junction (INDB)",
+            "subtitle": "Major central rail connectivity hub",
+            "badge": "TRANSIT",
+            "link": "https://commons.wikimedia.org/wiki/File:Indore_Junction_MG_2.jpg"
+          },
+          {
+            "image_url": "https://content.jdmagicbox.com/comp/indore/t3/0731px731.x731.220611204849.d6t3/catalogue/phoenix-citadel-mall-khajrana-indore-malls-q3e1wxz3dc.jpg",
+            "title": "Phoenix Citadel Mall",
+            "subtitle": "Anchor retail driver for Nipania & Bypass",
+            "badge": "RETAIL",
+            "link": "https://en.wikipedia.org/wiki/Indore"
+          },
+          {
+            "image_url": "https://www.collegebatch.com/static/clg-gallery/indian-institute-of-technology-indore-239004.webp",
+            "title": "IIT Indore Campus (Simrol)",
+            "subtitle": "Premier engineering hub driving Khandwa Rd",
+            "badge": "EDUCATION",
+            "link": "https://www.iiti.ac.in/"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Lalbagh_palace,_Indore.jpg?width=960",
+            "title": "Lal Bagh Palace",
+            "subtitle": "Iconic Holkar landmark in West Indore",
+            "badge": "HERITAGE",
+            "link": "https://commons.wikimedia.org/wiki/File:Lalbagh_palace,_Indore.jpg"
+          },
+          {
+            "image_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Khajrana_Ganesh_Temple.jpg",
+            "title": "Khajrana Ganesh Temple",
+            "subtitle": "Cultural anchor near eastern growth belt",
+            "badge": "LANDMARK",
+            "link": "https://commons.wikimedia.org/wiki/File:Khajrana_Ganesh_Temple.jpg"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Kanch_Mandir,_Indore.jpg?width=960",
+            "title": "Kanch Mandir",
+            "subtitle": "Famous glass temple in central Indore",
+            "badge": "HERITAGE",
+            "link": "https://commons.wikimedia.org/wiki/File:Kanch_Mandir,_Indore.jpg"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Krishnapura_Chhatri.jpg?width=960",
+            "title": "Krishnapura Chhatris",
+            "subtitle": "Central heritage riverfront landmark",
+            "badge": "HERITAGE",
+            "link": "https://commons.wikimedia.org/wiki/File:Krishnapura_Chhatri.jpg"
+          },
+          {
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Annapurna_Mandir.jpg?width=960",
+            "title": "Annapurna Temple Belt",
+            "subtitle": "Established South-West residential zone",
+            "badge": "RESIDENTIAL",
+            "link": "https://commons.wikimedia.org/wiki/File:Annapurna_Mandir.jpg"
+          },
+          {
+            "image_url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Patalpani_Waterfall.jpg",
+            "title": "Patalpani / Mhow Belt",
+            "subtitle": "Weekend farmhouse & plotted getaway corridor",
+            "badge": "TOURISM",
+            "link": "https://commons.wikimedia.org/wiki/File:Patalpani_Waterfall.jpg"
+          }
+        ],
+        "rowCount": 19,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-20-reel-player",
+      "title": "Corridor Tour Reels & Videos (reel_player)",
+      "description": "Short video / reel player with placeholder posters — paste your MP4/video URLs into video_url later.",
+      "type": "reel_player",
+      "sql": "SELECT * FROM (VALUES ('https://video.xx.fbcdn.net/o1/v/t2/f2/m86/AQND9siC8FCauw_nU8MFhrRsGUAtfiuLJn8v9jOyAczJYu3MFk5jXF01NFs5xXgcYvTL0TT89EhXwbn-bRcOCX9cpQgD5IOpntULDP8.mp4?_nc_cat=105&_nc_oc=Adp_VBqBOZshhLt0-jFWmiEyixiOdDkkfTzm8pJSR48jvWGm8OPpEl5pXWHuLXfW1uM4bqCYNaU88dfMJYz2ilmQ&_nc_sid=5e9851&_nc_ht=instagram.fbho4-5.fna.fbcdn.net&_nc_ohc=5vaZMJdIIEUQ7kNvwGOvGro&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTE2MDYzMTcxOTY1MDY1MSwiYXNzZXRfYWdlX2RheXMiOjQ4LCJ2aV91c2VjYXNlX2lkIjoxMDA5OSwiZHVyYXRpb25fcyI6MjYsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=9deb519ae518b904&_nc_vs=HBksFQIYUmlnX3hwdl9yZWVsc19wZXJtYW5lbnRfc3JfcHJvZC9ENTBFMEJDOTNBNUM0OTMyQTdGNzI0NUNBMDJCODc3RF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzE1OEFBRDBEMzFBQzQwQ0Y5OUI4MzU3QzVFMURGRjVEX2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACa2leuV1OWPBBUCKAJDMywXQDqVP3ztkWgYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZeadAQA&_nc_gid=CkPq0p0MEzNZYSgtUYpv3A&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U13is_ywp_ZFF549Oo-qXNkfHw_QvQw2vSPI5e8a1ViE-NJ3Vl-1xmRLaS8TY_Wzqk4KUpPXC5m6_5BFPLyLlGaam1baRRxjEip9HZuyGkH5ayd19CDB-ZE9wGQ&oh=00_AQU9rPOy-1pmvh73b8knXwEURwB43tr7n-frzLwhCytrow&oe=6B2C70CE', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%2338bdf8%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%231%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%2338bdf8%22%3ESuper%20Corridor%20Tour%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E', 'Indore Real Estate Reel #1', 'Instagram Reel • 0:26', 0, 0, 0, 0, '0:26'), ('https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNWBK5HqbKS710b1ttZ28ozOtYqO82OdweBzNoD1iZmOTxVBGFMn0xWY4c-fWZFWEm-GR_RNyCPBSP8ZwPR3UrQGhRO80-CZ5s7Wug.mp4?_nc_cat=110&_nc_oc=Adr6T_ftTRGAiRhgHzXoh3bDBcF0BkKrGq-qHXf6_HIQ423esVgwAmAdSXpAF3rEoR-XXWlb4IGux0yxHzhpYyuo&_nc_sid=5e9851&_nc_ht=instagram.fbho4-3.fna.fbcdn.net&_nc_ohc=Olny716ICP8Q7kNvwH3bkBA&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTYwMTE4OTMwNTEzNzY4MiwiYXNzZXRfYWdlX2RheXMiOjc0LCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTQsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=98128fcdfc3bddff&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC85QzVDNzEwRkM0QTM0OUE4OTNFRUVGMDAzQjlEQkJGOF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzIyODE3QTRBRkRBMzRFQkM4QTg0RjI5QTUyNkVCQ0UzX2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACak6IH8vZHYBRUCKAJDMywXQC2ZmZmZmZoYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=anOZPskWTadZXWSaOBEVXQ&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U_uqPuuEnHLUz8JfqOrtv_F1YsQOnRv7netz3tVdliH7IfVWKZgO2bShd3JW_kKqG15I7uNTIeZGCFrW1zL4XypjXlyD8VFJmRsM1oQlnYuGD743pqaF2CCYFcc&oh=00_AQXM92KQGCATWMWuqID8nGa4O5P9hcn2Z2VEHPvsERkavw&oe=6B2C7AC2', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%2334d399%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%232%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%2334d399%22%3EHotspot%20Showcase%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E', 'Indore Real Estate Reel #2', 'Instagram Reel • 0:14', 0, 0, 0, 0, '0:14'), ('https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNfjMlM6pQfcxPhGYmc7WjL-unwMIx6uHP1QpRovjGPm7d5VSZv1lyftMhuYZJ7ev-Apbl-avmHTrt_cIi2cItAVQhZ7RSOxzLQLck.mp4?_nc_cat=101&_nc_oc=Adq-lkDiL8sQ9f5hC55TerSaRwFqLzh2_11yRS6hFA0qPaVyWY6Mm1swv5h-1amPcVunbQSHndDlQlpmrvy56wO5&_nc_sid=5e9851&_nc_ht=instagram.fbho1-3.fna.fbcdn.net&_nc_ohc=HtZVFTJCGMEQ7kNvwFRXugy&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTQyOTgwMjE1ODkxMDEwNiwiYXNzZXRfYWdlX2RheXMiOjE5LCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTIsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=d36d9bb852a97d15&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC9GNUY0MjIwRDYwNDg0RDAwOUNDRUJFRjUzNzZEQUE5Rl92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyL0IzRkEzNTlBMkUzRTQwNzE5NjAzN0E4NzVFODQ5NUE3X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACa0qr-cuJmKBRUCKAJDMywXQCndsi0OVgQYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=65A2fRbXeDNJW51UR5dT9w&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=UxiKuamze3PkKmWADj3KGCWDh0PL-xnI1i1Inga5rh2MiIsnwuZmKNuWwI3wldVVuPMwN5gbDmNeDxUjSTdt31qes4hpm9CzDN7MG7rYuz4hPvW0gRfIUDBC0bo&oh=00_AQVW1YZl_iw5EzBDM8Re1naSzILFxkgC2nx-KJht8_2_XA&oe=6B2C71D7', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%23eab308%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%233%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%23eab308%22%3EMetro%20%26%20Growth%20View%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E', 'Indore Real Estate Reel #3', 'Instagram Reel • 0:12', 0, 0, 0, 0, '0:12'), ('https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNxeulU1B-4ZIiFofjNKOdLhig9EhLjfAk5K5b2N0C8CBUyBejCCuJAMf8B8lCMaHUhzwjyFjWyXfJof5yu_BSiwWzAHUmNR_9_Av0.mp4?_nc_cat=109&_nc_oc=Adp7Kqnu_L1QZXKilgdBMlxGrDfKnsHpX7FEFgUaNTKuhiS4lPo8S0HEYIOTN5Y1e191V8CL3VEow9RljyUz5F0t&_nc_sid=5e9851&_nc_ht=instagram.fbho1-1.fna.fbcdn.net&_nc_ohc=nQMKHo8DAu0Q7kNvwFoYcsx&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTkyMDI0NTc3NjAxMTgwOSwiYXNzZXRfYWdlX2RheXMiOjkxLCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTksInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=e440810bfc592686&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC9ERTRFRjA2NTdEMzg2RkIyMzlDREQyOTIwRURFNDBBMF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzZDNDhEQkQwMjAxNUE1RTE2N0U5QkZDOEQ0N0VDNzg2X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACbCyOL1gZ3pBhUCKAJDMywXQDMzMzMzMzMYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=mlJuFLWc_SEQmLtvknWr8Q&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U6k9krUzi50IuevzqgFjYJca6XrznH1JBhkSOqG6IgV1526VRc0QfE4yySPt2l5j_uJGODjfx1rSw5HuKAEhZ_AgIFRKMd3gzwlOyev2Nlgf5Y_uMdhHn-6Ugn8&oh=00_AQVG9xDuH2rA-68vT77jUKPPwPevZhZV6gOyMIZLVNNztA&oe=6B2C84EF', 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%23a855f7%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%23a855f7%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%234%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%23a855f7%22%3ECity%20Growth%20Highlights%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E', 'Indore Real Estate Reel #4', 'Instagram Reel • 0:19', 0, 0, 0, 0, '0:19')) AS t(video_url, poster_url, title, created_at, views, likes, comments, shares, duration)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "videoField": "video_url",
+        "posterField": "poster_url",
+        "titleField": "title",
+        "subtitleField": "created_at",
+        "viewsField": "views",
+        "likesField": "likes",
+        "commentsField": "comments",
+        "sharesField": "shares",
+        "durationField": "duration"
+      },
+      "layout": {
+        "x": 6,
+        "y": 45,
+        "w": 6,
+        "h": 12,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "video_url",
+            "type": "varchar"
+          },
+          {
+            "name": "poster_url",
+            "type": "varchar"
+          },
+          {
+            "name": "title",
+            "type": "varchar"
+          },
+          {
+            "name": "created_at",
+            "type": "varchar"
+          },
+          {
+            "name": "views",
+            "type": "integer"
+          },
+          {
+            "name": "likes",
+            "type": "integer"
+          },
+          {
+            "name": "comments",
+            "type": "integer"
+          },
+          {
+            "name": "shares",
+            "type": "integer"
+          },
+          {
+            "name": "duration",
+            "type": "varchar"
+          }
+        ],
+        "rows": [
+          {
+            "video_url": "https://video.xx.fbcdn.net/o1/v/t2/f2/m86/AQND9siC8FCauw_nU8MFhrRsGUAtfiuLJn8v9jOyAczJYu3MFk5jXF01NFs5xXgcYvTL0TT89EhXwbn-bRcOCX9cpQgD5IOpntULDP8.mp4?_nc_cat=105&_nc_oc=Adp_VBqBOZshhLt0-jFWmiEyixiOdDkkfTzm8pJSR48jvWGm8OPpEl5pXWHuLXfW1uM4bqCYNaU88dfMJYz2ilmQ&_nc_sid=5e9851&_nc_ht=instagram.fbho4-5.fna.fbcdn.net&_nc_ohc=5vaZMJdIIEUQ7kNvwGOvGro&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTE2MDYzMTcxOTY1MDY1MSwiYXNzZXRfYWdlX2RheXMiOjQ4LCJ2aV91c2VjYXNlX2lkIjoxMDA5OSwiZHVyYXRpb25fcyI6MjYsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=9deb519ae518b904&_nc_vs=HBksFQIYUmlnX3hwdl9yZWVsc19wZXJtYW5lbnRfc3JfcHJvZC9ENTBFMEJDOTNBNUM0OTMyQTdGNzI0NUNBMDJCODc3RF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzE1OEFBRDBEMzFBQzQwQ0Y5OUI4MzU3QzVFMURGRjVEX2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACa2leuV1OWPBBUCKAJDMywXQDqVP3ztkWgYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZeadAQA&_nc_gid=CkPq0p0MEzNZYSgtUYpv3A&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U13is_ywp_ZFF549Oo-qXNkfHw_QvQw2vSPI5e8a1ViE-NJ3Vl-1xmRLaS8TY_Wzqk4KUpPXC5m6_5BFPLyLlGaam1baRRxjEip9HZuyGkH5ayd19CDB-ZE9wGQ&oh=00_AQU9rPOy-1pmvh73b8knXwEURwB43tr7n-frzLwhCytrow&oe=6B2C70CE",
+            "poster_url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%2338bdf8%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%231%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%2338bdf8%22%3ESuper%20Corridor%20Tour%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "title": "Indore Real Estate Reel #1",
+            "created_at": "Instagram Reel • 0:26",
+            "views": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "duration": "0:26"
+          },
+          {
+            "video_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNWBK5HqbKS710b1ttZ28ozOtYqO82OdweBzNoD1iZmOTxVBGFMn0xWY4c-fWZFWEm-GR_RNyCPBSP8ZwPR3UrQGhRO80-CZ5s7Wug.mp4?_nc_cat=110&_nc_oc=Adr6T_ftTRGAiRhgHzXoh3bDBcF0BkKrGq-qHXf6_HIQ423esVgwAmAdSXpAF3rEoR-XXWlb4IGux0yxHzhpYyuo&_nc_sid=5e9851&_nc_ht=instagram.fbho4-3.fna.fbcdn.net&_nc_ohc=Olny716ICP8Q7kNvwH3bkBA&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTYwMTE4OTMwNTEzNzY4MiwiYXNzZXRfYWdlX2RheXMiOjc0LCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTQsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=98128fcdfc3bddff&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC85QzVDNzEwRkM0QTM0OUE4OTNFRUVGMDAzQjlEQkJGOF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzIyODE3QTRBRkRBMzRFQkM4QTg0RjI5QTUyNkVCQ0UzX2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACak6IH8vZHYBRUCKAJDMywXQC2ZmZmZmZoYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=anOZPskWTadZXWSaOBEVXQ&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U_uqPuuEnHLUz8JfqOrtv_F1YsQOnRv7netz3tVdliH7IfVWKZgO2bShd3JW_kKqG15I7uNTIeZGCFrW1zL4XypjXlyD8VFJmRsM1oQlnYuGD743pqaF2CCYFcc&oh=00_AQXM92KQGCATWMWuqID8nGa4O5P9hcn2Z2VEHPvsERkavw&oe=6B2C7AC2",
+            "poster_url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%2334d399%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%232%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%2334d399%22%3EHotspot%20Showcase%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "title": "Indore Real Estate Reel #2",
+            "created_at": "Instagram Reel • 0:14",
+            "views": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "duration": "0:14"
+          },
+          {
+            "video_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNfjMlM6pQfcxPhGYmc7WjL-unwMIx6uHP1QpRovjGPm7d5VSZv1lyftMhuYZJ7ev-Apbl-avmHTrt_cIi2cItAVQhZ7RSOxzLQLck.mp4?_nc_cat=101&_nc_oc=Adq-lkDiL8sQ9f5hC55TerSaRwFqLzh2_11yRS6hFA0qPaVyWY6Mm1swv5h-1amPcVunbQSHndDlQlpmrvy56wO5&_nc_sid=5e9851&_nc_ht=instagram.fbho1-3.fna.fbcdn.net&_nc_ohc=HtZVFTJCGMEQ7kNvwFRXugy&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTQyOTgwMjE1ODkxMDEwNiwiYXNzZXRfYWdlX2RheXMiOjE5LCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTIsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=d36d9bb852a97d15&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC9GNUY0MjIwRDYwNDg0RDAwOUNDRUJFRjUzNzZEQUE5Rl92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyL0IzRkEzNTlBMkUzRTQwNzE5NjAzN0E4NzVFODQ5NUE3X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACa0qr-cuJmKBRUCKAJDMywXQCndsi0OVgQYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=65A2fRbXeDNJW51UR5dT9w&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=UxiKuamze3PkKmWADj3KGCWDh0PL-xnI1i1Inga5rh2MiIsnwuZmKNuWwI3wldVVuPMwN5gbDmNeDxUjSTdt31qes4hpm9CzDN7MG7rYuz4hPvW0gRfIUDBC0bo&oh=00_AQVW1YZl_iw5EzBDM8Re1naSzILFxkgC2nx-KJht8_2_XA&oe=6B2C71D7",
+            "poster_url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%23eab308%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%233%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%23eab308%22%3EMetro%20%26%20Growth%20View%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "title": "Indore Real Estate Reel #3",
+            "created_at": "Instagram Reel • 0:12",
+            "views": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "duration": "0:12"
+          },
+          {
+            "video_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m84/AQNxeulU1B-4ZIiFofjNKOdLhig9EhLjfAk5K5b2N0C8CBUyBejCCuJAMf8B8lCMaHUhzwjyFjWyXfJof5yu_BSiwWzAHUmNR_9_Av0.mp4?_nc_cat=109&_nc_oc=Adp7Kqnu_L1QZXKilgdBMlxGrDfKnsHpX7FEFgUaNTKuhiS4lPo8S0HEYIOTN5Y1e191V8CL3VEow9RljyUz5F0t&_nc_sid=5e9851&_nc_ht=instagram.fbho1-1.fna.fbcdn.net&_nc_ohc=nQMKHo8DAu0Q7kNvwFoYcsx&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTkyMDI0NTc3NjAxMTgwOSwiYXNzZXRfYWdlX2RheXMiOjkxLCJ2aV91c2VjYXNlX2lkIjoxMDgyNywiZHVyYXRpb25fcyI6MTksInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=e440810bfc592686&_nc_vs=HBksFQIYTGlnX2JhY2tmaWxsX3RpbWVsaW5lX3ZvZC9ERTRFRjA2NTdEMzg2RkIyMzlDREQyOTIwRURFNDBBMF92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzZDNDhEQkQwMjAxNUE1RTE2N0U5QkZDOEQ0N0VDNzg2X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACbCyOL1gZ3pBhUCKAJDMywXQDMzMzMzMzMYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZZapAQA&_nc_gid=mlJuFLWc_SEQmLtvknWr8Q&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=U6k9krUzi50IuevzqgFjYJca6XrznH1JBhkSOqG6IgV1526VRc0QfE4yySPt2l5j_uJGODjfx1rSw5HuKAEhZ_AgIFRKMd3gzwlOyev2Nlgf5Y_uMdhHn-6Ugn8&oh=00_AQVG9xDuH2rA-68vT77jUKPPwPevZhZV6gOyMIZLVNNztA&oe=6B2C84EF",
+            "poster_url": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20270%20480%22%3E%3Crect%20width%3D%22270%22%20height%3D%22480%22%20fill%3D%22%230f172a%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22200%22%20r%3D%2238%22%20fill%3D%22%23a855f7%22%20fill-opacity%3D%220.22%22%20stroke%3D%22%23a855f7%22%20stroke-width%3D%222%22%2F%3E%3Cpolygon%20points%3D%22126%2C184%20154%2C200%20126%2C216%22%20fill%3D%22%23e0e7ff%22%2F%3E%3Ctext%20x%3D%22135%22%20y%3D%22274%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%23f8fafc%22%3EIndore%20Reel%20%234%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22298%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2211%22%20fill%3D%22%23a855f7%22%3ECity%20Growth%20Highlights%3C%2Ftext%3E%3Ctext%20x%3D%22135%22%20y%3D%22328%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2210%22%20fill%3D%22%2394a3b8%22%3EReplace%20video_url%20%26amp%3B%20poster_url%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "title": "Indore Real Estate Reel #4",
+            "created_at": "Instagram Reel • 0:19",
+            "views": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "duration": "0:19"
+          }
+        ],
+        "rowCount": 4,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    },
+    {
+      "id": "ire-21-sankey-flow",
+      "title": "Demand Flow: Catalysts → Corridors → Property Types (sankey)",
+      "description": "Visualizes how IT, Metro, Retail, Education & Industrial catalysts drive real estate absorption across Indore corridors.",
+      "type": "sankey",
+      "sql": "SELECT * FROM (VALUES ('IT & GCC SEZ', 'Super Corridor', 36), ('Metro Yellow Line', 'Super Corridor', 24), ('Metro Yellow Line', 'Vijay Nagar', 22), ('Retail & Hospitality', 'Vijay Nagar', 26), ('Retail & Hospitality', 'Nipania', 18), ('IIT / IIM / DAVV', 'Rau & Bhawarkuan', 25), ('Pithampur Auto Hub', 'Rau & Bhawarkuan', 19), ('Super Corridor', 'Plots & High-Rise', 60), ('Vijay Nagar', 'Commercial & Offices', 48), ('Nipania', 'Gated Flats & Villas', 18), ('Rau & Bhawarkuan', 'Budget & Rental', 44)) AS t(source, target, value)",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": ""
+      },
+      "mapping": {
+        "xField": "source",
+        "yField": "target",
+        "valueField": "value"
+      },
+      "layout": {
+        "x": 0,
+        "y": 51,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "source",
+            "type": "varchar"
+          },
+          {
+            "name": "target",
+            "type": "varchar"
+          },
+          {
+            "name": "value",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "source": "IT & GCC SEZ",
+            "target": "Super Corridor",
+            "value": 36
+          },
+          {
+            "source": "Metro Yellow Line",
+            "target": "Super Corridor",
+            "value": 24
+          },
+          {
+            "source": "Metro Yellow Line",
+            "target": "Vijay Nagar",
+            "value": 22
+          },
+          {
+            "source": "Retail & Hospitality",
+            "target": "Vijay Nagar",
+            "value": 26
+          },
+          {
+            "source": "Retail & Hospitality",
+            "target": "Nipania",
+            "value": 18
+          },
+          {
+            "source": "IIT / IIM / DAVV",
+            "target": "Rau & Bhawarkuan",
+            "value": 25
+          },
+          {
+            "source": "Pithampur Auto Hub",
+            "target": "Rau & Bhawarkuan",
+            "value": 19
+          },
+          {
+            "source": "Super Corridor",
+            "target": "Plots & High-Rise",
+            "value": 60
+          },
+          {
+            "source": "Vijay Nagar",
+            "target": "Commercial & Offices",
+            "value": 48
+          },
+          {
+            "source": "Nipania",
+            "target": "Gated Flats & Villas",
+            "value": 18
+          },
+          {
+            "source": "Rau & Bhawarkuan",
+            "target": "Budget & Rental",
+            "value": 44
+          }
+        ],
+        "rowCount": 11,
+        "executionTimeMs": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-22T16:45:00.000Z"
+      }
+    }
+  ]
+}

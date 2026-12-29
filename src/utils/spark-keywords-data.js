@@ -1,4 +1,4 @@
-export const SPARK_SQL_KEYWORDS = [
+const RAW_KEYWORDS = [
   /* =====================
      QUERY STRUCTURE
      ===================== */
@@ -97,6 +97,9 @@ export const SPARK_SQL_KEYWORDS = [
   'RENAME',
   'DESCRIBE',
   'USE',
+  'ADD',
+  'TYPE',
+  'LIKE',
 
   /* =====================
      DDL OBJECTS
@@ -108,6 +111,16 @@ export const SPARK_SQL_KEYWORDS = [
   'FUNCTION',
   'INDEX',
   'PARTITION',
+  'PARTITIONED',
+  'EXTERNAL',
+  'TEMP',
+  'TEMPORARY',
+  'GLOBAL',
+  'CLUSTERED',
+  'BUCKETS',
+  'CASCADE',
+  'COLUMNS',
+  'COLUMN',
 
   /* =====================
      TABLE PROPERTIES
@@ -130,6 +143,7 @@ export const SPARK_SQL_KEYWORDS = [
   'UPDATE',
   'DELETE',
   'MERGE',
+  'NAME',
 
   /* =====================
      MERGE
@@ -174,4 +188,131 @@ export const SPARK_SQL_KEYWORDS = [
   'SHOW',
   'LOAD',
   'UNLOAD',
+
+  /* =====================
+     SPARK SQL DATA TYPES
+     ===================== */
+  'STRING',
+  'INT',
+  'INTEGER',
+  'BIGINT',
+  'DOUBLE',
+  'FLOAT',
+  'DECIMAL',
+  'BOOLEAN',
+  'DATE',
+  'TIMESTAMP',
+  'ARRAY',
+  'MAP',
+  'STRUCT',
+
+  /* =====================
+     DELTA LAKE / CLONES / TIME TRAVEL
+     ===================== */
+  'OPTIMIZE',
+  'ZORDER',
+  'VACUUM',
+  'RETAIN',
+  'DRY',
+  'RUN',
+  'HISTORY',
+  'CLONE',
+  'SHALLOW',
+  'DEEP',
+  'RESTORE',
+  'GENERATE',
+  'SYMLINK_FORMAT_MANIFEST',
+  
+  /* =====================
+     SPARK SPECIFIC CLAUSES
+     ===================== */
+  'LATERAL',
+  'PIVOT',
+  'UNPIVOT',
+  'WINDOW',
+  'SORT',
+  'DISTRIBUTE',
+  'CLUSTER',
+  'REDUCE',
+  'TRANSFORM',
+  'SORTED',
+  'DISTRIBUTED',
+  'REDUCED',
+
+  /* =====================
+     DDL / FILE STRUCTURE EXTENSIONS
+     ===================== */
+  'REPLACE',
+  'PURGE',
+  'RESTRICT',
+  'FORMAT',
+  'DELIMITED',
+  'FIELDS',
+  'TERMINATED',
+  'COLLECTION',
+  'ITEMS',
+  'KEYS',
+  'LINES',
+  'INPUTFORMAT',
+  'OUTPUTFORMAT',
+
+  /* =====================
+     METADATA / STATS / MANAGEMENT
+     ===================== */
+  'MSCK',
+  'REPAIR',
+  'RECOVER',
+  'PARTITIONS',
+  'COMPUTE',
+  'STATISTICS',
+  'METADATA',
+  'SYNC',
+  'EXPORT',
+  'IMPORT',
+  'DATA',
+  'LOCAL',
+  'INPATH',
+
+  /* =====================
+     TIME TRAVEL & ASOF
+     ===================== */
+  'ASOF',
+  'SYSTEM_TIME',
+  'SYSTEM_VERSION',
+  'VERSION',
+
+  /* =====================
+     FILE FORMATS
+     ===================== */
+  'DELTA',
+  'ICEBERG',
+  'HUDI',
+  'XML',
+  'TEXT',
+  'BINARYFILE',
+
+  /* =====================
+     SPARK SQL DATA TYPES & DATE PARTS
+     ===================== */
+  'TINYINT',
+  'SMALLINT',
+  'CHAR',
+  'VARCHAR',
+  'BINARY',
+  'VOID',
+  'INTERVAL',
+  'YEAR',
+  'MONTH',
+  'DAY',
+  'HOUR',
+  'MINUTE',
+  'SECOND',
+
+  /* =====================
+     SET OPERATIONS EXTENSIONS
+     ===================== */
+  'EXCEPT ALL',
+  'INTERSECT ALL',
 ];
+
+export const SPARK_SQL_KEYWORDS = Array.from(new Set(RAW_KEYWORDS));

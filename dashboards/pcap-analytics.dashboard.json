@@ -1,0 +1,582 @@
+{
+  "version": 1,
+  "title": "PCAP Network Traffic Analytics (Wireduck)",
+  "description": "Interactive packet capture (.pcap / .pcapng) analytics dashboard powered by DuckDB & the wireduck extension (with automatic browser WASM PCAP parser fallback).",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  },
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "capture_file": "ALL",
+    "ip_filter": "ALL",
+    "protocol_filter": "ALL",
+    "port_filter": "ALL",
+    "max_media_mb": "50"
+  },
+  "widgets": [
+    {
+      "id": "pcap-intro-md",
+      "title": "PCAP Analytics Overview",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "### Network Packet Capture (PCAP) Analytics\n- **Upload & Load**: Drop a `.pcap` or `.pcapng` file into **Upload PCAP**. Livy UI attempts `INSTALL wireduck FROM community; LOAD wireduck; read_pcap(...)` into `pcap_packets` (and automatically falls back to the built-in browser PCAP/PCAPNG decoder when `tshark` is unavailable in WASM).\n- **Wireduck Schema**: Uses standard Wireshark/Wireduck columns (`frame.number`, `frame.time_epoch`, `frame.len`, `frame.protocols`, `ip.src`, `ip.dst`, `tcp.srcport`, `tcp.dstport`, `tcp.flags`, `udp.srcport`, `udp.dstport`, `dns.qry.name`).\n- **Diagnostics**: Inspect throughput timelines, protocol mix, top talkers & destinations, well-known service ports, TCP flag health (`SYN`/`RST` rates), frame size buckets, IP-to-IP Sankey flows, and DNS queries.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Overview and usage instructions for the PCAP Analytics dashboard."
+    },
+    {
+      "id": "pcap-file-upload",
+      "title": "Upload PCAP / PCAPNG Capture",
+      "type": "file_upload",
+      "sql": "",
+      "fileUploadConfig": {
+        "targetTable": "pcap_packets",
+        "targetParam": "",
+        "acceptedExtensions": ".pcap,.pcapng,.log,.txt,.keys,.keylog",
+        "helperText": "Drop one or multiple .pcap / .pcapng files here to append into DuckDB table pcap_packets via wireduck.",
+        "autoRunDashboard": true,
+        "uploadMode": "append",
+        "allowMultiple": true,
+        "mergeKey": "",
+        "parser": "pcap",
+        "parserOptions": {
+          "tlsKeyLog": true,
+          "maxMediaMb": 50
+        }
+      },
+      "mapping": {},
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Drag-and-drop PCAP/PCAPNG uploader that loads packets into DuckDB table pcap_packets."
+    },
+    {
+      "id": "pcap-filter-form",
+      "title": "Traffic Filters",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Reset",
+        "autoRunDashboard": true,
+        "fields": [
+          {
+            "name": "capture_file",
+            "label": "Capture File",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL"
+            ],
+            "optionsSql": "SELECT DISTINCT \"source_file\" AS val FROM pcap_packets WHERE \"source_file\" IS NOT NULL ORDER BY 1"
+          },
+          {
+            "name": "ip_filter",
+            "label": "IP Address (Src or Dst)",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "protocol_filter",
+            "label": "Protocol",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "tcp",
+              "udp",
+              "dns",
+              "tls",
+              "http",
+              "icmp",
+              "arp",
+              "ipv6",
+              "vlan"
+            ]
+          },
+          {
+            "name": "port_filter",
+            "label": "Port (Src or Dst)",
+            "inputType": "text",
+            "defaultValue": "ALL",
+            "required": false
+          },
+          {
+            "name": "max_media_mb",
+            "label": "Max Media Size (MB)",
+            "inputType": "select",
+            "defaultValue": "50",
+            "required": false,
+            "options": [
+              "10",
+              "25",
+              "50",
+              "100",
+              "200"
+            ]
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Interactive parameter controls for filtering PCAP traffic."
+    },
+    {
+      "id": "pcap-kpi-packets",
+      "title": "Total Packets",
+      "type": "kpi",
+      "sql": "SELECT COUNT(*) AS total_packets\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "total_packets",
+        "format": "number"
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total captured packets matching the active filters."
+    },
+    {
+      "id": "pcap-kpi-bytes",
+      "title": "Total Volume (MB)",
+      "type": "kpi",
+      "sql": "SELECT ROUND(COALESCE(SUM(\"frame.len\"), 0) / 1048576.0, 2) AS total_mb\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "total_mb",
+        "format": "number"
+      },
+      "layout": {
+        "x": 2,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Total captured traffic volume in megabytes."
+    },
+    {
+      "id": "pcap-kpi-avg-len",
+      "title": "Avg Packet Size (B)",
+      "type": "kpi",
+      "sql": "SELECT ROUND(COALESCE(AVG(\"frame.len\"), 0), 1) AS avg_packet_bytes\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "avg_packet_bytes",
+        "format": "number"
+      },
+      "layout": {
+        "x": 4,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Average frame length in bytes."
+    },
+    {
+      "id": "pcap-kpi-src-ips",
+      "title": "Unique Source IPs",
+      "type": "kpi",
+      "sql": "SELECT COUNT(DISTINCT \"ip.src\") AS unique_src_ips\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"ip.src\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "unique_src_ips",
+        "format": "number"
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Distinct source IP addresses observed."
+    },
+    {
+      "id": "pcap-kpi-dst-ips",
+      "title": "Unique Dest IPs",
+      "type": "kpi",
+      "sql": "SELECT COUNT(DISTINCT \"ip.dst\") AS unique_dst_ips\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"ip.dst\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "unique_dst_ips",
+        "format": "number"
+      },
+      "layout": {
+        "x": 8,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Distinct destination IP addresses observed."
+    },
+    {
+      "id": "pcap-gauge-rst-rate",
+      "title": "TCP Reset Rate (%)",
+      "type": "gauge",
+      "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN CAST(\"tcp.flags\" AS VARCHAR) LIKE '%RST%' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN \"tcp.flags\" IS NOT NULL THEN 1 ELSE 0 END), 0), 2) AS rst_pct\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "valueField": "rst_pct",
+        "min": 0,
+        "max": 100,
+        "suffix": "%"
+      },
+      "layout": {
+        "x": 10,
+        "y": 5,
+        "w": 2,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Percentage of TCP packets carrying the RST flag."
+    },
+    {
+      "id": "pcap-area-timeline",
+      "title": "Packet & Throughput Timeline",
+      "type": "area",
+      "sql": "SELECT\n  STRFTIME(TO_TIMESTAMP(FLOOR(\"frame.time_epoch\" / 60) * 60), '%Y-%m-%d %H:%M') AS time_bucket,\n  COUNT(*) AS packets,\n  ROUND(SUM(\"frame.len\") / 1024.0, 2) AS kilobytes\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"frame.time_epoch\" IS NOT NULL\n  AND \"frame.time_epoch\" > 0\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY FLOOR(\"frame.time_epoch\" / 60)\nORDER BY FLOOR(\"frame.time_epoch\" / 60) ASC\nLIMIT 250",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "time_bucket",
+        "yFields": [
+          "packets",
+          "kilobytes"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Packets and kilobytes bucketed by minute across the capture."
+    },
+    {
+      "id": "pcap-pie-protocols",
+      "title": "Protocol Distribution",
+      "type": "pie",
+      "sql": "SELECT\n  UPPER(SPLIT_PART(COALESCE(\"frame.protocols\", 'unknown'), ':', -1)) AS protocol,\n  COUNT(*) AS packet_count\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY 1\nORDER BY packet_count DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "protocol",
+        "yFields": [
+          "packet_count"
+        ]
+      },
+      "layout": {
+        "x": 8,
+        "y": 8,
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Breakdown of packets by highest-layer protocol."
+    },
+    {
+      "id": "pcap-bar-top-talkers",
+      "title": "Top Source IPs (Talkers)",
+      "type": "horizontal_bar",
+      "sql": "SELECT\n  \"ip.src\" AS source_ip,\n  COUNT(*) AS packets\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"ip.src\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY \"ip.src\"\nORDER BY packets DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "source_ip",
+        "yFields": [
+          "packets"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 14,
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Top 12 source IP addresses by packet count."
+    },
+    {
+      "id": "pcap-bar-top-dst-ips",
+      "title": "Top Destination IPs",
+      "type": "horizontal_bar",
+      "sql": "SELECT\n  \"ip.dst\" AS dest_ip,\n  COUNT(*) AS packets\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"ip.dst\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY \"ip.dst\"\nORDER BY packets DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "dest_ip",
+        "yFields": [
+          "packets"
+        ]
+      },
+      "layout": {
+        "x": 4,
+        "y": 14,
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Top 12 destination IP addresses by packet count."
+    },
+    {
+      "id": "pcap-bar-top-ports",
+      "title": "Top Destination Ports & Services",
+      "type": "bar",
+      "sql": "WITH p AS (\n  SELECT COALESCE(\"tcp.dstport\", \"udp.dstport\") AS port\n  FROM pcap_packets\n  WHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND COALESCE(\"tcp.dstport\", \"udp.dstport\") IS NOT NULL\n    AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n    AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n    AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\n)\nSELECT\n  CASE port\n    WHEN 443 THEN '443 (HTTPS)'\n    WHEN 80 THEN '80 (HTTP)'\n    WHEN 53 THEN '53 (DNS)'\n    WHEN 22 THEN '22 (SSH)'\n    WHEN 123 THEN '123 (NTP)'\n    WHEN 5353 THEN '5353 (mDNS)'\n    WHEN 3306 THEN '3306 (MySQL)'\n    WHEN 5432 THEN '5432 (PGSQL)'\n    ELSE CAST(port AS VARCHAR)\n  END AS service_port,\n  COUNT(*) AS packets\nFROM p\nGROUP BY 1\nORDER BY packets DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "service_port",
+        "yFields": [
+          "packets"
+        ]
+      },
+      "layout": {
+        "x": 8,
+        "y": 14,
+        "w": 4,
+        "h": 6,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Top 12 destination TCP/UDP ports with common service labels."
+    },
+    {
+      "id": "pcap-bar-tcp-flags",
+      "title": "TCP Flag Distribution",
+      "type": "bar",
+      "sql": "SELECT\n  CAST(\"tcp.flags\" AS VARCHAR) AS tcp_flags,\n  COUNT(*) AS packets\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"tcp.flags\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY 1\nORDER BY packets DESC\nLIMIT 12",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "tcp_flags",
+        "yFields": [
+          "packets"
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Distribution of TCP flag combinations (SYN, ACK, PSH, FIN, RST)."
+    },
+    {
+      "id": "pcap-bar-pkt-sizes",
+      "title": "Frame Size Distribution",
+      "type": "bar",
+      "sql": "SELECT\n  CASE\n    WHEN \"frame.len\" < 64 THEN '< 64 B'\n    WHEN \"frame.len\" < 128 THEN '64-127 B'\n    WHEN \"frame.len\" < 512 THEN '128-511 B'\n    WHEN \"frame.len\" < 1024 THEN '512-1023 B'\n    WHEN \"frame.len\" <= 1518 THEN '1024-1518 B'\n    ELSE '> 1518 B (Jumbo)'\n  END AS size_bucket,\n  COUNT(*) AS packets\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"frame.len\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY 1\nORDER BY MIN(\"frame.len\") ASC",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "size_bucket",
+        "yFields": [
+          "packets"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 20,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Packet counts grouped by Ethernet frame size buckets."
+    },
+    {
+      "id": "pcap-sankey-flows",
+      "title": "Top IP-to-IP Traffic Flows (Bytes)",
+      "type": "sankey",
+      "sql": "SELECT\n  \"ip.src\" AS src_ip,\n  \"ip.dst\" AS dst_ip,\n  SUM(\"frame.len\") AS total_bytes\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"ip.src\" IS NOT NULL\n  AND \"ip.dst\" IS NOT NULL\n  AND \"ip.src\" <> \"ip.dst\"\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nGROUP BY \"ip.src\", \"ip.dst\"\nORDER BY total_bytes DESC\nLIMIT 20",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "src_ip",
+        "yField": "dst_ip",
+        "valueField": "total_bytes"
+      },
+      "layout": {
+        "x": 0,
+        "y": 26,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Sankey flow diagram of top IP-to-IP byte transfers."
+    },
+    {
+      "id": "pcap-bar-dns",
+      "title": "Top Queried DNS Domains",
+      "type": "horizontal_bar",
+      "sql": "SELECT\n  \"dns.qry.name\" AS domain,\n  COUNT(*) AS queries\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"dns.qry.name\" IS NOT NULL\n  AND TRIM(\"dns.qry.name\") <> ''\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\nGROUP BY \"dns.qry.name\"\nORDER BY queries DESC\nLIMIT 15",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {
+        "xField": "domain",
+        "yFields": [
+          "queries"
+        ]
+      },
+      "layout": {
+        "x": 6,
+        "y": 26,
+        "w": 6,
+        "h": 6,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Most frequently queried DNS hostnames in the capture."
+    },
+    {
+      "id": "pcap-table-http-payloads",
+      "title": "HTTP / HTTPS Traffic & Payload Inspector",
+      "type": "table",
+      "sql": "SELECT\n  \"source_file\" AS capture_file,\n  \"frame.number\" AS frame,\n  \"frame.time\" AS timestamp,\n  \"ip.src\" AS src_ip,\n  \"ip.dst\" AS dst_ip,\n  \"tls.decrypted\" AS decrypted,\n  \"http.request.method\" AS method,\n  \"http.host\" AS host,\n  \"http.request.uri\" AS uri,\n  \"http.response.code\" AS status_code,\n  \"http.content_type\" AS content_type,\n  \"http.media_data_url\" AS media,\n  \"http.payload\" AS payload\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND \"http.payload\" IS NOT NULL\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nORDER BY \"frame.number\" ASC\nLIMIT 250",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 7,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
+      "description": "Decoded HTTP requests, responses, headers, and payload previews."
+    },
+    {
+      "id": "pcap-table-packets",
+      "title": "Packet Capture Inspector",
+      "type": "table",
+      "sql": "SELECT\n  \"source_file\" AS capture_file,\n  \"frame.number\" AS frame,\n  \"frame.time\" AS timestamp,\n  \"ip.src\" AS src_ip,\n  \"ip.dst\" AS dst_ip,\n  \"frame.protocols\" AS protocols,\n  COALESCE(\"tcp.srcport\", \"udp.srcport\") AS src_port,\n  COALESCE(\"tcp.dstport\", \"udp.dstport\") AS dst_port,\n  \"tcp.flags\" AS tcp_flags,\n  \"frame.len\" AS bytes,\n  \"dns.qry.name\" AS dns_query\nFROM pcap_packets\nWHERE ('{{capture_file}}' = 'ALL' OR CAST(\"source_file\" AS VARCHAR) = '{{capture_file}}')\n  AND ('{{ip_filter}}' = 'ALL' OR CAST(\"ip.src\" AS VARCHAR) = '{{ip_filter}}' OR CAST(\"ip.dst\" AS VARCHAR) = '{{ip_filter}}')\n  AND ('{{protocol_filter}}' = 'ALL' OR LOWER(CAST(\"frame.protocols\" AS VARCHAR)) LIKE '%' || LOWER('{{protocol_filter}}') || '%')\n  AND ('{{port_filter}}' = 'ALL' OR CAST(COALESCE(\"tcp.srcport\", \"udp.srcport\") AS VARCHAR) = '{{port_filter}}' OR CAST(COALESCE(\"tcp.dstport\", \"udp.dstport\") AS VARCHAR) = '{{port_filter}}')\nORDER BY \"frame.number\" ASC\nLIMIT 500",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 8,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
+      "description": "Detailed packet-by-packet ledger (first 500 matching frames)."
+    }
+  ]
+}

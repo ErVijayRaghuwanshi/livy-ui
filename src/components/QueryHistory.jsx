@@ -154,11 +154,20 @@ export default function QueryHistory({ isOpen, onClose, onRerun }) {
                       {entry.fileName && (
                         <span className="text-[10px] text-(--color-text-muted)">{entry.fileName}</span>
                       )}
+                      {entry.engine && (
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded font-semibold border ${
+                          entry.engine === "doris"
+                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
+                            : "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                        }`}>
+                          {entry.engine === "doris" ? "🐬 Doris" : "⚡ Spark"}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <button
                     onClick={() => onRerun(entry.sql)}
-                    className="shrink-0 p-1.5 rounded opacity-0 group-hover:opacity-100 text-(--color-text-muted) hover:text-(--color-success) hover:bg-(--color-success)/10 transition-all"
+                    className="shrink-0 p-1.5 rounded opacity-0 group-hover:opacity-100 touch-reveal text-(--color-text-muted) hover:text-(--color-success) hover:bg-(--color-success)/10 transition-all"
                     title="Insert into editor"
                   >
                     <Play size={12} />

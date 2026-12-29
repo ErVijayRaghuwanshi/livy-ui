@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "title": "HTTPFS GitHub Commits Cache Test",
+  "description": "Simple test dashboard with an HTTPFS Data Source widget materializing GitHub commits into DuckDB table github_commits_cache and a Data Table querying it.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "limit": "100"
+  },
+  "widgets": [
+    {
+      "id": "test-httpfs-github-commits",
+      "title": "GitHub Commits HTTPFS Source",
+      "description": "Fetches ErVijayRaghuwanshi/livy-ui commits via DuckDB httpfs and materializes them into local DuckDB table github_commits_cache with 1h TTL.",
+      "type": "httpfs",
+      "sql": "",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "httpfsConfig": {
+        "url": "https://api.github.com/repos/ErVijayRaghuwanshi/livy-ui/commits?sha=feat/duckdb-and-geojson-idb&per_page=100",
+        "targetTable": "github_commits_cache",
+        "format": "json",
+        "cacheTtlSec": 3600,
+        "autoRunDashboard": true
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4,
+        "colSpan": 4,
+        "rowSpan": 1
+      }
+    },
+    {
+      "id": "test-table-github-commits",
+      "title": "Materialized GitHub Commits (github_commits_cache)",
+      "description": "Queries the local materialized DuckDB table github_commits_cache without making any additional GitHub API calls.",
+      "type": "table",
+      "sql": "SELECT LEFT(CAST(sha AS VARCHAR), 7) AS commit_hash, LEFT(CAST(commit.author.date AS VARCHAR), 10) AS commit_date, CAST(commit.author.name AS VARCHAR) AS author, SPLIT_PART(CAST(commit.message AS VARCHAR), chr(10), 1) AS commit_message FROM github_commits_cache",
+      "compute": {
+        "engine": "duckdb",
+        "hostId": null,
+        "database": "dashboard"
+      },
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8,
+        "colSpan": 4,
+        "rowSpan": 2
+      }
+    }
+  ],
+  "compute": {
+    "engine": "duckdb",
+    "overrideWidgets": true,
+    "hostId": null,
+    "database": "dashboard"
+  }
+}
