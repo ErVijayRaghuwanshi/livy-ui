@@ -75,7 +75,21 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
     };
   }, [mobileMenuOpen]);
   
+  const hasOpenSqlTab =
+    Boolean(activeTabId) &&
+    activeTabId !== "settings" &&
+    openFiles.includes(activeTabId) &&
+    (() => {
+      const f = files.find((item) => item.id === activeTabId);
+      return Boolean(f && !f.name?.toLowerCase().endsWith(".md") && !isDashboardFile(f));
+    })();
+
   useEffect(() => {
+    if (!hasOpenSqlTab) {
+      setRunning(false);
+      setCanRun(false);
+      return;
+    }
     const interval = setInterval(() => {
       if (editorRef?.current) {
         setRunning(editorRef.current.isRunning?.() || false);
@@ -83,7 +97,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [editorRef]);
+  }, [editorRef, hasOpenSqlTab]);
   
   const handleRun = () => {
     editorRef?.current?.run();
@@ -185,7 +199,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
 
   return (
     <div className="flex items-center bg-(--color-bg-workbench) border-b border-(--color-border) shrink-0 px-1.5 h-10 sm:h-9 gap-1 select-none">
-      {!isActiveMarkdown && !isDashboardFile(activeFile) && activeFile?.id !== "settings" && (
+      {Boolean(activeFile) && !isActiveMarkdown && !isDashboardFile(activeFile) && activeFile?.id !== "settings" && (
         <div className="flex items-center gap-1 pr-1.5 border-r border-(--color-border)/60 shrink-0">
           {running ? (
             <button
@@ -239,7 +253,7 @@ export default function TabBar({ sidebarCollapsed, setSidebarCollapsed, editorRe
               handleStartRename(file);
             }}
             className={`group relative flex items-center gap-1.5 px-2.5 h-7 text-xs cursor-pointer rounded-md min-w-0 shrink-0 ${
-              renamingId === file.id ? "max-w-none" : "max-w-36 sm:max-w-48"
+              renamingId === file.id ? "max-w-none" : "max-w-48 sm:max-w-64 lg:max-w-72"
             } transition-all ${
               draggedIndex === index ? "opacity-50" : ""
             } ${

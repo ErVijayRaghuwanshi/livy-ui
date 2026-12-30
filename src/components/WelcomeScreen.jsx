@@ -64,10 +64,10 @@ export default function WelcomeScreen({
 
         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-(--color-text-primary) flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 mb-2">
           <span>Welcome to Livy SQL Editor</span>
-          <Sparkles size={16} className="text-(--color-warning) animate-bounce shrink-0" />
+          <Sparkles size={16} className="text-(--color-accent) opacity-85 shrink-0" />
         </h1>
         <p className="text-xs sm:text-sm text-(--color-text-muted) max-w-sm sm:max-w-md mb-6 sm:mb-8 leading-relaxed">
-          Start a Spark or Doris SQL session, explore data catalogs, and manage files. Create a new tab or open the sidebar to begin.
+          Query Spark, Doris, or local DuckDB datasets, explore catalogs, and build dashboards. Create a new tab or open the sidebar to begin.
         </p>
 
         {/* Quick Action Commands */}
@@ -81,7 +81,7 @@ export default function WelcomeScreen({
                 onClick={action.onClick}
                 className={`flex items-center justify-between w-full min-h-[48px] px-3.5 sm:px-4 py-3 rounded-xl border text-left transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent)/60 group shadow-sm cursor-pointer ${
                   action.highlight
-                    ? "bg-(--color-accent)/10 hover:bg-(--color-accent)/15 border-(--color-accent)/40"
+                    ? "bg-(--color-accent)/8 hover:bg-(--color-accent)/14 border-(--color-accent)/30 hover:border-(--color-accent)/50"
                     : "bg-(--color-bg-secondary)/40 hover:bg-(--color-bg-tertiary)/75 border-(--color-border)/40 hover:border-(--color-accent)/30"
                 }`}
               >

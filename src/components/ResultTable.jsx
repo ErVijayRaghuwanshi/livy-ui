@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Loader2, Table, CheckCircle2, Ban, Clock, FileText, Copy, Check, Download, Search, X, FilterX, Hash, Type, Calendar, ToggleLeft, Binary, List, Braces, ChevronDown, Trash2, Plus, History, Workflow, FileSpreadsheet } from "lucide-react";
 import { useSqlFiles } from "../context/SqlFilesContext";
 import { useLivy } from "../context/LivyContext";
@@ -68,8 +69,18 @@ function getDataTypeIcon(type) {
     );
   }
   
-  // Date/Time types
-  if (lowerType.includes('date') || lowerType.includes('time')) {
+  // Time-only types (clock icon)
+  if (lowerType === 'time' || (lowerType.includes('time') && !lowerType.includes('timestamp'))) {
+    return (
+      <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d="M8.75 4.25a.75.75 0 0 0-1.5 0V8c0 .2.08.39.22.53l2.25 2.25a.75.75 0 1 0 1.06-1.06L8.75 7.69z"></path>
+        <path fill="currentColor" fillRule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1M2.5 8a5.5 5.5 0 1 1 11 0 5.5 5.5 0 0 1-11 0" clipRule="evenodd"></path>
+      </svg>
+    );
+  }
+
+  // Date types
+  if (lowerType.includes('date')) {
     return (
       <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
         <path fill="currentColor" d="M8.5 10.25a1.75 1.75 0 1 1 3.5 0 1.75 1.75 0 0 1-3.5 0"></path>
@@ -221,30 +232,103 @@ function CopyButton({ getText, className = "", hideText = false }) {
   );
 }
 
-function CopyDropdown({ formats, className = "", hideText = false }) {
-  const [copiedFormat, setCopiedFormat] = useState(null);
+function sanitizeExcelSheetName(raw, usedNames, fallback = "Sheet") {
+  const cleaned = String(raw || "")
+    .replace(/[:\\/?*[\]]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const base = (cleaned || fallback).slice(0, 31).trim() || fallback;
+  let candidate = base;
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = ` (${counter})`;
+    candidate = `${base.slice(0, Math.max(1, 31 - suffix.length)).trim()}${suffix}`;
+    counter += 1;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function buildRowsAsObjects(fields, rows) {
+  return (rows || []).map((row) => {
+    const obj = {};
+    (fields || []).forEach((f, ci) => {
+      const name = f?.name || f || `col_${ci}`;
+      const val =
+        row && !Array.isArray(row) && row[name] !== undefined
+          ? row[name]
+          : Array.isArray(row)
+          ? row[ci] ?? ""
+          : "";
+      obj[name] =
+        typeof val === "object" && val !== null ? safeJsonStringify(val) : val;
+    });
+    return obj;
+  });
+}
+
+function CopyDropdown({
+  formats,
+  getCsv,
+  getJson,
+  onDownloadXlsx,
+  onDownloadAllXlsx,
+  historyRunCount = 0,
+  className = "",
+  hideText = false,
+}) {
+  const [feedback, setFeedback] = useState(null); // { label: string }
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState(null); // { top, left, openUp }
   const [selectedFormat, setSelectedFormat] = useState(() => {
     return localStorage.getItem("livy-copy-format") || "csv";
   });
   const menuRef = useRef(null);
+  const portalRef = useRef(null);
+
+  const computeMenuPos = useCallback(() => {
+    const el = menuRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const menuW = 264;
+    const menuH = historyRunCount > 1 ? 268 : 224;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < menuH + 12 && rect.top > menuH + 12;
+    const left = Math.min(Math.max(8, rect.right - menuW), Math.max(8, window.innerWidth - menuW - 8));
+    const top = openUp ? Math.max(8, rect.top - 6) : Math.min(window.innerHeight - 8, rect.bottom + 6);
+    return { top, left, openUp };
+  }, [historyRunCount]);
 
   useEffect(() => {
+    if (!dropdownOpen) return;
     function handleClickOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setDropdownOpen(false);
+      if (menuRef.current?.contains(e.target) || portalRef.current?.contains(e.target)) {
+        return;
       }
+      setDropdownOpen(false);
     }
+    const handleClose = () => setDropdownOpen(false);
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    window.addEventListener("scroll", handleClose, true);
+    window.addEventListener("resize", handleClose);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", handleClose, true);
+      window.removeEventListener("resize", handleClose);
+    };
+  }, [dropdownOpen]);
 
   const formatList = [
-    { key: "csv", label: "CSV", sub: "Comma-separated values (.csv)", icon: Table },
-    { key: "excel", label: "Excel", sub: "Tab-separated for spreadsheets (.tsv)", icon: FileSpreadsheet },
-    { key: "markdown", label: "Markdown", sub: "GitHub-flavored markdown table", icon: FileText },
-    { key: "json", label: "JSON", sub: "Formatted JSON objects array", icon: Braces },
+    { key: "csv", label: "CSV", sub: "Comma-separated (.csv)", ext: "csv", mime: "text/csv", icon: Table },
+    { key: "excel", label: "TSV", sub: "Excel / Sheets (.tsv)", ext: "tsv", mime: "text/tab-separated-values", icon: FileSpreadsheet },
+    { key: "markdown", label: "Markdown", sub: "GFM table (.md)", ext: "md", mime: "text/markdown", icon: FileText },
+    { key: "json", label: "JSON", sub: "Objects array (.json)", ext: "json", mime: "application/json", icon: Braces },
   ];
+
+  const flashFeedback = (label) => {
+    setFeedback({ label });
+    setTimeout(() => setFeedback(null), 2000);
+  };
 
   const handleCopy = (formatKey) => {
     const key = formatKey || selectedFormat;
@@ -253,12 +337,12 @@ function CopyDropdown({ formats, className = "", hideText = false }) {
     const text = typeof getter === "function" ? getter() : getter;
     if (!text) return;
 
+    const item = formatList.find((f) => f.key === key) || formatList[0];
     const onSuccess = () => {
-      setCopiedFormat(key);
       setSelectedFormat(key);
       localStorage.setItem("livy-copy-format", key);
       setDropdownOpen(false);
-      setTimeout(() => setCopiedFormat(null), 2000);
+      flashFeedback(`Copied ${item.label}`);
     };
 
     if (navigator.clipboard?.writeText) {
@@ -276,32 +360,47 @@ function CopyDropdown({ formats, className = "", hideText = false }) {
     }
   };
 
+  const handleDownload = (ext, getter, mimeType) => {
+    if (!getter) return;
+    const content = typeof getter === "function" ? getter() : getter;
+    if (!content) return;
+    downloadFile(content, `result_${Date.now()}.${ext}`, mimeType);
+    setDropdownOpen(false);
+    flashFeedback(`Saved .${ext}`);
+  };
+
   const currentItem = formatList.find((f) => f.key === selectedFormat) || formatList[0];
+  const hasDownloads = Boolean(getCsv || getJson);
 
   return (
     <div className={`relative flex items-center ${className}`} ref={menuRef}>
-      {/* Split button: main copy trigger + dropdown toggle */}
+      {/* Unified split button: quick copy trigger + full Copy/Download menu */}
       <div className="flex items-center rounded bg-(--color-bg-primary)/40 border border-(--color-border)/60 hover:border-(--color-border) text-[11px] text-(--color-text-muted) transition-colors shadow-xs">
         <button
           onClick={() => handleCopy(selectedFormat)}
           className="flex items-center gap-1.5 px-2 py-1 hover:bg-(--color-bg-tertiary) hover:text-(--color-text-primary) rounded-l transition-colors cursor-pointer h-7"
-          title={`Copy as ${currentItem.label} (Click ▾ for more formats)`}
+          title={`Copy as ${currentItem.label} (Click ▾ for Export & Download options)`}
         >
-          {copiedFormat ? (
+          {feedback ? (
             <Check size={12} className="text-(--color-success)" />
           ) : (
-            <Copy size={12} />
+            <Download size={12} />
           )}
           {!hideText && (
             <span>
-              {copiedFormat ? `Copied ${formatList.find((f) => f.key === copiedFormat)?.label}` : `Copy ${currentItem.label}`}
+              {feedback ? feedback.label : "Export"}
             </span>
           )}
         </button>
         <button
-          onClick={() => setDropdownOpen((prev) => !prev)}
+          onClick={() => {
+            if (!dropdownOpen) {
+              setMenuPos(computeMenuPos());
+            }
+            setDropdownOpen((prev) => !prev);
+          }}
           className="px-1.5 py-1 hover:bg-(--color-bg-tertiary) hover:text-(--color-text-primary) rounded-r border-l border-(--color-border)/40 transition-colors cursor-pointer h-7"
-          title="Choose copy format (Markdown, CSV, Excel, JSON)"
+          title="Copy or download results (CSV, TSV, Markdown, JSON)"
         >
           <ChevronDown
             size={10}
@@ -310,34 +409,143 @@ function CopyDropdown({ formats, className = "", hideText = false }) {
         </button>
       </div>
 
-      {/* Floating format picker menu */}
-      {dropdownOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-50 bg-(--color-bg-secondary) border border-(--color-border) rounded-lg shadow-2xl py-1 min-w-[220px] animate-in fade-in zoom-in-95 duration-100">
-          <div className="px-3 py-1 text-[10px] font-semibold text-(--color-text-muted) uppercase tracking-wider">
-            Copy Format
-          </div>
-          {formatList.map((item) => {
-            const IconComponent = item.icon;
-            const isSelected = selectedFormat === item.key;
-            return (
-              <button
-                key={item.key}
-                onClick={() => handleCopy(item.key)}
-                className="flex items-center justify-between w-full px-3 py-1.5 text-xs text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer text-left"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <IconComponent size={13} className="text-(--color-accent) shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-medium text-[11px] leading-tight">Copy as {item.label}</div>
-                    <div className="text-[10px] text-(--color-text-muted) truncate">{item.sub}</div>
+      {/* Portal-rendered unified format list: each row has Copy + Download buttons */}
+      {dropdownOpen &&
+        menuPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={portalRef}
+            style={{
+              top: menuPos.top,
+              left: menuPos.left,
+              transform: menuPos.openUp ? "translateY(-100%)" : undefined,
+            }}
+            className="fixed z-[9999] bg-(--color-bg-secondary) border border-(--color-border) rounded-xl shadow-2xl py-1.5 w-[264px] text-xs"
+          >
+            <div className="px-3 py-1 text-[10px] font-semibold text-(--color-text-muted) uppercase tracking-wider flex items-center justify-between">
+              <span>Format</span>
+              <span>Copy / Save</span>
+            </div>
+            {formatList.map((item) => {
+              const IconComponent = item.icon;
+              const isSelected = selectedFormat === item.key;
+              const downloadGetter =
+                item.key === "csv"
+                  ? getCsv
+                  : item.key === "json"
+                  ? getJson
+                  : formats[item.key];
+              return (
+                <div
+                  key={item.key}
+                  className={`flex items-center justify-between gap-2 px-3 py-1.5 transition-colors ${
+                    isSelected ? "bg-(--color-accent)/10" : "hover:bg-(--color-bg-tertiary)/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <IconComponent size={13} className="text-(--color-accent) shrink-0" />
+                    <div className="min-w-0 leading-tight">
+                      <div className="font-medium text-[11px] text-(--color-text-primary) flex items-center gap-1">
+                        <span>{item.label}</span>
+                        {isSelected && <Check size={10} className="text-(--color-accent)" />}
+                      </div>
+                      <div className="text-[10px] text-(--color-text-muted) truncate">{item.sub}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {formats[item.key] && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(item.key)}
+                        title={`Copy as ${item.label}`}
+                        className="p-1.5 rounded-md border border-(--color-border)/70 bg-(--color-bg-primary)/60 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-(--color-text-primary) cursor-pointer transition-colors"
+                      >
+                        <Copy size={11} />
+                      </button>
+                    )}
+                    {downloadGetter && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(item.ext, downloadGetter, item.mime)}
+                        title={`Download ${item.label} (.${item.ext})`}
+                        className="p-1.5 rounded-md border border-(--color-border)/70 bg-(--color-bg-primary)/60 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-emerald-400 cursor-pointer transition-colors"
+                      >
+                        <Download size={11} />
+                      </button>
+                    )}
                   </div>
                 </div>
-                {isSelected && <Check size={12} className="text-(--color-accent) shrink-0 ml-2" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+            {onDownloadXlsx && (
+              <>
+                <div className="my-1 border-t border-(--color-border)/60" />
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--color-bg-tertiary)/50 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileSpreadsheet size={13} className="text-emerald-400 shrink-0" />
+                    <div className="min-w-0 leading-tight">
+                      <div className="font-medium text-[11px] text-(--color-text-primary)">
+                        Excel Workbook
+                      </div>
+                      <div className="text-[10px] text-(--color-text-muted) truncate">
+                        Current result (.xlsx)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setDropdownOpen(false);
+                      try {
+                        await onDownloadXlsx();
+                        flashFeedback("Saved .xlsx");
+                      } catch {
+                        flashFeedback("Export failed");
+                      }
+                    }}
+                    title="Download current result as Excel (.xlsx)"
+                    className="p-1.5 rounded-md border border-(--color-border)/70 bg-(--color-bg-primary)/60 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-emerald-400 cursor-pointer transition-colors shrink-0"
+                  >
+                    <Download size={11} />
+                  </button>
+                </div>
+              </>
+            )}
+            {onDownloadAllXlsx && historyRunCount > 1 && (
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--color-bg-tertiary)/50 transition-colors">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileSpreadsheet size={13} className="text-sky-400 shrink-0" />
+                  <div className="min-w-0 leading-tight">
+                    <div className="font-medium text-[11px] text-(--color-text-primary)">
+                      All History Runs
+                    </div>
+                    <div className="text-[10px] text-(--color-text-muted) truncate">
+                      {historyRunCount} sheets (.xlsx)
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setDropdownOpen(false);
+                    try {
+                      await onDownloadAllXlsx();
+                      flashFeedback(`Saved ${historyRunCount} sheets`);
+                    } catch {
+                      flashFeedback("Export failed");
+                    }
+                  }}
+                  title={`Download all ${historyRunCount} run history results as a multi-sheet Excel workbook`}
+                  className="p-1.5 rounded-md border border-(--color-border)/70 bg-(--color-bg-primary)/60 hover:bg-(--color-bg-tertiary) text-(--color-text-secondary) hover:text-sky-400 cursor-pointer transition-colors shrink-0"
+                >
+                  <Download size={11} />
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
@@ -379,7 +587,7 @@ function DownloadButtons({ getCsv, getJson, className = "", hideText = false }) 
   );
 }
 
-function ActiveResultView({ result, tabKey = "default", onClose, onMaximizeToggle, isMaximized, containerWidth, onToggleHistory, historyVisible }) {
+function ActiveResultView({ result, allRuns = [], tabKey = "default", onClose, onMaximizeToggle, isMaximized, containerWidth, onToggleHistory, historyVisible }) {
   if (!result) {
     return (
       <div className="flex items-center justify-center h-full text-(--color-text-muted) text-sm select-none">
@@ -600,7 +808,7 @@ function ActiveResultView({ result, tabKey = "default", onClose, onMaximizeToggl
 
     // Try to render as a table if we have structured JSON data
     if (jsonData) {
-      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} tabKey={tabKey} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} onToggleHistory={onToggleHistory} historyVisible={historyVisible} />;
+      return <JsonTable data={jsonData} sql={result.sql} elapsed={result.elapsed} allRuns={allRuns} activeResultObj={result} tabKey={tabKey} onClose={onClose} onMaximizeToggle={onMaximizeToggle} isMaximized={isMaximized} activeWidth={containerWidth} onToggleHistory={onToggleHistory} historyVisible={historyVisible} />;
     }
 
     // Render text output
@@ -789,6 +997,7 @@ export default function ResultTable({ onClose, onMaximizeToggle, isMaximized }) 
         {activeResult && activeResult.status !== "idle" ? (
           <ActiveResultView
             result={activeResult}
+            allRuns={list}
             tabKey={activeTabId || "default"}
             onClose={onClose}
             onMaximizeToggle={onMaximizeToggle}
@@ -1062,7 +1271,7 @@ function estimateInitialColumnWidths(data) {
   return initialWidths;
 }
 
-function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
+function JsonTable({ data, sql, elapsed, allRuns = [], activeResultObj = null, tabKey = "default", onClose, onMaximizeToggle, isMaximized, activeWidth = 500, onToggleHistory, historyVisible }) {
   const { addFile, activeFile } = useSqlFiles();
   const { hosts, setTabCompute, isDuckDB, activeHost, tabComputeMap, tableComputeMap, intentMemory } = useLivy();
   const { refreshSchema } = useSchema();
@@ -1567,10 +1776,53 @@ function JsonTable({ data, sql, elapsed, tabKey = "default", onClose, onMaximize
               json: buildJson,
             };
 
+            const exportableHistoryRuns = (Array.isArray(allRuns) ? allRuns : [])
+              .map((item, idx) => ({ item, idx }))
+              .filter(({ item }) => item?.status === "ok" && item?.data?.["application/json"]);
+
+            const handleDownloadXlsx = async () => {
+              const XLSX = await import("xlsx");
+              const wb = XLSX.utils.book_new();
+              const used = new Set();
+              const activeIdx = exportableHistoryRuns.findIndex(({ item }) => item.id === activeResultObj?.id);
+              const rawName =
+                activeResultObj?.customName ||
+                activeResultObj?.commentName ||
+                (activeIdx >= 0 ? `Run #${exportableHistoryRuns[activeIdx].idx + 1}` : "Result");
+              const sheetName = sanitizeExcelSheetName(rawName, used, "Result");
+              const ws = XLSX.utils.json_to_sheet(buildRowsAsObjects(fields, filteredRows));
+              XLSX.utils.book_append_sheet(wb, ws, sheetName);
+              XLSX.writeFile(wb, `result_${Date.now()}.xlsx`);
+            };
+
+            const handleDownloadAllXlsx = async () => {
+              const XLSX = await import("xlsx");
+              const wb = XLSX.utils.book_new();
+              const used = new Set();
+              exportableHistoryRuns.forEach(({ item, idx }) => {
+                const payload = item.data["application/json"];
+                const runFields = payload?.schema?.fields || [];
+                const runRows = payload?.data || [];
+                const rawName = item.customName || item.commentName || `Run #${idx + 1}`;
+                const sheetName = sanitizeExcelSheetName(rawName, used, `Run #${idx + 1}`);
+                const ws = XLSX.utils.json_to_sheet(buildRowsAsObjects(runFields, runRows));
+                XLSX.utils.book_append_sheet(wb, ws, sheetName);
+              });
+              XLSX.writeFile(wb, `livy_results_${Date.now()}.xlsx`);
+            };
+
             return (
               <>
-                <CopyDropdown formats={copyFormats} className="h-7" hideText={activeWidth < 520} />
-                <DownloadButtons getCsv={buildCsv} getJson={buildJson} className="h-7" hideText={activeWidth < 520} />
+                <CopyDropdown
+                  formats={copyFormats}
+                  getCsv={buildCsv}
+                  getJson={buildJson}
+                  onDownloadXlsx={handleDownloadXlsx}
+                  onDownloadAllXlsx={handleDownloadAllXlsx}
+                  historyRunCount={exportableHistoryRuns.length}
+                  className="h-7"
+                  hideText={activeWidth < 520}
+                />
                 <PinToDashboardButton
                   result={{
                     sql,

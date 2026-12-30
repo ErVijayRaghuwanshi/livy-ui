@@ -179,7 +179,9 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState(null); // { type: 'file'|'folder', id, name, handle, parentHandle }
 
   const workspaceFiles = files.filter((f) => f.isLocalDisk);
-  const browserFiles = files.filter((f) => !f.isLocalDisk && !f.isUntitled);
+  const browserFiles = files.filter(
+    (f) => !f.isLocalDisk && !f.isUntitled && !isDashboardFile(f)
+  );
 
   const handleCopyToWorkspace = async (file, e) => {
     e?.stopPropagation();
@@ -447,26 +449,28 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
 
   const matchesCategoryFilter = (file) => {
     if (!file) return true;
+    const cat = getFileCategory(file);
+    if (cat === "dashboard") return false;
     if (fileCategoryFilter === "all") return true;
-    return getFileCategory(file) === fileCategoryFilter;
+    return cat === fileCategoryFilter;
   };
 
   const filteredDataFiles = dataFiles.filter(
     (df) => !searchQuery || df.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const visibleNonDataFiles = files.filter((f) => !f.isUntitled && getFileCategory(f) !== "data");
+  const visibleNonDataFiles = files.filter(
+    (f) => !f.isUntitled && getFileCategory(f) !== "data" && getFileCategory(f) !== "dashboard"
+  );
   const categoryCounts = {
     all: visibleNonDataFiles.length + dataFiles.length,
     sql: visibleNonDataFiles.filter((f) => getFileCategory(f) === "sql").length,
-    dashboard: visibleNonDataFiles.filter((f) => getFileCategory(f) === "dashboard").length,
     docs: visibleNonDataFiles.filter((f) => getFileCategory(f) === "docs").length,
     data: dataFiles.length,
   };
 
   const FILE_GROUPS = [
     { id: "sql", label: "SQL & Scripts", icon: FileCode, color: "text-[#ff7b72]", defaultExt: ".sql" },
-    { id: "dashboard", label: "Dashboards", icon: LayoutDashboard, color: "text-indigo-400", defaultExt: ".dashboard.json" },
     { id: "docs", label: "Docs & Notes", icon: FileText, color: "text-sky-400", defaultExt: ".md" },
   ];
 
@@ -1293,28 +1297,31 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
             </button>
           )}
         </div>
-        <div className="flex items-center gap-1 pt-0.5 flex-wrap">
+        <div className="flex items-center gap-1 pt-0.5 flex-nowrap overflow-x-auto no-scrollbar">
           {[
             { id: "all", label: "All" },
             { id: "sql", label: "SQL" },
-            { id: "dashboard", label: "Dashboards" },
             { id: "docs", label: "Docs" },
             { id: "data", label: "Data" },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setFileCategoryFilter(cat.id)}
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
-                fileCategoryFilter === cat.id
-                  ? "bg-(--color-accent)/15 text-(--color-accent) border border-(--color-accent)/30"
-                  : "text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/50 border border-transparent"
-              }`}
-            >
-              <span>{cat.label}</span>
-              <span className="text-[9px] opacity-70">{categoryCounts[cat.id]}</span>
-            </button>
-          ))}
+          ].map((cat) => {
+            const count = categoryCounts[cat.id];
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setFileCategoryFilter(cat.id)}
+                title={`${cat.label} (${count})`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                  fileCategoryFilter === cat.id
+                    ? "bg-(--color-accent)/15 text-(--color-accent) border border-(--color-accent)/30"
+                    : "text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary)/50 border border-transparent"
+                }`}
+              >
+                <span>{cat.label}</span>
+                {count > 0 && <span className="text-[9px] opacity-70">{count}</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -1775,13 +1782,13 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                 {filteredDataFiles.length === 0 ? (
                   <div className="px-4 py-3 text-center text-[11px] text-(--color-text-muted)">
                     <p className="mb-1.5">
-                      {searchQuery ? `No datasets matching "${searchQuery}"` : "Drop CSV, Parquet, Excel, or JSON here"}
+                      {searchQuery ? `No datasets matching "${searchQuery}"` : "Drop CSV, Parquet, Excel, or JSON"}
                     </p>
                     {!searchQuery && (
                       <button
                         type="button"
                         onClick={() => dataFileInputRef.current?.click()}
-                        className="px-2.5 py-1 text-[10px] font-semibold bg-yellow-500/15 hover:bg-yellow-500/25 text-yellow-400 border border-yellow-500/30 rounded cursor-pointer transition-colors"
+                        className="px-2.5 py-1 text-[10px] font-semibold bg-(--color-bg-tertiary)/60 hover:bg-(--color-bg-tertiary) text-(--color-text-primary) border border-(--color-border) rounded cursor-pointer transition-colors"
                       >
                         Upload Dataset
                       </button>
@@ -1804,11 +1811,20 @@ const FileExplorer = forwardRef(({ onInsertAtCursor, showHeaderFooter = true, on
                           <span className="truncate text-(--color-text-primary)">{df.name}</span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          {df.tableName && (
-                            <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-400 font-mono truncate max-w-20" title={`DuckDB table: ${df.tableName}`}>
-                              → {df.tableName}
-                            </span>
-                          )}
+                          {df.tableName &&
+                            df.tableName.toLowerCase() !==
+                              String(df.name || "")
+                                .replace(/\.[^/.]+$/, "")
+                                .replace(/[^a-zA-Z0-9_]/g, "_")
+                                .replace(/^_+/, "")
+                                .toLowerCase() && (
+                              <span
+                                className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-400 font-mono truncate max-w-20"
+                                title={`DuckDB table: ${df.tableName}`}
+                              >
+                                → {df.tableName}
+                              </span>
+                            )}
                           <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-yellow-500/10 text-yellow-400 font-mono">
                             {df.format}
                           </span>

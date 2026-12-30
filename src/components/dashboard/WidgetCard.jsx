@@ -137,9 +137,11 @@ export default function WidgetCard({
     supported: pipSupported,
     pipWindow,
     isPiPOpen,
+    autoPiP,
+    setAutoPiP,
     openPiP,
     closePiP,
-  } = useDocumentPiP();
+  } = useDocumentPiP(widget?.id);
 
   const handleTogglePiP = async () => {
     setContextMenu(null);
@@ -1372,6 +1374,18 @@ export default function WidgetCard({
                 {loading && <Loader2 size={11} className="animate-spin text-(--color-accent) shrink-0" />}
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAutoPiP(!autoPiP)}
+                  title="Auto-PiP: automatically dock when returning to dashboard and attempt auto-reopen for this widget when leaving (Chromium user-gesture rules apply)"
+                  className={`px-1.5 py-0.5 rounded border text-[10px] font-medium cursor-pointer transition-colors ${
+                    autoPiP
+                      ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
+                      : "border-(--color-border) bg-(--color-bg-secondary) text-(--color-text-muted) hover:text-(--color-text-primary)"
+                  }`}
+                >
+                  Auto
+                </button>
                 {!isNonSqlWidget(widget) && onRefresh && (
                   <button
                     type="button"

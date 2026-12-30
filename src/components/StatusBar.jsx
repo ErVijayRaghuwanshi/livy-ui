@@ -183,9 +183,9 @@ export default function StatusBar({
           >
             <span className={`w-1.5 h-1.5 rounded-full ${stateColors[sessionState] || "bg-gray-500"}`} />
             <span className="group-hover:underline">
-              {sessionId !== null ? `Session #${sessionId}` : "No Session"}
-              {" · "}
-              {stateLabels[sessionState] || sessionState}
+              {sessionId !== null
+                ? `Session #${sessionId} · ${stateLabels[sessionState] || sessionState}`
+                : "No Session"}
             </span>
             {sessionState === SESSION_STATES.BUSY && (
               <span className="text-[9px] px-1 py-0.2 rounded bg-(--color-accent)/15 text-(--color-accent) font-medium">Sync</span>

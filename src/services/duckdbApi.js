@@ -373,13 +373,58 @@ function normalizeArrowValue(val) {
   return val;
 }
 
+/**
+ * Format an Apache Arrow TIME value (number or BigInt in sec / ms / us / ns since midnight)
+ * into a human-readable "HH:MM:SS" string (with optional ".mmm" if non-zero).
+ */
+export function formatArrowTime(rawVal, arrowType = null) {
+  if (rawVal === null || rawVal === undefined) return null;
+  if (typeof rawVal === "string") return rawVal;
+  const num = typeof rawVal === "bigint" ? Number(rawVal) : Number(rawVal);
+  if (!Number.isFinite(num)) return String(rawVal);
+
+  // Apache Arrow TimeUnit: 0 = SECOND, 1 = MILLISECOND, 2 = MICROSECOND, 3 = NANOSECOND
+  let unit = typeof arrowType?.unit === "number" ? arrowType.unit : null;
+  if (unit === null) {
+    const typeStr = String(arrowType || "").toLowerCase();
+    if (typeStr.includes("nano")) unit = 3;
+    else if (typeStr.includes("micro")) unit = 2;
+    else if (typeStr.includes("milli")) unit = 1;
+    else if (typeStr.includes("sec")) unit = 0;
+  }
+
+  let totalMs;
+  if (unit === 0) totalMs = num * 1000;
+  else if (unit === 1) totalMs = num;
+  else if (unit === 2) totalMs = num / 1000;
+  else if (unit === 3) totalMs = num / 1_000_000;
+  else {
+    // Heuristic fallback by magnitude for 24h day
+    const abs = Math.abs(num);
+    if (abs >= 86_400_000_000_000) totalMs = num / 1_000_000;
+    else if (abs >= 86_400_000_000) totalMs = num / 1000;
+    else if (abs >= 86_400_000) totalMs = num;
+    else if (abs >= 86_400) totalMs = num / 1000; // typical DuckDB TIME (µs)
+    else totalMs = num * 1000;
+  }
+
+  const dayMs = 86_400_000;
+  const wrappedMs = ((Math.round(totalMs) % dayMs) + dayMs) % dayMs;
+  const hh = String(Math.floor(wrappedMs / 3_600_000)).padStart(2, "0");
+  const mm = String(Math.floor((wrappedMs % 3_600_000) / 60_000)).padStart(2, "0");
+  const ss = String(Math.floor((wrappedMs % 60_000) / 1000)).padStart(2, "0");
+  const ms = wrappedMs % 1000;
+  return ms > 0 ? `${hh}:${mm}:${ss}.${String(ms).padStart(3, "0")}` : `${hh}:${mm}:${ss}`;
+}
+
 function mapArrowTypeToSqlType(arrowType) {
   const t = String(arrowType || "string").toLowerCase();
   if (t.includes("int")) return "bigint";
   if (t.includes("float") || t.includes("double") || t.includes("decimal")) return "double";
   if (t.includes("bool")) return "boolean";
-  if (t.includes("date")) return "date";
   if (t.includes("timestamp")) return "timestamp";
+  if (t.includes("time")) return "time";
+  if (t.includes("date")) return "date";
   return "string";
 }
 
@@ -428,6 +473,8 @@ async function arrowTableToLivyResult(arrowTable, isAbortedFn = null) {
         rowObj[colNames[c]] = new Date(rawVal).toISOString().slice(0, 10);
       } else if (fields[c].type === "timestamp" && typeof rawVal === "number") {
         rowObj[colNames[c]] = new Date(rawVal).toISOString().replace("T", " ").slice(0, 19);
+      } else if (fields[c].type === "time") {
+        rowObj[colNames[c]] = formatArrowTime(rawVal, schemaFields[c]?.type);
       } else if (colFastPrimitive[c] && typeof rawVal !== "object" && typeof rawVal !== "bigint") {
         rowObj[colNames[c]] = rawVal;
       } else {
