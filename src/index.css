@@ -758,3 +758,39 @@ button,
     animation-duration: 1ms;
   }
 }
+
+/* Theme-matched Leaflet map zoom controls & attribution */
+.leaflet-container .leaflet-bar {
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  border-radius: 0.5rem !important;
+  overflow: hidden;
+}
+
+.leaflet-container .leaflet-bar a {
+  background-color: color-mix(in srgb, var(--color-bg-primary) 90%, transparent) !important;
+  color: var(--color-text-primary) !important;
+  border-bottom-color: var(--color-border) !important;
+  backdrop-filter: blur(4px);
+  width: 26px !important;
+  height: 26px !important;
+  line-height: 26px !important;
+  font-size: 14px !important;
+}
+
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--color-bg-tertiary) !important;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background-color: color-mix(in srgb, var(--color-bg-primary) 78%, transparent) !important;
+  color: var(--color-text-muted) !important;
+  backdrop-filter: blur(4px);
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 6px;
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--color-text-secondary) !important;
+}

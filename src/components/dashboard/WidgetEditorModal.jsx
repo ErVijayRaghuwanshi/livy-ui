@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, Play, Loader2, CheckCircle2, AlertCircle, History } from "lucide-react";
 import Editor from "@monaco-editor/react";
+import { format as formatSql } from "sql-formatter";
 import { v4 as uuidv4 } from "uuid";
 import { WIDGET_TYPES, inferWidgetMapping } from "../../utils/dashboardSchema";
 import { runDashboardWidgetQuery } from "../../utils/dashboardRunner";
@@ -12,6 +13,36 @@ import {
   ensureStandaloneSqlProviders,
   setSqlDialectOverride,
 } from "../../utils/sqlLanguageProviders";
+
+function formatWidgetSql(rawSql, engine = "auto") {
+  const trimmed = String(rawSql || "").trim();
+  if (!trimmed) return rawSql;
+  const lang =
+    engine === "duckdb"
+      ? "duckdb"
+      : engine === "doris"
+      ? "mysql"
+      : engine === "spark"
+      ? "spark"
+      : "sql";
+  try {
+    return formatSql(trimmed, {
+      language: lang,
+      tabWidth: 2,
+      keywordCase: "upper",
+    });
+  } catch {
+    try {
+      return formatSql(trimmed, {
+        language: "sql",
+        tabWidth: 2,
+        keywordCase: "upper",
+      });
+    } catch {
+      return rawSql;
+    }
+  }
+}
 
 export default function WidgetEditorModal({
   isOpen,
@@ -154,13 +185,13 @@ export default function WidgetEditorModal({
     setDescription(widget?.description || "");
     setType(widget?.type || "bar");
     const initialType = widget?.type || "bar";
-    setSql(
-      widget
-        ? String(widget.sql || "")
-        : initialType === "text_marquee" || initialType === "digital_display"
-        ? ""
-        : "SELECT 1 AS category, 100 AS value"
-    );
+    const initialEngine = widget?.compute?.engine || "auto";
+    const rawSql = widget
+      ? String(widget.sql || "")
+      : initialType === "text_marquee" || initialType === "digital_display"
+      ? ""
+      : "SELECT 1 AS category, 100 AS value";
+    setSql(rawSql ? formatWidgetSql(rawSql, initialEngine) : rawSql);
     setMarkdown(widget?.markdown || "### Notes\nWrite markdown here.");
     setEngine(widget?.compute?.engine || "auto");
     setDatabase(widget?.compute?.database || "");
@@ -853,16 +884,60 @@ export default function WidgetEditorModal({
                   <span>Auto-fit to widget height</span>
                 </label>
               </div>
-              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                Optional SQL Query (leave blank for static text)
-                <textarea
-                  rows={3}
-                  value={sql}
-                  onChange={(e) => setSql(e.target.value)}
-                  placeholder="SELECT title AS text, 'NEW' AS badge FROM ..."
-                  className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
-                />
-              </label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-(--color-text-secondary)">
+                    Optional SQL Query (leave blank for static text)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRunPreview}
+                    disabled={previewLoading || !sql.trim()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-(--color-text-primary) font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    {previewLoading ? (
+                      <Loader2 size={12} className="animate-spin text-(--color-accent)" />
+                    ) : (
+                      <Play size={11} className="text-(--color-success)" />
+                    )}
+                    <span>{previewLoading ? "Running…" : "Run Preview"}</span>
+                  </button>
+                </div>
+                <div
+                  className="h-32 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)"
+                  title="Press ⌘+Enter / Ctrl+Enter to run preview"
+                >
+                  <Editor
+                    height="100%"
+                    language="sql"
+                    theme={
+                      typeof document !== "undefined" &&
+                      document.documentElement.classList.contains("light")
+                        ? "light"
+                        : "vs-dark"
+                    }
+                    value={sql}
+                    onChange={(val) => setSql(val ?? "")}
+                    onMount={(editor, monaco) => {
+                      ensureStandaloneSqlProviders(monaco);
+                      editor.addCommand(
+                        monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                        () => handleRunPreview()
+                      );
+                    }}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 12,
+                      lineNumbers: "on",
+                      lineNumbersMinChars: 3,
+                      wordWrap: "off",
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      tabSize: 2,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           ) : type === "digital_display" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
@@ -940,16 +1015,60 @@ export default function WidgetEditorModal({
                 </label>
               )}
               {tdDisplayMode === "value" && (
-                <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                  Optional SQL Query (leave blank for static value)
-                  <textarea
-                    rows={3}
-                    value={sql}
-                    onChange={(e) => setSql(e.target.value)}
-                    placeholder="SELECT COUNT(*) AS val FROM pcap_packets"
-                    className="p-2 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
-                  />
-                </label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-(--color-text-secondary)">
+                      Optional SQL Query (leave blank for static value)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRunPreview}
+                      disabled={previewLoading || !sql.trim()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-(--color-bg-tertiary) hover:bg-(--color-bg-elevated) border border-(--color-border) text-(--color-text-primary) font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      {previewLoading ? (
+                        <Loader2 size={12} className="animate-spin text-(--color-accent)" />
+                      ) : (
+                        <Play size={11} className="text-(--color-success)" />
+                      )}
+                      <span>{previewLoading ? "Running…" : "Run Preview"}</span>
+                    </button>
+                  </div>
+                  <div
+                    className="h-32 rounded-lg border border-(--color-border) overflow-hidden bg-(--color-bg-primary)"
+                    title="Press ⌘+Enter / Ctrl+Enter to run preview"
+                  >
+                    <Editor
+                      height="100%"
+                      language="sql"
+                      theme={
+                        typeof document !== "undefined" &&
+                        document.documentElement.classList.contains("light")
+                          ? "light"
+                          : "vs-dark"
+                      }
+                      value={sql}
+                      onChange={(val) => setSql(val ?? "")}
+                      onMount={(editor, monaco) => {
+                        ensureStandaloneSqlProviders(monaco);
+                        editor.addCommand(
+                          monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                          () => handleRunPreview()
+                        );
+                      }}
+                      options={{
+                        minimap: { enabled: false },
+                        fontSize: 12,
+                        lineNumbers: "on",
+                        lineNumbersMinChars: 3,
+                        wordWrap: "off",
+                        scrollBeyondLastLine: false,
+                        automaticLayout: true,
+                        tabSize: 2,
+                      }}
+                    />
+                  </div>
+                </div>
               )}
             </div>
           ) : type === "gauge_clock" ? (
@@ -1285,52 +1404,6 @@ export default function WidgetEditorModal({
                 className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
               />
             </label>
-          ) : type === "profile_card" ||
-            type === "media_gallery" ||
-            type === "reel_player" ||
-            type === "timeline" ||
-            type === "json_inspector" ? (
-            <div className="space-y-3">
-              {type === "reel_player" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
-                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                    Aspect Ratio
-                    <select
-                      value={reelAspectRatio}
-                      onChange={(e) => setReelAspectRatio(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
-                    >
-                      <option value="auto">Auto (fit video width)</option>
-                      <option value="16:9">16:9 (Landscape)</option>
-                      <option value="9:16">9:16 (Vertical Reel)</option>
-                      <option value="4:3">4:3 (Classic)</option>
-                      <option value="3:4">3:4 (Portrait)</option>
-                      <option value="1:1">1:1 (Square)</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                    Media Fit
-                    <select
-                      value={reelObjectFit}
-                      onChange={(e) => setReelObjectFit(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
-                    >
-                      <option value="contain">Fit inside frame (contain)</option>
-                      <option value="cover">Fill frame edge-to-edge (cover)</option>
-                    </select>
-                  </label>
-                </div>
-              )}
-              <label className="flex flex-col gap-1 text-(--color-text-secondary)">
-                Widget Field Mapping (JSON)
-                <textarea
-                  value={customMappingJson}
-                  onChange={(e) => setCustomMappingJson(e.target.value)}
-                  rows={5}
-                  className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
-                />
-              </label>
-            </div>
           ) : type === "file_upload" ? (
             <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1806,6 +1879,54 @@ export default function WidgetEditorModal({
                       </table>
                     </div>
                   )}
+                </div>
+              )}
+
+              {(type === "profile_card" ||
+                type === "media_gallery" ||
+                type === "reel_player" ||
+                type === "timeline" ||
+                type === "json_inspector") && (
+                <div className="space-y-3">
+                  {type === "reel_player" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Aspect Ratio
+                        <select
+                          value={reelAspectRatio}
+                          onChange={(e) => setReelAspectRatio(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                        >
+                          <option value="auto">Auto (fit video width)</option>
+                          <option value="16:9">16:9 (Landscape)</option>
+                          <option value="9:16">9:16 (Vertical Reel)</option>
+                          <option value="4:3">4:3 (Classic)</option>
+                          <option value="3:4">3:4 (Portrait)</option>
+                          <option value="1:1">1:1 (Square)</option>
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Media Fit
+                        <select
+                          value={reelObjectFit}
+                          onChange={(e) => setReelObjectFit(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                        >
+                          <option value="contain">Fit inside frame (contain)</option>
+                          <option value="cover">Fill frame edge-to-edge (cover)</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                    Widget Field Mapping (JSON)
+                    <textarea
+                      value={customMappingJson}
+                      onChange={(e) => setCustomMappingJson(e.target.value)}
+                      rows={5}
+                      className="px-2.5 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono text-[11px]"
+                    />
+                  </label>
                 </div>
               )}
 

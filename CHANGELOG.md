@@ -4,6 +4,19 @@ All notable changes to the Livy SQL Editor project will be documented in this fi
 
 ## [Unreleased]
 
+## [v6.5.1] - 2026-12-30
+### Fixed
+* **SQL Query Editor Restored for Intelligence Widgets (`WidgetEditorModal.jsx`)**: Moved `timeline`, `profile_card`, `media_gallery`, `reel_player`, and `json_inspector` out of the non-SQL branch into the SQL branch so all five widgets expose the Monaco SQL Editor and `Run Preview`.
+* **Consistent Monaco SQL Editor & Auto-Format (`WidgetEditorModal.jsx`)**: Enabled automatic `sql-formatter` formatting on open across every SQL widget (no extra button) and upgraded `text_marquee` and `digital_display` from plain `<textarea>` inputs to Monaco SQL `<Editor />` with `Run Preview`.
+
+### Changed
+* **Compact Collapsible `geo_map` Layer Chip (`SvgCharts.jsx`)**: Collapsed the 6-pill layer bar into a single compact `‹ <Active Layer>` chip that expands on click and collapses on selection (marked `data-no-capture="true"`).
+* **Theme-Matched Leaflet Controls (`index.css`)**: Styled `+` / `−` zoom buttons and attribution pill using Livy UI Dark/Light CSS tokens.
+
+[Details in Release Notes](release-notes/v6.5.1.md)
+
+---
+
 ## [v6.5.0] - 2026-12-30
 ### Added
 * **Global ECharts Theme Designer (`chartThemes.js`, `ChartThemeDesignerModal.jsx`, `GlobalDashboardSettingsSection.jsx`, `EChartBox.jsx`)**: 6 built-in presets (*Livy Default*, *Vintage*, *Macarons*, *Walden*, *Chalk*, *Infographic*), two-pane visual builder with live 2×2 preview, official Apache ECharts JSON import/export, `localStorage` persistence, and live re-theming across all dashboards.

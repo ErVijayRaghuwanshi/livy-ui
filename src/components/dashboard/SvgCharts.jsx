@@ -2243,6 +2243,7 @@ export function GeoMapChart({ widgetId = null, data, mapping = {}, zoomPaused = 
   const [installingWorld, setInstallingWorld] = useState(false);
   const [mapStyle, setMapStyle] = useSharedWidgetState(widgetId, "mapStyle", mapping.mapStyle || "vector");
   const [showOverlays, setShowOverlays] = useSharedWidgetState(widgetId, "showOverlays", mapping.showOverlays !== false);
+  const [layersExpanded, setLayersExpanded] = useState(false);
   const sharedViewRef = useRef(getSharedWidgetValue(widgetId, "geoView", null)); // { lat, lon, leafletZoom, echartsZoom }
   const saveSharedView = (next) => {
     sharedViewRef.current = next;
@@ -2384,42 +2385,74 @@ export function GeoMapChart({ widgetId = null, data, mapping = {}, zoomPaused = 
     );
   }
 
+  const mapStyleOptions = [
+    { id: "vector", label: "Vector" },
+    { id: "osm", label: "OSM" },
+    { id: "topo", label: "Topo" },
+    { id: "hot", label: "HOT" },
+    { id: "satellite", label: "Satellite" },
+  ];
+  const activeStyleLabel = mapStyleOptions.find((o) => o.id === mapStyle)?.label || "OSM";
+
   const styleSelector = (
-    <div className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/90 backdrop-blur-xs p-0.5 text-[10px] shadow-md">
-      {mapStyle === "satellite" && (
+    <div
+      data-no-capture="true"
+      className="absolute top-2 right-2 z-20 inline-flex items-center gap-0.5 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/90 backdrop-blur-xs p-0.5 text-[10px] shadow-md transition-all"
+    >
+      {layersExpanded ? (
+        <>
+          {mapStyle === "satellite" && (
+            <button
+              type="button"
+              onClick={() => setShowOverlays((v) => !v)}
+              title="Toggle City Labels, Borders & Highways"
+              className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                showOverlays
+                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300 font-medium"
+                  : "border-transparent text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              Borders &amp; Roads
+            </button>
+          )}
+          {mapStyleOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setMapStyle(opt.id);
+                setLayersExpanded(false);
+              }}
+              className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                mapStyle === opt.id
+                  ? "bg-(--color-accent) text-white font-medium"
+                  : "text-(--color-text-muted) hover:text-(--color-text-primary)"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setLayersExpanded(false)}
+            title="Collapse layer selector"
+            className="px-1.5 py-0.5 rounded-md text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-bg-tertiary) cursor-pointer font-mono text-[11px] leading-none"
+            aria-label="Collapse map layers"
+          >
+            ›
+          </button>
+        </>
+      ) : (
         <button
           type="button"
-          onClick={() => setShowOverlays((v) => !v)}
-          title="Toggle City Labels, Borders & Highways"
-          className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-            showOverlays
-              ? "border-sky-500/40 bg-sky-500/15 text-sky-300 font-medium"
-              : "border-transparent text-(--color-text-muted) hover:text-(--color-text-primary)"
-          }`}
+          onClick={() => setLayersExpanded(true)}
+          title="Change map layer"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-(--color-text-primary) hover:bg-(--color-bg-tertiary) transition-colors cursor-pointer font-medium"
         >
-          Borders & Roads
+          <span className="text-(--color-text-muted) font-mono text-[11px] leading-none">‹</span>
+          <span>{activeStyleLabel}</span>
         </button>
       )}
-      {[
-        { id: "vector", label: "Vector" },
-        { id: "osm", label: "OSM" },
-        { id: "topo", label: "Topo" },
-        { id: "hot", label: "HOT" },
-        { id: "satellite", label: "Satellite" },
-      ].map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          onClick={() => setMapStyle(opt.id)}
-          className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
-            mapStyle === opt.id
-              ? "bg-(--color-accent) text-white font-medium"
-              : "text-(--color-text-muted) hover:text-(--color-text-primary)"
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
     </div>
   );
 
