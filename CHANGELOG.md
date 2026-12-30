@@ -4,6 +4,21 @@ All notable changes to the Livy SQL Editor project will be documented in this fi
 
 ## [Unreleased]
 
+## [v6.5.0] - 2026-12-30
+### Added
+* **Global ECharts Theme Designer (`chartThemes.js`, `ChartThemeDesignerModal.jsx`, `GlobalDashboardSettingsSection.jsx`, `EChartBox.jsx`)**: 6 built-in presets (*Livy Default*, *Vintage*, *Macarons*, *Walden*, *Chalk*, *Infographic*), two-pane visual builder with live 2×2 preview, official Apache ECharts JSON import/export, `localStorage` persistence, and live re-theming across all dashboards.
+* **Widget Document Picture-in-Picture & Auto-PiP (`useDocumentPiP.js`, `WidgetCard.jsx`)**: Pop any dashboard widget out into an always-on-top floating window on Chromium desktop browsers via right-click menu, with stylesheet/theme mirroring, live refresh, Dock controls, and optional **Auto-PiP** (auto-dock on return & best-effort reopen).
+* **Unified `Export ▾` Menu & Multi-Sheet Excel Export (`ResultTable.jsx`)**: Single portal-rendered dropdown (auto flip-up/down) with **Copy & Download** buttons per row (`CSV`, `TSV`, `Markdown`, `JSON`), lazy-loaded **Excel Workbook (`.xlsx`)**, and **All History Runs (`.xlsx`)** multi-sheet export using exact Run History tab names.
+
+### Fixed
+* **SQL Editor & Explorer UX (`StatusBar.jsx`, `TabBar.jsx`, `WelcomeScreen.jsx`, `FileExplorer.jsx`)**: Fixed duplicate `No Session · No Session`, hid dead `▷` / `✨` buttons when no SQL tab is open, gated the `100ms` TabBar timer, hid redundant `.dashboard.json` / `Dash` pill from SQL Explorer, fixed `DATA FILES` double-truncation, widened tab caps, and updated Welcome copy for Spark, Doris, and DuckDB.
+* **DuckDB Arrow `TIME` Formatting (`duckdbApi.js`, `ResultTable.jsx`)**: Added `"time"` type detection, unit-aware `formatArrowTime()` (`HH:MM:SS`, optional `.mmm`), and a dedicated Clock column icon.
+* **Tree Chart Line Visibility (`SvgCharts.jsx`)**: Improved contrast/thickness (`2px`), hover branch highlighting, theme-aware node dots, wider `LR` margins, and removed a duplicate `emphasis` key.
+
+[Details in Release Notes](release-notes/v6.5.0.md)
+
+---
+
 ## [v6.4.0] - 2026-12-29
 ### Added
 * **Universal Data Inspector (`DataInspectorWidget.jsx`, `dataInspectorQueries.js`)**: Inspect remote Parquet / CSV / JSON URLs in DuckDB (zero full download) plus local DuckDB, Apache Doris, and Apache Spark tables across `Schema`, `Sample`, `Profile`, `Metadata`, and Monaco `SQL` tabs with active table discovery, pre-flight URL probes, and smart identifier quoting.
