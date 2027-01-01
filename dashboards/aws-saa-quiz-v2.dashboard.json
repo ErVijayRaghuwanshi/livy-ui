@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "title": "AWS SAA-C03 Quiz Studio (Interactive Widget)",
+  "description": "65-question AWS Certified Solutions Architect \u2013 Associate (SAA-C03) practice dashboard powered by the new reusable quiz widget with Study/Exam modes, persistent localStorage progress, flagging, and 130-min timer.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {},
+  "compute": {
+    "engine": "duckdb",
+    "hostId": null,
+    "database": "dashboard",
+    "overrideWidgets": false
+  },
+  "widgets": [
+    {
+      "id": "saa-v2-guide",
+      "title": "AWS SAA-C03 Practice Guide",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "**Shortcuts:** `A`\u2013`D` select option \u2022 `Enter` submit / next \u2022 `\u2190` / `\u2192` navigate. Progress is saved automatically in your browser (`localStorage`). Switch between **Study** (instant explanation) and **Exam** (score on finish) inside the quiz toolbar.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 2,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Keyboard shortcuts and Study vs Exam mode overview."
+    },
+    {
+      "id": "saa-v2-quiz",
+      "title": "AWS SAA-C03 Full Practice Exam (65 Questions)",
+      "type": "quiz",
+      "sql": "SELECT * FROM aws_saa_questions ORDER BY question_id",
+      "mapping": {
+        "idField": "question_id",
+        "domainField": "domain",
+        "difficultyField": "difficulty",
+        "questionField": "scenario",
+        "optionsFields": [
+          "option_a",
+          "option_b",
+          "option_c",
+          "option_d"
+        ],
+        "correctField": "correct_option",
+        "explanationField": "explanation",
+        "tagsField": "services"
+      },
+      "quizConfig": {
+        "mode": "study",
+        "passScore": 72,
+        "timerMinutes": 130,
+        "shuffleQuestions": false,
+        "shuffleOptions": false,
+        "showExplanationOnSubmit": true,
+        "allowRetry": true,
+        "storageKey": "aws-saa-c03-v2"
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "w": 12,
+        "h": 11,
+        "colSpan": 4,
+        "rowSpan": 2
+      },
+      "description": "Interactive quiz backed by the DuckDB-WASM table aws_saa_questions (imported from dashboards/aws_saa_questions.csv)."
+    }
+  ]
+}

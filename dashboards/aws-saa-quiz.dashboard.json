@@ -1,0 +1,1219 @@
+{
+  "version": 1,
+  "title": "AWS SAA-C03 Practice Quiz (65 Questions)",
+  "description": "Full-length 65-question AWS Certified Solutions Architect \u2013 Associate (SAA-C03) declarative quiz dashboard powered by in-browser DuckDB-WASM with zero code changes.",
+  "refreshIntervalSec": 0,
+  "layoutMode": "grid",
+  "timeRange": {
+    "preset": "all",
+    "from": null,
+    "to": null
+  },
+  "parameters": {
+    "domain": "ALL",
+    "difficulty": "ALL",
+    "status_filter": "ALL",
+    "question_id": "Q01",
+    "selected_answer": "A"
+  },
+  "compute": {
+    "engine": "duckdb",
+    "hostId": null,
+    "database": "dashboard",
+    "overrideWidgets": false
+  },
+  "widgets": [
+    {
+      "id": "saa-banner",
+      "title": "AWS SAA-C03 Full-Length Practice Exam (65 Questions)",
+      "type": "markdown",
+      "sql": "",
+      "markdown": "**Declarative zero-code quiz dashboard** powered by in-browser **DuckDB-WASM**. Covers all 4 official SAA-C03 domains (**30% Secure**, **26% Resilient**, **24% High-Performing**, **20% Cost-Optimized**). \n\n**How to practice:** Filter questions below \u2192 click any row in the **Question Picker** \u2192 choose A/B/C/D and click **Submit Answer** \u2192 view instant feedback & explanation.",
+      "mapping": {},
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 9,
+        "h": 2,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "description": "Quick instructions and official SAA-C03 domain weighting."
+    },
+    {
+      "id": "saa-exam-timer",
+      "title": "Exam Timer (130 Min)",
+      "type": "countdown",
+      "sql": "SELECT\n  CAST(NOW()::TIMESTAMP + INTERVAL '130 minutes' AS VARCHAR) AS target_ts,\n  CAST(7800 AS BIGINT) AS remaining_sec",
+      "mapping": {
+        "targetField": "target_ts",
+        "remainingSecondsField": "remaining_sec",
+        "activeMessage": "Time left: {time}",
+        "completedMessage": "Time is up! Review your score.",
+        "notifyTitle": "AWS SAA-C03 Practice Timer",
+        "enableNotification": true,
+        "enableSound": true
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "target_ts",
+            "type": "string"
+          },
+          {
+            "name": "remaining_sec",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "target_ts": "2026-12-31T17:27:51.354707+00:00",
+            "remaining_sec": 7800
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Official 130-minute SAA-C03 exam pacing timer."
+    },
+    {
+      "id": "saa-filter-form",
+      "title": "Filter Question Bank",
+      "type": "form",
+      "sql": "",
+      "formConfig": {
+        "mode": "parameters",
+        "submitLabel": "Apply Filters",
+        "resetLabel": "Show All",
+        "autoRunDashboard": true,
+        "columns": "3",
+        "fields": [
+          {
+            "name": "domain",
+            "label": "SAA-C03 Domain",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Design Secure Architectures",
+              "Design Resilient Architectures",
+              "Design High-Performing Architectures",
+              "Design Cost-Optimized Architectures"
+            ]
+          },
+          {
+            "name": "difficulty",
+            "label": "Difficulty",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Easy",
+              "Medium",
+              "Hard"
+            ]
+          },
+          {
+            "name": "status_filter",
+            "label": "Progress Filter",
+            "inputType": "select",
+            "defaultValue": "ALL",
+            "required": false,
+            "options": [
+              "ALL",
+              "Unanswered",
+              "Correct",
+              "Incorrect"
+            ]
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "w": 9,
+        "h": 3,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "description": "Filter by exam domain, difficulty, and attempt status."
+    },
+    {
+      "id": "saa-reset-form",
+      "title": "Session Actions",
+      "type": "form",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nDELETE FROM quiz_attempts;",
+      "formConfig": {
+        "mode": "sql_action",
+        "submitLabel": "Reset Quiz Progress",
+        "showReset": false,
+        "autoRunDashboard": true,
+        "columns": "1",
+        "fields": [
+          {
+            "name": "confirm_reset",
+            "label": "Clear All Recorded Attempts",
+            "inputType": "button",
+            "defaultValue": "reset"
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 9,
+        "y": 2,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Clears the in-browser quiz_attempts table to start fresh."
+    },
+    {
+      "id": "saa-kpi-answered",
+      "title": "Questions Answered",
+      "type": "kpi",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_meta(question_id, domain, difficulty, correct_option) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'B'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'A'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'A'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'C'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'B'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'D'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'D'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'B'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'C'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'B')\n  ) AS t(question_id, domain, difficulty, correct_option)\n)\nSELECT COUNT(a.question_id) AS value,\n       COUNT(m.question_id) - COUNT(a.question_id) AS delta\nFROM q_meta m LEFT JOIN quiz_attempts a ON m.question_id = a.question_id",
+      "mapping": {
+        "valueField": "value",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "value",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "value": 0,
+            "delta": 65
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Count of unique questions attempted (delta = remaining)."
+    },
+    {
+      "id": "saa-kpi-accuracy",
+      "title": "Accuracy %",
+      "type": "stat",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nSELECT\n  CAST(COALESCE(ROUND(100.0 * SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1), 0.0) AS DOUBLE) AS value,\n  CAST(COALESCE(SUM(CASE WHEN is_correct THEN 1 ELSE 0 END), 0) AS BIGINT) AS delta\nFROM quiz_attempts",
+      "mapping": {
+        "valueField": "value",
+        "deltaField": "delta",
+        "suffix": "%",
+        "colorMode": "background",
+        "thresholds": [
+          {
+            "value": 0,
+            "color": "#ef4444"
+          },
+          {
+            "value": 60,
+            "color": "#f59e0b"
+          },
+          {
+            "value": 72,
+            "color": "#10b981"
+          }
+        ]
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "value",
+            "type": "double"
+          },
+          {
+            "name": "delta",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "value": 0.0,
+            "delta": 0
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 3,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Percentage of attempted questions answered correctly (green >= 72%)."
+    },
+    {
+      "id": "saa-kpi-wrong",
+      "title": "Needs Review (Wrong)",
+      "type": "kpi",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nSELECT\n  CAST(COALESCE(SUM(CASE WHEN NOT is_correct THEN 1 ELSE 0 END), 0) AS BIGINT) AS value,\n  CAST(COALESCE(SUM(CASE WHEN is_correct THEN 1 ELSE 0 END), 0) AS BIGINT) AS delta\nFROM quiz_attempts",
+      "mapping": {
+        "valueField": "value",
+        "deltaField": "delta",
+        "format": "number"
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "value",
+            "type": "bigint"
+          },
+          {
+            "name": "delta",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "value": 0,
+            "delta": 0
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 6,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Incorrect answers to revisit before exam day."
+    },
+    {
+      "id": "saa-gauge-score",
+      "title": "Scaled Score (Pass: 720)",
+      "type": "grade_gauge",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nSELECT CAST(\n  CASE WHEN COUNT(*) = 0 THEN 0.0\n       ELSE ROUND(100.0 + 900.0 * (SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)::DOUBLE / COUNT(*)::DOUBLE), 0)\n  END AS DOUBLE\n) AS score\nFROM quiz_attempts",
+      "mapping": {
+        "valueField": "score",
+        "min": 100,
+        "max": 1000,
+        "suffix": " / 1000"
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "score",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "score": 0.0
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 9,
+        "y": 5,
+        "w": 3,
+        "h": 3,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Estimated AWS 100\u20131000 scaled score (720 required to pass)."
+    },
+    {
+      "id": "saa-question-picker",
+      "title": "Question Picker (Click any row to practice)",
+      "type": "table",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_bank(question_id, domain, difficulty, services, prompt_preview, correct_option) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'IAM, Cross-Account', 'A company needs to grant an external auditing team temporary, read-only access to its...', 'C'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'AWS Organizations, SCP', 'An enterprise uses AWS Organizations with multiple member accounts. The security team...', 'C'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'S3, CloudFront, OAC', 'A web application serves private static assets from an Amazon S3 bucket through Amazo...', 'A'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'KMS, RDS, Encryption', 'A solutions architect must encrypt an existing unencrypted Amazon RDS for PostgreSQL...', 'B'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'Secrets Manager, RDS', 'An application running on Amazon EC2 needs database credentials for Amazon RDS and re...', 'A'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'VPC, Security Group, NACL', 'An EC2 instance in a public subnet is unreachable on HTTPS (443). The Security Group...', 'A'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'VPC Endpoints, PrivateLink', 'EC2 instances inside private subnets with no internet access must upload large files...', 'D'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'WAF, CloudFront, ALB', 'A public e-commerce site behind CloudFront and an ALB is experiencing SQL injection a...', 'D'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'GuardDuty, Threat Detection', 'A company wants continuous, intelligent threat detection that analyzes CloudTrail eve...', 'A'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'Macie, S3, PII', 'A healthcare startup stores millions of documents in Amazon S3 and needs to automatic...', 'C'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'S3 Object Lock, Compliance', 'A financial firm must retain audit logs in Amazon S3 for 7 years such that no user\u2014no...', 'B'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'KMS, Envelope Encryption', 'A company needs to encrypt 50 MB documents locally inside an application before uploa...', 'C'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'Cognito, Serverless Auth', 'A mobile application needs user sign-up, sign-in, MFA, and social identity federation...', 'B'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'Systems Manager, Session Manager', 'A security policy forbids opening SSH port 22 or RDP port 3389 on EC2 instances and p...', 'C'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'PrivateLink, Cross-Account', 'A SaaS provider hosts a service behind a Network Load Balancer in VPC A. Customers in...', 'C'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'ACM, TLS, CloudFront', 'A company wants to use a custom domain with SSL/TLS on Amazon CloudFront using a free...', 'A'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'IAM, Permission Boundary', 'Developers need to create IAM roles for their own Lambda functions, but security want...', 'D'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'Inspector, Vulnerability Scanning', 'An organization runs EC2 instances and container images in Amazon ECR. They want auto...', 'B'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'S3, KMS, Cross-Account Copy', 'Account A stores objects in an S3 bucket encrypted with a Customer Managed KMS key (C...', 'A'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'Shield Advanced, DDoS', 'A high-profile financial platform requires 24/7 access to the AWS DDoS Response Team...', 'C'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'RDS, Multi-AZ', 'A production e-commerce database runs on Amazon RDS for MySQL. The team needs automat...', 'A'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'SQS, Decoupling, DLQ', 'A microservices order-processing system occasionally fails to parse malformed order m...', 'C'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'SNS, SQS, Fan-out', 'When a user uploads an invoice PDF to S3, three independent downstream workflows must...', 'D'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'Route 53, Failover', 'A company runs an active primary web stack in us-east-1 and a passive disaster recove...', 'C'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'Aurora Global Database, DR', 'A global banking app requires cross-Region disaster recovery with an RPO under 1 seco...', 'A'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, ELB, Health Checks', 'An Auto Scaling group behind an Application Load Balancer is not replacing EC2 instan...', 'D'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'DR Strategies, Pilot Light', 'A company requires a cost-effective DR strategy for a critical web app with an RTO an...', 'C'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'EFS, Multi-AZ, Shared Storage', 'Multiple Linux EC2 instances across three Availability Zones need simultaneous read/w...', 'B'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'ALB, NLB, GWLB', 'A fintech company exposes a high-frequency TCP trading API that requires static IP ad...', 'C'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'S3, CRR, Versioning', 'An enterprise must automatically replicate every newly uploaded object in an S3 bucke...', 'B'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'Step Functions, Orchestration', 'A multi-step payment workflow requires conditional branching, parallel execution, aut...', 'A'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'SQS, FIFO, Ordering', 'A banking ledger application requires messages to be processed strictly in the exact...', 'D'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'NAT Gateway, Multi-AZ', 'Private EC2 instances in two Availability Zones share a single NAT Gateway located in...', 'B'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'VPC, Transit Gateway', 'A large enterprise needs to connect 40 VPCs across multiple accounts to on-premises d...', 'D'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'FSx for Windows, SMB', 'A Windows-based ERP cluster across multiple AZs requires a fully managed, Active Dire...', 'D'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, Lifecycle Hooks', 'Before an EC2 instance is terminated by an Auto Scaling scale-in event, the applicati...', 'C'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'Elastic Beanstalk, Rolling', 'A team deploys updates to a stateless web application on AWS Elastic Beanstalk and wa...', 'B'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'ElastiCache, Redis', 'A leaderboard gaming application experiences high read latency from RDS MySQL for top...', 'A'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'DynamoDB, DAX', 'An e-commerce product catalog stored in Amazon DynamoDB receives heavy read traffic r...', 'D'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'Global Accelerator', 'A global SaaS application serves users across continents over TCP/UDP from ALBs in th...', 'D'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'RDS, Read Replica, RDS Proxy', 'A serverless AWS Lambda application opens thousands of simultaneous connections to Am...', 'A'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'S3, Transfer Acceleration', 'Distributed field offices in Asia and South America regularly upload multi-gigabyte v...', 'A'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'EC2, Placement Groups', 'An HPC simulation workload requires thousands of tightly coupled EC2 instances to com...', 'A'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'EBS, st1, gp3, io2', 'A mission-critical database on EC2 requires sustained 40,000 IOPS and 99.999% durabil...', 'B'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'Kinesis, Firehose, Streaming', 'IoT sensors emit 50,000 JSON events per second. The company wants to ingest, transfor...', 'B'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Caching', 'A news website hosted on EC2 sees repeated spikes of identical requests for breaking-...', 'A'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'DynamoDB, GSI, Partition Key', 'A DynamoDB table uses `user_id` as its partition key and `order_date` as its sort key...', 'B'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'Athena, Partitioning, Parquet', 'Data analysts run ad-hoc SQL queries using Amazon Athena over 20 TB of raw CSV logs s...', 'A'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'EFS, Performance Modes', 'An EC2 fleet runs a high-throughput media rendering workload that experiences intermi...', 'D'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'Redshift, Data Warehouse', 'An enterprise needs a petabyte-scale cloud data warehouse for complex SQL joins and B...', 'B'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'Lambda, Provisioned Concurrency', 'A customer-facing REST API powered by AWS Lambda experiences noticeable cold-start la...', 'B'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Edge@Lambda', 'A web application needs to run lightweight URL redirects and inspect HTTP security he...', 'A'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Intelligent-Tiering', 'A data lake stores millions of objects with unknown and unpredictable access patterns...', 'D'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'EC2, Spot Instances', 'A fault-tolerant batch image-processing workload runs on EC2 every night. Individual...', 'D'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'Savings Plans, Compute', 'A company has steady-state compute usage across EC2, AWS Fargate, and AWS Lambda, and...', 'A'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Lifecycle, Glacier', 'Compliance requires retaining application logs in S3 for 7 years. Logs are actively q...', 'A'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'S3, One Zone-IA', 'A media company stores easily reproducible video thumbnails in Amazon S3 that are acc...', 'A'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'Aurora Serverless v2', 'A development/staging PostgreSQL database sees heavy traffic for 2 hours during autom...', 'C'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'AWS Budgets, Cost Control', 'A startup wants to receive an email and Slack alert automatically whenever monthly AW...', 'A'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'Compute Optimizer, Rightsizing', 'After a lift-and-shift migration, the cloud team notices many EC2 instances, EBS volu...', 'A'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'EBS, gp2 to gp3', 'An organization has hundreds of EBS gp2 volumes sized at 500 GB each and wants to red...', 'C'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'DynamoDB, On-Demand vs Provisioned', 'A brand-new mobile app has unpredictable, spiky traffic with long quiet periods and o...', 'C'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'S3, VPC Gateway Endpoint, Cost', 'A billing review reveals massive NAT Gateway data processing charges each month. VPC...', 'A'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'Lambda, Graviton2, Arm64', 'A Python-based AWS Lambda ETL pipeline runs millions of times per day on x86_64 archi...', 'C'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'ECS, Fargate Spot', 'A stateless containerized video-transcoding pipeline runs on AWS Fargate and tolerate...', 'B')\n  ) AS t(question_id, domain, difficulty, services, prompt_preview, correct_option)\n)\nSELECT\n  q.question_id,\n  CASE\n    WHEN a.question_id IS NULL THEN 'Unanswered'\n    WHEN a.is_correct THEN 'Correct'\n    ELSE 'Incorrect'\n  END AS status,\n  q.difficulty,\n  REPLACE(REPLACE(q.domain, 'Design ', ''), ' Architectures', '') AS domain,\n  q.services,\n  q.prompt_preview\nFROM q_bank q\nLEFT JOIN quiz_attempts a ON q.question_id = a.question_id\nWHERE ('{{domain}}' = 'ALL' OR q.domain = '{{domain}}')\n  AND ('{{difficulty}}' = 'ALL' OR q.difficulty = '{{difficulty}}')\n  AND (\n    '{{status_filter}}' = 'ALL'\n    OR ('{{status_filter}}' = 'Unanswered' AND a.question_id IS NULL)\n    OR ('{{status_filter}}' = 'Correct' AND a.is_correct = TRUE)\n    OR ('{{status_filter}}' = 'Incorrect' AND a.is_correct = FALSE)\n  )\nORDER BY q.question_id",
+      "onRowClick": {
+        "setParams": {
+          "question_id": "{{row.question_id}}"
+        },
+        "autoRun": true
+      },
+      "mapping": {
+        "showSearch": true
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "question_id",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "difficulty",
+            "type": "string"
+          },
+          {
+            "name": "domain",
+            "type": "string"
+          },
+          {
+            "name": "services",
+            "type": "string"
+          },
+          {
+            "name": "prompt_preview",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "question_id": "Q01",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "IAM, Cross-Account",
+            "prompt_preview": "A company needs to grant an external auditing team temporary, read-only access to its..."
+          },
+          {
+            "question_id": "Q02",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "AWS Organizations, SCP",
+            "prompt_preview": "An enterprise uses AWS Organizations with multiple member accounts. The security team..."
+          },
+          {
+            "question_id": "Q03",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "S3, CloudFront, OAC",
+            "prompt_preview": "A web application serves private static assets from an Amazon S3 bucket through Amazo..."
+          },
+          {
+            "question_id": "Q04",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "KMS, RDS, Encryption",
+            "prompt_preview": "A solutions architect must encrypt an existing unencrypted Amazon RDS for PostgreSQL..."
+          },
+          {
+            "question_id": "Q05",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "Secrets Manager, RDS",
+            "prompt_preview": "An application running on Amazon EC2 needs database credentials for Amazon RDS and re..."
+          },
+          {
+            "question_id": "Q06",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "VPC, Security Group, NACL",
+            "prompt_preview": "An EC2 instance in a public subnet is unreachable on HTTPS (443). The Security Group..."
+          },
+          {
+            "question_id": "Q07",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "VPC Endpoints, PrivateLink",
+            "prompt_preview": "EC2 instances inside private subnets with no internet access must upload large files..."
+          },
+          {
+            "question_id": "Q08",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "WAF, CloudFront, ALB",
+            "prompt_preview": "A public e-commerce site behind CloudFront and an ALB is experiencing SQL injection a..."
+          },
+          {
+            "question_id": "Q09",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "GuardDuty, Threat Detection",
+            "prompt_preview": "A company wants continuous, intelligent threat detection that analyzes CloudTrail eve..."
+          },
+          {
+            "question_id": "Q10",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "Macie, S3, PII",
+            "prompt_preview": "A healthcare startup stores millions of documents in Amazon S3 and needs to automatic..."
+          },
+          {
+            "question_id": "Q11",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "S3 Object Lock, Compliance",
+            "prompt_preview": "A financial firm must retain audit logs in Amazon S3 for 7 years such that no user\u2014no..."
+          },
+          {
+            "question_id": "Q12",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design Secure Architectures",
+            "services": "KMS, Envelope Encryption",
+            "prompt_preview": "A company needs to encrypt 50 MB documents locally inside an application before uploa..."
+          },
+          {
+            "question_id": "Q13",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "Cognito, Serverless Auth",
+            "prompt_preview": "A mobile application needs user sign-up, sign-in, MFA, and social identity federation..."
+          },
+          {
+            "question_id": "Q14",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "Systems Manager, Session Manager",
+            "prompt_preview": "A security policy forbids opening SSH port 22 or RDP port 3389 on EC2 instances and p..."
+          },
+          {
+            "question_id": "Q15",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design Secure Architectures",
+            "services": "PrivateLink, Cross-Account",
+            "prompt_preview": "A SaaS provider hosts a service behind a Network Load Balancer in VPC A. Customers in..."
+          },
+          {
+            "question_id": "Q16",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "ACM, TLS, CloudFront",
+            "prompt_preview": "A company wants to use a custom domain with SSL/TLS on Amazon CloudFront using a free..."
+          },
+          {
+            "question_id": "Q17",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Secure Architectures",
+            "services": "IAM, Permission Boundary",
+            "prompt_preview": "Developers need to create IAM roles for their own Lambda functions, but security want..."
+          },
+          {
+            "question_id": "Q18",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "Inspector, Vulnerability Scanning",
+            "prompt_preview": "An organization runs EC2 instances and container images in Amazon ECR. They want auto..."
+          },
+          {
+            "question_id": "Q19",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design Secure Architectures",
+            "services": "S3, KMS, Cross-Account Copy",
+            "prompt_preview": "Account A stores objects in an S3 bucket encrypted with a Customer Managed KMS key (C..."
+          },
+          {
+            "question_id": "Q20",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Secure Architectures",
+            "services": "Shield Advanced, DDoS",
+            "prompt_preview": "A high-profile financial platform requires 24/7 access to the AWS DDoS Response Team..."
+          },
+          {
+            "question_id": "Q21",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Resilient Architectures",
+            "services": "RDS, Multi-AZ",
+            "prompt_preview": "A production e-commerce database runs on Amazon RDS for MySQL. The team needs automat..."
+          },
+          {
+            "question_id": "Q22",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "SQS, Decoupling, DLQ",
+            "prompt_preview": "A microservices order-processing system occasionally fails to parse malformed order m..."
+          },
+          {
+            "question_id": "Q23",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "SNS, SQS, Fan-out",
+            "prompt_preview": "When a user uploads an invoice PDF to S3, three independent downstream workflows must..."
+          },
+          {
+            "question_id": "Q24",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "Route 53, Failover",
+            "prompt_preview": "A company runs an active primary web stack in us-east-1 and a passive disaster recove..."
+          },
+          {
+            "question_id": "Q25",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "Aurora Global Database, DR",
+            "prompt_preview": "A global banking app requires cross-Region disaster recovery with an RPO under 1 seco..."
+          },
+          {
+            "question_id": "Q26",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "Auto Scaling, ELB, Health Checks",
+            "prompt_preview": "An Auto Scaling group behind an Application Load Balancer is not replacing EC2 instan..."
+          },
+          {
+            "question_id": "Q27",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design Resilient Architectures",
+            "services": "DR Strategies, Pilot Light",
+            "prompt_preview": "A company requires a cost-effective DR strategy for a critical web app with an RTO an..."
+          },
+          {
+            "question_id": "Q28",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "EFS, Multi-AZ, Shared Storage",
+            "prompt_preview": "Multiple Linux EC2 instances across three Availability Zones need simultaneous read/w..."
+          },
+          {
+            "question_id": "Q29",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "ALB, NLB, GWLB",
+            "prompt_preview": "A fintech company exposes a high-frequency TCP trading API that requires static IP ad..."
+          },
+          {
+            "question_id": "Q30",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Resilient Architectures",
+            "services": "S3, CRR, Versioning",
+            "prompt_preview": "An enterprise must automatically replicate every newly uploaded object in an S3 bucke..."
+          },
+          {
+            "question_id": "Q31",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "Step Functions, Orchestration",
+            "prompt_preview": "A multi-step payment workflow requires conditional branching, parallel execution, aut..."
+          },
+          {
+            "question_id": "Q32",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "SQS, FIFO, Ordering",
+            "prompt_preview": "A banking ledger application requires messages to be processed strictly in the exact..."
+          },
+          {
+            "question_id": "Q33",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Resilient Architectures",
+            "services": "NAT Gateway, Multi-AZ",
+            "prompt_preview": "Private EC2 instances in two Availability Zones share a single NAT Gateway located in..."
+          },
+          {
+            "question_id": "Q34",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design Resilient Architectures",
+            "services": "VPC, Transit Gateway",
+            "prompt_preview": "A large enterprise needs to connect 40 VPCs across multiple accounts to on-premises d..."
+          },
+          {
+            "question_id": "Q35",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "FSx for Windows, SMB",
+            "prompt_preview": "A Windows-based ERP cluster across multiple AZs requires a fully managed, Active Dire..."
+          },
+          {
+            "question_id": "Q36",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Resilient Architectures",
+            "services": "Auto Scaling, Lifecycle Hooks",
+            "prompt_preview": "Before an EC2 instance is terminated by an Auto Scaling scale-in event, the applicati..."
+          },
+          {
+            "question_id": "Q37",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Resilient Architectures",
+            "services": "Elastic Beanstalk, Rolling",
+            "prompt_preview": "A team deploys updates to a stateless web application on AWS Elastic Beanstalk and wa..."
+          },
+          {
+            "question_id": "Q38",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design High-Performing Architectures",
+            "services": "ElastiCache, Redis",
+            "prompt_preview": "A leaderboard gaming application experiences high read latency from RDS MySQL for top..."
+          },
+          {
+            "question_id": "Q39",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "DynamoDB, DAX",
+            "prompt_preview": "An e-commerce product catalog stored in Amazon DynamoDB receives heavy read traffic r..."
+          },
+          {
+            "question_id": "Q40",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design High-Performing Architectures",
+            "services": "Global Accelerator",
+            "prompt_preview": "A global SaaS application serves users across continents over TCP/UDP from ALBs in th..."
+          },
+          {
+            "question_id": "Q41",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "RDS, Read Replica, RDS Proxy",
+            "prompt_preview": "A serverless AWS Lambda application opens thousands of simultaneous connections to Am..."
+          },
+          {
+            "question_id": "Q42",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "S3, Transfer Acceleration",
+            "prompt_preview": "Distributed field offices in Asia and South America regularly upload multi-gigabyte v..."
+          },
+          {
+            "question_id": "Q43",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "EC2, Placement Groups",
+            "prompt_preview": "An HPC simulation workload requires thousands of tightly coupled EC2 instances to com..."
+          },
+          {
+            "question_id": "Q44",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "EBS, st1, gp3, io2",
+            "prompt_preview": "A mission-critical database on EC2 requires sustained 40,000 IOPS and 99.999% durabil..."
+          },
+          {
+            "question_id": "Q45",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "Kinesis, Firehose, Streaming",
+            "prompt_preview": "IoT sensors emit 50,000 JSON events per second. The company wants to ingest, transfor..."
+          },
+          {
+            "question_id": "Q46",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design High-Performing Architectures",
+            "services": "CloudFront, Caching",
+            "prompt_preview": "A news website hosted on EC2 sees repeated spikes of identical requests for breaking-..."
+          },
+          {
+            "question_id": "Q47",
+            "status": "Unanswered",
+            "difficulty": "Hard",
+            "domain": "Design High-Performing Architectures",
+            "services": "DynamoDB, GSI, Partition Key",
+            "prompt_preview": "A DynamoDB table uses `user_id` as its partition key and `order_date` as its sort key..."
+          },
+          {
+            "question_id": "Q48",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "Athena, Partitioning, Parquet",
+            "prompt_preview": "Data analysts run ad-hoc SQL queries using Amazon Athena over 20 TB of raw CSV logs s..."
+          },
+          {
+            "question_id": "Q49",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "EFS, Performance Modes",
+            "prompt_preview": "An EC2 fleet runs a high-throughput media rendering workload that experiences intermi..."
+          },
+          {
+            "question_id": "Q50",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "Redshift, Data Warehouse",
+            "prompt_preview": "An enterprise needs a petabyte-scale cloud data warehouse for complex SQL joins and B..."
+          },
+          {
+            "question_id": "Q51",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design High-Performing Architectures",
+            "services": "Lambda, Provisioned Concurrency",
+            "prompt_preview": "A customer-facing REST API powered by AWS Lambda experiences noticeable cold-start la..."
+          },
+          {
+            "question_id": "Q52",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design High-Performing Architectures",
+            "services": "CloudFront, Edge@Lambda",
+            "prompt_preview": "A web application needs to run lightweight URL redirects and inspect HTTP security he..."
+          },
+          {
+            "question_id": "Q53",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "S3, Intelligent-Tiering",
+            "prompt_preview": "A data lake stores millions of objects with unknown and unpredictable access patterns..."
+          },
+          {
+            "question_id": "Q54",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "EC2, Spot Instances",
+            "prompt_preview": "A fault-tolerant batch image-processing workload runs on EC2 every night. Individual..."
+          },
+          {
+            "question_id": "Q55",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "Savings Plans, Compute",
+            "prompt_preview": "A company has steady-state compute usage across EC2, AWS Fargate, and AWS Lambda, and..."
+          },
+          {
+            "question_id": "Q56",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "S3, Lifecycle, Glacier",
+            "prompt_preview": "Compliance requires retaining application logs in S3 for 7 years. Logs are actively q..."
+          },
+          {
+            "question_id": "Q57",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "S3, One Zone-IA",
+            "prompt_preview": "A media company stores easily reproducible video thumbnails in Amazon S3 that are acc..."
+          },
+          {
+            "question_id": "Q58",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "Aurora Serverless v2",
+            "prompt_preview": "A development/staging PostgreSQL database sees heavy traffic for 2 hours during autom..."
+          },
+          {
+            "question_id": "Q59",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "AWS Budgets, Cost Control",
+            "prompt_preview": "A startup wants to receive an email and Slack alert automatically whenever monthly AW..."
+          },
+          {
+            "question_id": "Q60",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "Compute Optimizer, Rightsizing",
+            "prompt_preview": "After a lift-and-shift migration, the cloud team notices many EC2 instances, EBS volu..."
+          },
+          {
+            "question_id": "Q61",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "EBS, gp2 to gp3",
+            "prompt_preview": "An organization has hundreds of EBS gp2 volumes sized at 500 GB each and wants to red..."
+          },
+          {
+            "question_id": "Q62",
+            "status": "Unanswered",
+            "difficulty": "Easy",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "DynamoDB, On-Demand vs Provisioned",
+            "prompt_preview": "A brand-new mobile app has unpredictable, spiky traffic with long quiet periods and o..."
+          },
+          {
+            "question_id": "Q63",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "S3, VPC Gateway Endpoint, Cost",
+            "prompt_preview": "A billing review reveals massive NAT Gateway data processing charges each month. VPC..."
+          },
+          {
+            "question_id": "Q64",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "Lambda, Graviton2, Arm64",
+            "prompt_preview": "A Python-based AWS Lambda ETL pipeline runs millions of times per day on x86_64 archi..."
+          },
+          {
+            "question_id": "Q65",
+            "status": "Unanswered",
+            "difficulty": "Medium",
+            "domain": "Design Cost-Optimized Architectures",
+            "services": "ECS, Fargate Spot",
+            "prompt_preview": "A stateless containerized video-transcoding pipeline runs on AWS Fargate and tolerate..."
+          }
+        ],
+        "rowCount": 65,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 7,
+        "colSpan": 2,
+        "rowSpan": 2
+      },
+      "description": "Searchable list of all 65 SAA-C03 questions. Click any row to load it."
+    },
+    {
+      "id": "saa-active-question",
+      "title": "Active Question & Explanation",
+      "type": "table",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_full(question_id, domain, difficulty, services, scenario, option_a, option_b, option_c, option_d, correct_option, explanation) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'IAM, Cross-Account', 'A company needs to grant an external auditing team temporary, read-only access to its AWS account without creating long-term IAM access keys. What is the most secure approach?', 'Create an S3 bucket with public read access and export billing reports daily.', 'Create an IAM user with ReadOnlyAccess and share the access keys securely.', 'Create an IAM role with ReadOnlyAccess and a trust policy specifying the auditor''s AWS account ID and an External ID.', 'Share the root user credentials with MFA enabled via a secrets vault.', 'C', 'IAM roles with cross-account trust policies and an External ID provide temporary STS credentials without long-term keys and mitigate the confused deputy problem.'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'AWS Organizations, SCP', 'An enterprise uses AWS Organizations with multiple member accounts. The security team must prevent all member accounts\u2014including account root users\u2014from disabling AWS CloudTrail in any Region. What should the team do?', 'Enable AWS Config rules to auto-remediate stopped trails only in us-east-1.', 'Attach an IAM policy denying cloudtrail:StopLogging to every IAM group.', 'Attach a Service Control Policy (SCP) denying cloudtrail:StopLogging to the organization root or target OUs.', 'Create a VPC endpoint policy blocking CloudTrail API traffic.', 'C', 'SCPs set the maximum available permissions for all IAM principals in member accounts, including the member account root user, making them ideal for org-wide guardrails.'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'S3, CloudFront, OAC', 'A web application serves private static assets from an Amazon S3 bucket through Amazon CloudFront. Users must only access the files via CloudFront and never directly through the S3 URL. Which configuration meets this requirement?', 'Configure CloudFront Origin Access Control (OAC), block public access on S3, and update the bucket policy to allow only the CloudFront distribution.', 'Attach an IAM instance profile to the CloudFront distribution.', 'Enable S3 static website hosting and whitelist CloudFront edge IP ranges in a NACL.', 'Make the S3 bucket public-read and use signed cookies for direct S3 URLs.', 'A', 'Origin Access Control (OAC) restricts S3 access strictly to the specified CloudFront distribution while keeping S3 Block Public Access enabled.'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'KMS, RDS, Encryption', 'A solutions architect must encrypt an existing unencrypted Amazon RDS for PostgreSQL database instance in place with minimal effort and enforce AWS KMS encryption. Which steps are required?', 'Turn on Transparent Data Encryption (TDE) via a DB parameter group without downtime.', 'Take a snapshot of the DB instance, copy the snapshot with KMS encryption enabled, and restore a new RDS instance from the encrypted snapshot.', 'Attach a KMS key to the RDS security group.', 'Enable the ''Encrypt at rest'' toggle directly on the running RDS instance.', 'B', 'RDS instances cannot be encrypted in place after creation. You must snapshot the instance, copy the snapshot with encryption enabled, and restore a new instance.'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'Secrets Manager, RDS', 'An application running on Amazon EC2 needs database credentials for Amazon RDS and requires automatic credential rotation every 30 days with zero manual intervention. Which AWS service should be used?', 'AWS Secrets Manager with automatic rotation enabled.', 'AWS Systems Manager Parameter Store Standard tier.', 'AWS KMS data key stored in an environment variable.', 'Encrypted EC2 user data script stored in launch templates.', 'A', 'AWS Secrets Manager provides built-in automatic secret rotation for Amazon RDS, Redshift, and DocumentDB using Lambda rotation functions.'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'VPC, Security Group, NACL', 'An EC2 instance in a public subnet is unreachable on HTTPS (443). The Security Group allows inbound TCP 443 from 0.0.0.0/0 and all outbound traffic. The subnet NACL allows inbound TCP 443 from 0.0.0.0/0 and denies all other inbound traffic, while allowing outbound ephemeral ports (1024-65535). Why might outbound calls to a third-party HTTPS API from the instance fail?', 'NACLs are stateless, so return traffic from the external API on ephemeral ports (1024-65535) is blocked by the inbound NACL deny rule.', 'Security Groups are stateless and require explicit inbound ephemeral rules.', 'Public subnets cannot send outbound traffic without a NAT Gateway.', 'HTTPS uses UDP 443 rather than TCP 443.', 'A', 'Because NACLs are stateless, return packets on ephemeral ports (1024-65535) must be explicitly allowed in the inbound NACL rules.'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'VPC Endpoints, PrivateLink', 'EC2 instances inside private subnets with no internet access must upload large files to Amazon S3 without traversing the public internet or incurring NAT Gateway data processing charges. What should you deploy?', 'An Internet Gateway attached to the private subnet.', 'An AWS Direct Connect VIF purely for internal S3 calls.', 'A VPC Interface Endpoint for S3 routed through a NAT Gateway.', 'A VPC Gateway Endpoint for Amazon S3 with routes added to the private subnet route tables.', 'D', 'VPC Gateway Endpoints for S3 (and DynamoDB) are free, keep traffic on the AWS private network, and avoid NAT Gateway data charges.'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'WAF, CloudFront, ALB', 'A public e-commerce site behind CloudFront and an ALB is experiencing SQL injection attempts and automated bot scraping from specific IP ranges. Which AWS service should be added to block these Layer 7 attacks?', 'VPC Flow Logs with NACL rules', 'Amazon GuardDuty', 'AWS Shield Standard', 'AWS WAF with managed SQLi rules and IP set/rate-based rules associated with CloudFront', 'D', 'AWS WAF inspects HTTP/HTTPS Layer 7 requests and blocks SQL injection, XSS, bad IPs, and excessive request rates at CloudFront or ALB.'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'GuardDuty, Threat Detection', 'A company wants continuous, intelligent threat detection that analyzes CloudTrail events, VPC Flow Logs, and DNS logs to identify compromised EC2 instances and unusual API calls without deploying agents. Which service meets this need?', 'Amazon GuardDuty', 'Amazon Macie', 'Amazon Inspector', 'AWS Trusted Advisor', 'A', 'Amazon GuardDuty uses machine learning and threat intelligence over CloudTrail, VPC Flow Logs, and DNS logs with zero agents required.'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'Macie, S3, PII', 'A healthcare startup stores millions of documents in Amazon S3 and needs to automatically discover and classify sensitive PII and PHI data such as SSNs and credit card numbers. Which service should be enabled?', 'Amazon Inspector', 'AWS Certificate Manager', 'Amazon Macie', 'AWS Security Hub', 'C', 'Amazon Macie uses ML and pattern matching to automatically discover, classify, and alert on sensitive data (PII) stored in Amazon S3.'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'S3 Object Lock, Compliance', 'A financial firm must retain audit logs in Amazon S3 for 7 years such that no user\u2014not even the AWS account root user\u2014can delete or overwrite objects before the retention period expires. What should be configured?', 'S3 Lifecycle rule moving objects to Glacier Deep Archive.', 'S3 Object Lock in Compliance mode with a 7-year retention period.', 'S3 Object Lock in Governance mode with MFA Delete.', 'S3 Versioning with an IAM deny policy.', 'B', 'S3 Object Lock in Compliance mode enforces WORM (Write-Once-Read-Many) where even the root user cannot delete objects or shorten the retention period.'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'KMS, Envelope Encryption', 'A company needs to encrypt 50 MB documents locally inside an application before uploading them to Amazon S3 using AWS KMS keys. Why is calling kms:Encrypt directly on the 50 MB file failing, and what is the correct solution?', 'Switch to AWS ACM to generate a symmetric AES key.', 'KMS requires FIPS endpoints for files larger than 10 MB.', 'KMS only encrypts 4 KB of data per call; use kms:GenerateDataKey to perform envelope encryption with a local data key.', 'KMS cannot encrypt binary files; convert them to base64 first.', 'C', 'AWS KMS Encrypt API has a 4 KB payload limit. For larger payloads, use envelope encryption via GenerateDataKey, encrypting the data locally and storing the encrypted data key alongside it.'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'Cognito, Serverless Auth', 'A mobile application needs user sign-up, sign-in, MFA, and social identity federation (Google/Apple) to authenticate users before invoking an Amazon API Gateway REST API. Which AWS service provides this with minimal operational overhead?', 'AWS WAF token challenge', 'Amazon Cognito User Pools integrated as an API Gateway authorizer', 'AWS Directory Service Simple AD', 'AWS IAM Identity Center', 'B', 'Amazon Cognito User Pools handle consumer sign-up, sign-in, MFA, and social federation, issuing JWTs that API Gateway validates natively.'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'Systems Manager, Session Manager', 'A security policy forbids opening SSH port 22 or RDP port 3389 on EC2 instances and prohibits bastion hosts. Administrators still need interactive shell access with full session auditing in CloudTrail/S3. What should be used?', 'A dedicated NAT instance running OpenSSH', 'AWS VPN Client connected to public IPs on port 22', 'AWS Systems Manager Session Manager with IAM permissions and VPC endpoints', 'EC2 Instance Connect over an Internet Gateway', 'C', 'SSM Session Manager grants audited, browser or CLI shell access without inbound ports, SSH keys, or bastion hosts.'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'PrivateLink, Cross-Account', 'A SaaS provider hosts a service behind a Network Load Balancer in VPC A. Customers in hundreds of separate AWS accounts (some with overlapping CIDR blocks) must privately consume the service without VPC peering or internet exposure. What should the provider implement?', 'Public ALB with IP allowlisting', 'Transit Gateway shared via AWS RAM', 'AWS PrivateLink (VPC Endpoint Service backed by the NLB)', 'VPC Peering mesh across all customer accounts', 'C', 'AWS PrivateLink supports unidirectional private access across accounts and works cleanly even when consumer and provider VPC CIDRs overlap.'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'ACM, TLS, CloudFront', 'A company wants to use a custom domain with SSL/TLS on Amazon CloudFront using a free, automatically renewed certificate from AWS Certificate Manager (ACM). In which Region must the ACM certificate be requested?', 'us-east-1 (N. Virginia)', 'eu-west-1 (Ireland)', 'Any Region where CloudFront edge locations exist', 'The same Region as the S3 origin bucket', 'A', 'CloudFront requires ACM certificates to be provisioned specifically in the us-east-1 Region.'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'IAM, Permission Boundary', 'Developers need to create IAM roles for their own Lambda functions, but security wants to ensure developers cannot create roles with more permissions than a specific ceiling\u2014even if they attach AdministratorAccess. Which IAM feature enforces this?', 'Resource-based S3 bucket policy', 'IAM Inline Policy', 'IAM Access Analyzer', 'IAM Permissions Boundary attached to created roles', 'D', 'An IAM Permissions Boundary defines the maximum permissions an identity-based policy can grant to an IAM user or role, preventing privilege escalation.'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'Inspector, Vulnerability Scanning', 'An organization runs EC2 instances and container images in Amazon ECR. They want automated, continuous scanning for OS package vulnerabilities (CVEs) and unintended network exposure. Which service provides this?', 'AWS Config', 'Amazon Inspector', 'AWS Artifact', 'Amazon GuardDuty', 'B', 'Amazon Inspector automatically and continuously scans EC2 workloads, ECR container images, and Lambda functions for software vulnerabilities and network exposure.'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'S3, KMS, Cross-Account Copy', 'Account A stores objects in an S3 bucket encrypted with a Customer Managed KMS key (CMK). Account B needs to read these objects. Even after Account A grants s3:GetObject in the bucket policy, Account B receives AccessDenied. What is missing?', 'The KMS key policy in Account A must allow Account B kms:Decrypt (and IAM policy in Account B must grant both s3:GetObject and kms:Decrypt).', 'Account B needs an S3 Gateway Endpoint in us-east-1.', 'The bucket must be changed to SSE-S3 first.', 'S3 Transfer Acceleration must be enabled.', 'A', 'Reading objects encrypted with a CMK across accounts requires permissions in BOTH the S3 bucket policy AND the KMS key policy (plus IAM permissions in Account B).'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'Shield Advanced, DDoS', 'A high-profile financial platform requires 24/7 access to the AWS DDoS Response Team (DRT/SRT) and financial cost protection against scaling charges incurred during a DDoS attack. Which service should they subscribe to?', 'AWS GuardDuty Extended', 'AWS Shield Standard', 'AWS Shield Advanced', 'AWS Firewall Manager only', 'C', 'AWS Shield Advanced includes 24/7 SRT access, enhanced DDoS detection/mitigation, and cost protection credits for scale-out events during an attack.'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'RDS, Multi-AZ', 'A production e-commerce database runs on Amazon RDS for MySQL. The team needs automatic failover with minimal downtime (under 60\u2013120 seconds) and synchronous replication if an Availability Zone fails. What should they enable?', 'RDS Multi-AZ DB instance deployment', 'RDS Read Replica in the same Availability Zone', 'RDS Cross-Region Read Replica', 'Automated daily RDS snapshots', 'A', 'RDS Multi-AZ uses synchronous replication to a standby in another AZ with automatic DNS failover for high availability.'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'SQS, Decoupling, DLQ', 'A microservices order-processing system occasionally fails to parse malformed order messages, causing workers to retry them endlessly and block valid orders. What is the best architectural fix?', 'Increase the SQS queue retention period to 14 days.', 'Decrease the SQS visibility timeout to 0 seconds.', 'Configure an SQS Dead-Letter Queue (DLQ) with a redrive policy setting maxReceiveCount to move poison messages after a few retries.', 'Replace SQS with an Application Load Balancer.', 'C', 'A Dead-Letter Queue isolates unprocessable ''poison'' messages after maxReceiveCount attempts so healthy workers keep processing valid messages.'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'SNS, SQS, Fan-out', 'When a user uploads an invoice PDF to S3, three independent downstream workflows must run simultaneously: OCR extraction, fraud checks, and archival notification. How should you design a loosely coupled fan-out architecture?', 'Have S3 trigger a single Lambda that calls all three systems sequentially.', 'Use Amazon Kinesis Video Streams to broadcast the PDF.', 'Create three identical S3 buckets and replicate the PDF.', 'Publish S3 event notifications to an Amazon SNS topic subscribed by three separate Amazon SQS queues (one per workflow).', 'D', 'The SNS-to-SQS fan-out pattern delivers every event concurrently to independent, buffered queues so one slow or failing consumer never impacts others.'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'Route 53, Failover', 'A company runs an active primary web stack in us-east-1 and a passive disaster recovery stack in eu-west-1. DNS should route all traffic to us-east-1 normally, and automatically fail over to eu-west-1 when the primary becomes unhealthy. Which Route 53 routing policy fits?', 'Geolocation routing', 'Multivalue answer routing', 'Failover routing with Route 53 health checks', 'Weighted routing (90/10)', 'C', 'Active-passive failover uses Route 53 Failover routing paired with health checks on the primary resource.'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'Aurora Global Database, DR', 'A global banking app requires cross-Region disaster recovery with an RPO under 1 second and RTO under 1 minute for its PostgreSQL-compatible database. Which AWS database option satisfies this?', 'Amazon Aurora Global Database', 'RDS for PostgreSQL Multi-AZ', 'Scheduled hourly RDS snapshots copied across Regions', 'Self-managed PostgreSQL on EC2 with EBS snapshots', 'A', 'Aurora Global Database uses storage-based asynchronous replication across Regions with typical lag under 1 second (RPO) and promotes a secondary Region in under 1 minute (RTO).'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, ELB, Health Checks', 'An Auto Scaling group behind an Application Load Balancer is not replacing EC2 instances whose web server crashed (returning HTTP 500), because the EC2 status check still reports OK. What should you change?', 'Increase the cooldown period to 900 seconds.', 'Add a scheduled scaling action every 5 minutes.', 'Enable termination protection on the instances.', 'Change the Auto Scaling group health check type from EC2 to ELB.', 'D', 'Switching the ASG health check type to ELB makes Auto Scaling terminate and replace instances that fail ALB application-level HTTP health checks.'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'DR Strategies, Pilot Light', 'A company requires a cost-effective DR strategy for a critical web app with an RTO and RPO of about 10\u201315 minutes. They want core database replicas running continuously in the DR Region, while compute servers remain stopped/minimal until failover. Which DR pattern is this?', 'Backup and Restore', 'Cold Storage Archive', 'Pilot Light', 'Multi-site Active-Active', 'C', 'Pilot Light keeps minimal critical data/database components live in the DR Region while compute is scaled up only during a disaster event.'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'EFS, Multi-AZ, Shared Storage', 'Multiple Linux EC2 instances across three Availability Zones need simultaneous read/write POSIX file system access to shared configuration and user uploads. Which storage service should be used?', 'EC2 Instance Store', 'Amazon EFS', 'Amazon EBS io2 volume', 'Amazon S3 Glacier Instant Retrieval', 'B', 'Amazon EFS is a serverless, elastic, Multi-AZ NFS file system that can be concurrently mounted by thousands of Linux EC2 instances.'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'ALB, NLB, GWLB', 'A fintech company exposes a high-frequency TCP trading API that requires static IP addresses per AZ, sub-millisecond latency, and handling millions of requests per second with sudden spikes. Which load balancer should they choose?', 'Classic Load Balancer (CLB)', 'Gateway Load Balancer (GWLB)', 'Network Load Balancer (NLB)', 'Application Load Balancer (ALB)', 'C', 'NLB operates at Layer 4 (TCP/UDP/TLS), provides static IPs/Elastic IPs per AZ, ultra-low latency, and handles millions of RPS with volatile spikes.'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'S3, CRR, Versioning', 'An enterprise must automatically replicate every newly uploaded object in an S3 bucket in us-west-2 to a backup bucket in eu-central-1 for regulatory resilience. What prerequisite must be enabled on both buckets?', 'S3 Requester Pays', 'S3 Versioning', 'S3 Intelligent-Tiering', 'S3 Transfer Acceleration', 'B', 'S3 Cross-Region Replication (CRR) requires S3 Versioning to be enabled on both the source and destination buckets.'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'Step Functions, Orchestration', 'A multi-step payment workflow requires conditional branching, parallel execution, automatic retries with exponential backoff, and compensating rollback transactions if a downstream step fails. What is the best AWS service?', 'AWS Step Functions', 'Amazon SQS FIFO queue only', 'Amazon CloudWatch Events', 'AWS Batch', 'A', 'AWS Step Functions provides serverless state-machine orchestration with retries, branching, parallel states, and Saga-pattern compensation.'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'SQS, FIFO, Ordering', 'A banking ledger application requires messages to be processed strictly in the exact order sent and guaranteed to be processed exactly once without duplicates. Which queue configuration should be used?', 'Amazon EventBridge default bus', 'SQS Standard queue with dead-letter queue', 'SNS Standard topic with email subscription', 'SQS FIFO queue with MessageGroupId and deduplication', 'D', 'SQS FIFO queues guarantee first-in, first-out ordering within a MessageGroupId and exactly-once processing within the 5-minute deduplication window.'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'NAT Gateway, Multi-AZ', 'Private EC2 instances in two Availability Zones share a single NAT Gateway located in AZ-A to reach external APIs. How should you eliminate the single point of failure?', 'Double the bandwidth allocation on the AZ-A NAT Gateway.', 'Deploy one NAT Gateway in a public subnet in each Availability Zone and update each AZ''s private route table to use its local NAT Gateway.', 'Enable Cross-Zone Load Balancing on the NAT Gateway.', 'Attach an Internet Gateway to the private route table.', 'B', 'NAT Gateways are zonal resources. Deploying one NAT Gateway per AZ ensures AZ-independence and also avoids cross-AZ data transfer costs.'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'VPC, Transit Gateway', 'A large enterprise needs to connect 40 VPCs across multiple accounts to on-premises data centers over AWS Direct Connect and VPN without managing hundreds of mesh VPC peering connections. Which service simplifies this hub-and-spoke topology?', 'VPC Endpoint Services only', 'ClassicLink', 'NAT Gateway peering', 'AWS Transit Gateway', 'D', 'AWS Transit Gateway acts as a regional hub-and-spoke router connecting thousands of VPCs and on-premises networks with centralized route tables.'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'FSx for Windows, SMB', 'A Windows-based ERP cluster across multiple AZs requires a fully managed, Active Directory-integrated SMB file share with DFS replication and shadow copies. Which storage service fits best?', 'Amazon S3 File Gateway only', 'Amazon EBS gp3 multi-attach', 'Amazon EFS', 'Amazon FSx for Windows File Server (Multi-AZ)', 'D', 'Amazon FSx for Windows File Server provides native SMB, Windows NTFS ACLs, AD integration, and Multi-AZ HA.'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, Lifecycle Hooks', 'Before an EC2 instance is terminated by an Auto Scaling scale-in event, the application must upload local diagnostic logs to S3 (taking ~3 minutes). How do you ensure termination waits for the upload?', 'Disable scale-in completely on the ASG.', 'Set the ASG health check grace period to 300 seconds.', 'Add an Auto Scaling terminating lifecycle hook that pauses termination while a script/Lambda uploads logs and calls complete-lifecycle-action.', 'Increase the ALB deregistration delay to 1 hour.', 'C', 'Lifecycle hooks transition instances into Terminating:Wait so custom cleanup/log-upload jobs can finish before instance termination completes.'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'Elastic Beanstalk, Rolling', 'A team deploys updates to a stateless web application on AWS Elastic Beanstalk and wants zero downtime while retaining the ability to roll back instantaneously by simply switching the DNS/CNAME to the previous version. Which deployment method is best?', 'Manual EC2 snapshot restore', 'Blue/Green deployment (swap environment URLs)', 'In-place single-instance restart', 'All at once', 'B', 'Blue/Green deployment spins up the new version in a parallel environment and swaps environment URLs, giving zero downtime and instant rollback.'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'ElastiCache, Redis', 'A leaderboard gaming application experiences high read latency from RDS MySQL for top-100 player rankings and session tokens. The solution must support sorted sets, replication, and Multi-AZ failover. Which service should be added?', 'Amazon ElastiCache for Redis', 'Amazon RDS Read Replica in another Region', 'Amazon ElastiCache for Memcached', 'Amazon S3 Standard', 'A', 'ElastiCache for Redis supports rich data structures like sorted sets (ideal for leaderboards), persistence, replication, and Multi-AZ auto-failover.'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'DynamoDB, DAX', 'An e-commerce product catalog stored in Amazon DynamoDB receives heavy read traffic requiring microsecond response times with minimal application code changes. What should you deploy?', 'Amazon Redshift materialized views', 'S3 Select over exported JSON files', 'DynamoDB Global Tables', 'Amazon DynamoDB Accelerator (DAX)', 'D', 'DAX is a fully managed, DynamoDB-compatible in-memory cache that reduces read latencies from milliseconds to microseconds with minimal code change.'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'Global Accelerator', 'A global SaaS application serves users across continents over TCP/UDP from ALBs in three Regions. Users far from the Regions experience jitter and inconsistent latency over the public internet. Which service routes users over the AWS global backbone to the nearest healthy endpoint using two static anycast IPs?', 'Amazon CloudFront', 'VPC Peering', 'Amazon Route 53 simple routing', 'AWS Global Accelerator', 'D', 'AWS Global Accelerator uses two static anycast IPs and the AWS backbone network to optimize TCP/UDP traffic with fast regional failover.'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'RDS, Read Replica, RDS Proxy', 'A serverless AWS Lambda application opens thousands of simultaneous connections to Amazon RDS for PostgreSQL during traffic spikes, exhausting database memory and failing connections. What should be placed in front of RDS?', 'Amazon RDS Proxy', 'An Application Load Balancer', 'Amazon ElastiCache for Memcached', 'AWS Direct Connect', 'A', 'Amazon RDS Proxy pools and shares database connections, reducing connection overhead and failover time for serverless Lambda workloads.'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'S3, Transfer Acceleration', 'Distributed field offices in Asia and South America regularly upload multi-gigabyte video files to an S3 bucket in us-east-1 and experience slow transfers over long-haul internet links. What feature speeds up these uploads with minimal changes?', 'Amazon S3 Transfer Acceleration combined with multipart upload', 'S3 Cross-Region Replication', 'S3 Glacier Instant Retrieval', 'Amazon EFS Bursting mode', 'A', 'S3 Transfer Acceleration routes uploads through the nearest CloudFront edge location over the AWS backbone; multipart upload parallelizes large files.'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'EC2, Placement Groups', 'An HPC simulation workload requires thousands of tightly coupled EC2 instances to communicate with ultra-low latency and maximum single-flow network throughput inside a single Availability Zone. Which placement group strategy should be used?', 'Cluster placement group', 'Spread placement group', 'Partition placement group', 'Dedicated Host only', 'A', 'A Cluster placement group packs instances close together inside a single AZ for low-latency, high-bandwidth node-to-node networking.'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'EBS, st1, gp3, io2', 'A mission-critical database on EC2 requires sustained 40,000 IOPS and 99.999% durability with sub-millisecond latency. Which EBS volume type should be selected?', 'General Purpose SSD (gp2)', 'Provisioned IOPS SSD (io2 Block Express)', 'Throughput Optimized HDD (st1)', 'Cold HDD (sc1)', 'B', 'EBS io2 / io2 Block Express delivers up to 99.999% durability and high, consistent provisioned IOPS (far exceeding gp2/gp3/HDD limits).'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'Kinesis, Firehose, Streaming', 'IoT sensors emit 50,000 JSON events per second. The company wants to ingest, transform records via Lambda, convert them to Apache Parquet, and write them to Amazon S3 with zero server management. Which service fits best?', 'Amazon RDS PostgreSQL', 'Amazon Data Firehose (Kinesis Data Firehose)', 'AWS Glue manual batch jobs every hour', 'Amazon SQS FIFO', 'B', 'Amazon Data Firehose is serverless, scales automatically, transforms records via Lambda, converts to Parquet/ORC, and delivers straight to S3.'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Caching', 'A news website hosted on EC2 sees repeated spikes of identical requests for breaking-news articles and images, overwhelming its origin servers. What is the fastest way to offload read traffic and reduce latency globally?', 'Place Amazon CloudFront in front of the origin with appropriate TTL cache behaviors.', 'Increase EBS volume size on the EC2 instances.', 'Enable VPC Flow Logs.', 'Migrate the site to AWS Snowball Edge.', 'A', 'CloudFront caches static and dynamic content at edge locations worldwide, slashing origin load and user latency.'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'DynamoDB, GSI, Partition Key', 'A DynamoDB table uses `user_id` as its partition key and `order_date` as its sort key. A new analytics feature must frequently query orders by `status` and `total_amount` without doing expensive table scans. What should you add?', 'Create a Local Secondary Index (LSI) after the table already exists.', 'Create a Global Secondary Index (GSI) with `status` as the partition key and `total_amount` as the sort key.', 'Enable Point-in-Time Recovery (PITR).', 'Enable DynamoDB Streams only.', 'B', 'GSIs can be added to an existing DynamoDB table and define a completely different partition and sort key for efficient queries.'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'Athena, Partitioning, Parquet', 'Data analysts run ad-hoc SQL queries using Amazon Athena over 20 TB of raw CSV logs stored in S3. Queries are slow and expensive. What combination delivers the largest performance boost and cost reduction?', 'Convert the CSV data to columnar Apache Parquet with compression and partition it by date/region.', 'Store all logs inside a single uncompressed CSV file.', 'Run Athena queries from an EC2 t3.nano instance.', 'Move the CSV files to S3 Glacier Deep Archive.', 'A', 'Columnar formats (Parquet/ORC) plus compression and S3 partitioning drastically reduce the bytes scanned by Athena, improving speed and lowering cost.'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'EFS, Performance Modes', 'An EC2 fleet runs a high-throughput media rendering workload that experiences intermittent spikes requiring much higher throughput than the file system''s stored data size normally provides in Bursting mode. What should you configure on EFS?', 'Create a placement group for EFS.', 'Mount the EFS volume using NFSv3 instead of NFSv4.1.', 'Switch to S3 One Zone-IA.', 'Configure Amazon EFS Provisioned Throughput (or Elastic Throughput) mode.', 'D', 'EFS Provisioned/Elastic Throughput decouples throughput from stored data size, avoiding burst-credit exhaustion.'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'Redshift, Data Warehouse', 'An enterprise needs a petabyte-scale cloud data warehouse for complex SQL joins and BI dashboards, plus the ability to query exabytes of open-format data directly in Amazon S3 without loading it first. Which solution works best?', 'Amazon DynamoDB with DAX', 'Amazon Redshift with Redshift Spectrum', 'Amazon RDS Read Replicas', 'Amazon ElastiCache for Redis', 'B', 'Amazon Redshift provides MPP data warehousing and Redshift Spectrum runs SQL queries directly against S3 datasets in Parquet/CSV/JSON.'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'Lambda, Provisioned Concurrency', 'A customer-facing REST API powered by AWS Lambda experiences noticeable cold-start latency spikes after idle periods. The business requires consistent sub-100ms response times during business hours. What should be configured?', 'Increase Lambda timeout to 15 minutes.', 'Enable Lambda Provisioned Concurrency scheduled during business hours.', 'Move the Lambda function outside the VPC only.', 'Switch the Lambda trigger to SQS.', 'B', 'Provisioned Concurrency keeps execution environments pre-initialized and warm, eliminating cold-start latency spikes.'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Edge@Lambda', 'A web application needs to run lightweight URL redirects and inspect HTTP security headers at edge locations closest to users in under 1 ms before requests reach CloudFront cache. Which feature fits?', 'CloudFront Functions', 'AWS Batch', 'Amazon EMR', 'AWS Glue', 'A', 'CloudFront Functions execute lightweight JavaScript at edge locations with sub-millisecond startup for header manipulation, redirects, and token checks.'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Intelligent-Tiering', 'A data lake stores millions of objects with unknown and unpredictable access patterns that shift frequently over time. The team wants automatic storage cost savings with zero retrieval fees and no operational overhead. Which S3 storage class is best?', 'S3 One Zone-IA', 'S3 Glacier Flexible Retrieval', 'S3 Standard-IA', 'S3 Intelligent-Tiering', 'D', 'S3 Intelligent-Tiering automatically moves objects between frequent and infrequent access tiers based on changing access patterns with no retrieval fees.'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'EC2, Spot Instances', 'A fault-tolerant batch image-processing workload runs on EC2 every night. Individual jobs can be checkpointed and restarted if interrupted. Which EC2 purchasing option delivers up to 90% cost savings?', 'On-Demand Capacity Reservations', 'Standard Reserved Instances', 'Dedicated Hosts', 'Amazon EC2 Spot Instances', 'D', 'Spot Instances offer up to 90% discounts over On-Demand pricing and are ideal for stateless, interruptible, or checkpointed batch workloads.'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'Savings Plans, Compute', 'A company has steady-state compute usage across EC2, AWS Fargate, and AWS Lambda, and expects to modernize instances from m5 to c7g and shift more workloads to containers over the next 3 years. Which discount model offers the best flexibility and savings?', 'Compute Savings Plans', 'EC2 Instance Savings Plans', 'On-Demand Instances with auto-stop', 'Spot Fleet only', 'A', 'Compute Savings Plans automatically apply across EC2 (any family/size/OS/Region), AWS Fargate, and AWS Lambda in exchange for a 1- or 3-year $/hr commitment.'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Lifecycle, Glacier', 'Compliance requires retaining application logs in S3 for 7 years. Logs are actively queried for 30 days, occasionally accessed for 60 days, and almost never touched afterward (12-hour restore time is acceptable). What is the most cost-effective lifecycle policy?', 'S3 Standard (30 days) \u2192 S3 Standard-IA (60 days) \u2192 S3 Glacier Deep Archive (remaining 7 years).', 'Keep all logs in S3 Standard for 7 years.', 'S3 Standard (30 days) \u2192 S3 Express One Zone.', 'Copy logs to EBS sc1 volumes attached to a stopped EC2.', 'A', 'Glacier Deep Archive is the lowest-cost S3 storage class, ideal for long-term compliance archives where a 12-hour restore SLA is acceptable.'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'S3, One Zone-IA', 'A media company stores easily reproducible video thumbnails in Amazon S3 that are accessed infrequently and can be regenerated from master videos if an AZ is lost. Which storage class minimizes cost?', 'S3 One Zone-IA', 'S3 Standard', 'S3 Standard-IA', 'S3 Glacier Deep Archive (instant view required)', 'A', 'S3 One Zone-IA costs ~20% less than Standard-IA by storing data in a single AZ, perfect for secondary or easily reproducible infrequent data.'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'Aurora Serverless v2', 'A development/staging PostgreSQL database sees heavy traffic for 2 hours during automated QA runs and sits completely idle at night and on weekends. Which RDS/Aurora option minimizes cost while scaling automatically during spikes?', 'Amazon Redshift ra3 cluster', 'RDS Multi-AZ db.r6g.4xlarge running 24/7', 'Amazon Aurora Serverless v2', 'Self-managed PostgreSQL on Dedicated Host', 'C', 'Aurora Serverless v2 scales database capacity (ACUs) up and down instantaneously in fine-grained increments to match spiky or intermittent workloads.'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'AWS Budgets, Cost Control', 'A startup wants to receive an email and Slack alert automatically whenever monthly AWS spend is forecasted to exceed $1,500\u2014before the overspend actually happens. Which tool should they configure?', 'AWS Budgets with forecasted cost alerts', 'AWS Trusted Advisor Security checks', 'AWS Config timeline', 'Amazon CloudWatch Logs Insights', 'A', 'AWS Budgets supports both actual and forecasted spend threshold alerts integrated with email/SNS notifications.'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'Compute Optimizer, Rightsizing', 'After a lift-and-shift migration, the cloud team notices many EC2 instances, EBS volumes, and Lambda functions are heavily over-provisioned. Which free AWS service uses ML on CloudWatch metrics to give rightsizing recommendations?', 'AWS Compute Optimizer', 'AWS Shield', 'AWS Inspector', 'AWS Artifact', 'A', 'AWS Compute Optimizer analyzes historical CloudWatch utilization metrics with ML to recommend optimal EC2 types, EBS volumes, Lambda memory, and ECS task sizes.'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'EBS, gp2 to gp3', 'An organization has hundreds of EBS gp2 volumes sized at 500 GB each and wants to reduce storage costs by ~20% while decoupling IOPS and throughput from volume size without downtime. What should they do?', 'Take snapshots and rebuild every EC2 instance.', 'Attach instance store volumes instead.', 'Modify the volumes online from gp2 to gp3 using Elastic Volumes.', 'Convert the volumes to io2.', 'C', 'Migrating gp2 to gp3 via Elastic Volumes happens online with zero downtime, typically saves ~20% per GB, and provides 3,000 baseline IOPS independent of size.'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'DynamoDB, On-Demand vs Provisioned', 'A brand-new mobile app has unpredictable, spiky traffic with long quiet periods and occasional sudden viral surges. Which DynamoDB capacity mode avoids paying for idle provisioned capacity and prevents throttling?', 'DAX cluster running 24/7 with zero traffic', 'Reserved capacity commitment for 3 years', 'DynamoDB On-Demand capacity mode', 'Provisioned mode with fixed 10,000 RCU/WCU', 'C', 'DynamoDB On-Demand charges purely per read/write request unit with no capacity planning\u2014ideal for new or unpredictable workloads.'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'S3, VPC Gateway Endpoint, Cost', 'A billing review reveals massive NAT Gateway data processing charges each month. VPC Flow Logs show 90% of outbound traffic from private EC2 instances goes to Amazon S3 and DynamoDB in the same Region. What single change eliminates those charges?', 'Add free VPC Gateway Endpoints for Amazon S3 and DynamoDB to the private route tables.', 'Create an AWS Direct Connect connection.', 'Move EC2 instances to a larger NAT Gateway instance type.', 'Enable S3 Transfer Acceleration.', 'A', 'VPC Gateway Endpoints for S3 and DynamoDB incur zero hourly or per-GB data processing charges, immediately eliminating NAT Gateway fees for that traffic.'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'Lambda, Graviton2, Arm64', 'A Python-based AWS Lambda ETL pipeline runs millions of times per day on x86_64 architecture. The team wants up to 20\u201334% better price-performance with minimal code change. What should they adjust?', 'Disable CloudWatch Logs completely.', 'Move the function into a private subnet behind a NAT Gateway.', 'Migrate the Lambda function architecture from x86_64 to arm64 (AWS Graviton2).', 'Switch Lambda to 10 GB memory unconditionally.', 'C', 'AWS Graviton2 (arm64) Lambda functions deliver significantly better price-performance for interpreted/container workloads like Python, Node.js, and Java.'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'ECS, Fargate Spot', 'A stateless containerized video-transcoding pipeline runs on AWS Fargate and tolerates occasional task interruptions with retry logic. How can the team cut Fargate compute costs by up to 70%?', 'Increase container CPU limits.', 'Use AWS Fargate Spot capacity provider for the ECS service.', 'Run the containers on Dedicated Hosts.', 'Move tasks to EC2 t2.unlimited On-Demand.', 'B', 'AWS Fargate Spot runs interrupt-tolerant ECS tasks on spare capacity at up to 70% discount over standard Fargate pricing.')\n  ) AS t(question_id, domain, difficulty, services, scenario, option_a, option_b, option_c, option_d, correct_option, explanation)\n),\nsel AS (SELECT q.*, a.selected_option, a.is_correct FROM q_full q LEFT JOIN quiz_attempts a ON q.question_id = a.question_id WHERE q.question_id = '{{question_id}}')\nSELECT 1 AS ord, 'Question' AS field, '[' || question_id || '] ' || difficulty || ' | ' || domain || ' (' || services || ')' AS content FROM sel\nUNION ALL SELECT 2, 'Scenario', scenario FROM sel\nUNION ALL SELECT 3, 'A', option_a FROM sel\nUNION ALL SELECT 4, 'B', option_b FROM sel\nUNION ALL SELECT 5, 'C', option_c FROM sel\nUNION ALL SELECT 6, 'D', option_d FROM sel\nUNION ALL SELECT 7, 'Result', CASE WHEN selected_option IS NULL THEN 'Not answered yet \u2014 select A/B/C/D below and submit.' WHEN is_correct THEN 'CORRECT! Your answer: ' || selected_option ELSE 'INCORRECT. You chose ' || selected_option || ' | Correct answer: ' || correct_option END FROM sel\nUNION ALL SELECT 8, 'Explanation', CASE WHEN selected_option IS NULL THEN 'Hidden until you submit your answer.' ELSE explanation END FROM sel\nORDER BY ord",
+      "mapping": {
+        "showSearch": false
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "field",
+            "type": "string"
+          },
+          {
+            "name": "content",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Question",
+            "content": "[Q01] Easy | Design Secure Architectures (IAM, Cross-Account)"
+          },
+          {
+            "field": "Scenario",
+            "content": "A company needs to grant an external auditing team temporary, read-only access to its AWS account without creating long-term IAM access keys. What is the most secure approach?"
+          },
+          {
+            "field": "A",
+            "content": "Create an S3 bucket with public read access and export billing reports daily."
+          },
+          {
+            "field": "B",
+            "content": "Create an IAM user with ReadOnlyAccess and share the access keys securely."
+          },
+          {
+            "field": "C",
+            "content": "Create an IAM role with ReadOnlyAccess and a trust policy specifying the auditor's AWS account ID and an External ID."
+          },
+          {
+            "field": "D",
+            "content": "Share the root user credentials with MFA enabled via a secrets vault."
+          }
+        ],
+        "rowCount": 6,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Displays the selected scenario, options A\u2013D, and post-submission explanation."
+    },
+    {
+      "id": "saa-answer-form",
+      "title": "Submit Your Answer",
+      "type": "form",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nINSERT OR REPLACE INTO quiz_attempts (question_id, selected_option, is_correct, answered_at)\nSELECT\n  q.question_id,\n  UPPER('{{selected_answer}}'),\n  UPPER('{{selected_answer}}') = q.correct_option,\n  CURRENT_TIMESTAMP\nFROM (VALUES\n    ('Q01', 'C'),\n    ('Q02', 'C'),\n    ('Q03', 'A'),\n    ('Q04', 'B'),\n    ('Q05', 'A'),\n    ('Q06', 'A'),\n    ('Q07', 'D'),\n    ('Q08', 'D'),\n    ('Q09', 'A'),\n    ('Q10', 'C'),\n    ('Q11', 'B'),\n    ('Q12', 'C'),\n    ('Q13', 'B'),\n    ('Q14', 'C'),\n    ('Q15', 'C'),\n    ('Q16', 'A'),\n    ('Q17', 'D'),\n    ('Q18', 'B'),\n    ('Q19', 'A'),\n    ('Q20', 'C'),\n    ('Q21', 'A'),\n    ('Q22', 'C'),\n    ('Q23', 'D'),\n    ('Q24', 'C'),\n    ('Q25', 'A'),\n    ('Q26', 'D'),\n    ('Q27', 'C'),\n    ('Q28', 'B'),\n    ('Q29', 'C'),\n    ('Q30', 'B'),\n    ('Q31', 'A'),\n    ('Q32', 'D'),\n    ('Q33', 'B'),\n    ('Q34', 'D'),\n    ('Q35', 'D'),\n    ('Q36', 'C'),\n    ('Q37', 'B'),\n    ('Q38', 'A'),\n    ('Q39', 'D'),\n    ('Q40', 'D'),\n    ('Q41', 'A'),\n    ('Q42', 'A'),\n    ('Q43', 'A'),\n    ('Q44', 'B'),\n    ('Q45', 'B'),\n    ('Q46', 'A'),\n    ('Q47', 'B'),\n    ('Q48', 'A'),\n    ('Q49', 'D'),\n    ('Q50', 'B'),\n    ('Q51', 'B'),\n    ('Q52', 'A'),\n    ('Q53', 'D'),\n    ('Q54', 'D'),\n    ('Q55', 'A'),\n    ('Q56', 'A'),\n    ('Q57', 'A'),\n    ('Q58', 'C'),\n    ('Q59', 'A'),\n    ('Q60', 'A'),\n    ('Q61', 'C'),\n    ('Q62', 'C'),\n    ('Q63', 'A'),\n    ('Q64', 'C'),\n    ('Q65', 'B')\n) AS q(question_id, correct_option)\nWHERE q.question_id = '{{question_id}}'\n  AND UPPER('{{selected_answer}}') IN ('A', 'B', 'C', 'D');",
+      "formConfig": {
+        "mode": "sql_action",
+        "submitLabel": "Submit Answer",
+        "resetLabel": "Clear",
+        "autoRunDashboard": true,
+        "columns": "1",
+        "fields": [
+          {
+            "name": "selected_answer",
+            "label": "Choose Your Answer",
+            "inputType": "radio",
+            "defaultValue": "A",
+            "required": true,
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          }
+        ]
+      },
+      "mapping": {
+        "xField": "",
+        "yFields": []
+      },
+      "layout": {
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 3,
+        "colSpan": 2,
+        "rowSpan": 1
+      },
+      "description": "Records your answer in DuckDB quiz_attempts and refreshes feedback, KPIs, and charts."
+    },
+    {
+      "id": "saa-domain-accuracy",
+      "title": "Accuracy by SAA-C03 Domain",
+      "type": "bar",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_meta(question_id, domain, difficulty, correct_option) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'B'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'A'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'A'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'C'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'B'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'D'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'D'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'B'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'C'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'B')\n  ) AS t(question_id, domain, difficulty, correct_option)\n)\nSELECT\n  REPLACE(REPLACE(m.domain, 'Design ', ''), ' Architectures', '') AS domain,\n  CAST(COUNT(m.question_id) AS BIGINT) AS total_questions,\n  CAST(COALESCE(SUM(CASE WHEN a.is_correct THEN 1 ELSE 0 END), 0) AS BIGINT) AS correct,\n  CAST(COALESCE(ROUND(100.0 * SUM(CASE WHEN a.is_correct THEN 1 ELSE 0 END) / NULLIF(COUNT(a.question_id), 0), 1), 0.0) AS DOUBLE) AS accuracy_pct\nFROM q_meta m\nLEFT JOIN quiz_attempts a ON m.question_id = a.question_id\nGROUP BY m.domain\nORDER BY total_questions DESC",
+      "mapping": {
+        "xField": "domain",
+        "yFields": [
+          "accuracy_pct"
+        ]
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "domain",
+            "type": "string"
+          },
+          {
+            "name": "total_questions",
+            "type": "bigint"
+          },
+          {
+            "name": "correct",
+            "type": "bigint"
+          },
+          {
+            "name": "accuracy_pct",
+            "type": "double"
+          }
+        ],
+        "rows": [
+          {
+            "domain": "Secure",
+            "total_questions": 20,
+            "correct": 0,
+            "accuracy_pct": 0.0
+          },
+          {
+            "domain": "Resilient",
+            "total_questions": 17,
+            "correct": 0,
+            "accuracy_pct": 0.0
+          },
+          {
+            "domain": "High-Performing",
+            "total_questions": 15,
+            "correct": 0,
+            "accuracy_pct": 0.0
+          },
+          {
+            "domain": "Cost-Optimized",
+            "total_questions": 13,
+            "correct": 0,
+            "accuracy_pct": 0.0
+          }
+        ],
+        "rowCount": 4,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 0,
+        "y": 15,
+        "w": 8,
+        "h": 5,
+        "colSpan": 3,
+        "rowSpan": 1
+      },
+      "description": "Track weak exam domains across Secure, Resilient, High-Performing, and Cost-Optimized."
+    },
+    {
+      "id": "saa-progress-pie",
+      "title": "Session Progress Breakdown",
+      "type": "pie",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_meta(question_id, domain, difficulty, correct_option) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'A'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'B'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'C'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'C'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'A'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'D'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'B'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'A'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'C'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'A'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'C'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'B'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'A'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'D'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'D'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'C'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'B'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'D'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'B'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'A'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'D'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'B'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'A'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'D'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'A'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'C'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'A'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'C'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'B')\n  ) AS t(question_id, domain, difficulty, correct_option)\n)\nSELECT\n  CASE\n    WHEN a.question_id IS NULL THEN 'Unanswered'\n    WHEN a.is_correct THEN 'Correct'\n    ELSE 'Incorrect'\n  END AS status,\n  CAST(COUNT(*) AS BIGINT) AS count\nFROM q_meta m\nLEFT JOIN quiz_attempts a ON m.question_id = a.question_id\nGROUP BY 1\nORDER BY count DESC",
+      "mapping": {
+        "xField": "status",
+        "yFields": [
+          "count"
+        ]
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "count",
+            "type": "bigint"
+          }
+        ],
+        "rows": [
+          {
+            "status": "Unanswered",
+            "count": 65
+          }
+        ],
+        "rowCount": 1,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 8,
+        "y": 15,
+        "w": 4,
+        "h": 5,
+        "colSpan": 1,
+        "rowSpan": 1
+      },
+      "description": "Correct, Incorrect, and Unanswered question counts."
+    },
+    {
+      "id": "saa-review-log",
+      "title": "Attempt Review Log & Explanations",
+      "type": "table",
+      "sql": "CREATE TABLE IF NOT EXISTS quiz_attempts (\n  question_id VARCHAR PRIMARY KEY,\n  selected_option VARCHAR,\n  is_correct BOOLEAN,\n  answered_at TIMESTAMP\n);\nWITH q_full(question_id, domain, difficulty, services, scenario, option_a, option_b, option_c, option_d, correct_option, explanation) AS (\n  SELECT * FROM (VALUES\n    ('Q01', 'Design Secure Architectures', 'Easy', 'IAM, Cross-Account', 'A company needs to grant an external auditing team temporary, read-only access to its AWS account without creating long-term IAM access keys. What is the most secure approach?', 'Create an S3 bucket with public read access and export billing reports daily.', 'Create an IAM user with ReadOnlyAccess and share the access keys securely.', 'Create an IAM role with ReadOnlyAccess and a trust policy specifying the auditor''s AWS account ID and an External ID.', 'Share the root user credentials with MFA enabled via a secrets vault.', 'C', 'IAM roles with cross-account trust policies and an External ID provide temporary STS credentials without long-term keys and mitigate the confused deputy problem.'),\n    ('Q02', 'Design Secure Architectures', 'Medium', 'AWS Organizations, SCP', 'An enterprise uses AWS Organizations with multiple member accounts. The security team must prevent all member accounts\u2014including account root users\u2014from disabling AWS CloudTrail in any Region. What should the team do?', 'Enable AWS Config rules to auto-remediate stopped trails only in us-east-1.', 'Attach an IAM policy denying cloudtrail:StopLogging to every IAM group.', 'Attach a Service Control Policy (SCP) denying cloudtrail:StopLogging to the organization root or target OUs.', 'Create a VPC endpoint policy blocking CloudTrail API traffic.', 'C', 'SCPs set the maximum available permissions for all IAM principals in member accounts, including the member account root user, making them ideal for org-wide guardrails.'),\n    ('Q03', 'Design Secure Architectures', 'Medium', 'S3, CloudFront, OAC', 'A web application serves private static assets from an Amazon S3 bucket through Amazon CloudFront. Users must only access the files via CloudFront and never directly through the S3 URL. Which configuration meets this requirement?', 'Configure CloudFront Origin Access Control (OAC), block public access on S3, and update the bucket policy to allow only the CloudFront distribution.', 'Attach an IAM instance profile to the CloudFront distribution.', 'Enable S3 static website hosting and whitelist CloudFront edge IP ranges in a NACL.', 'Make the S3 bucket public-read and use signed cookies for direct S3 URLs.', 'A', 'Origin Access Control (OAC) restricts S3 access strictly to the specified CloudFront distribution while keeping S3 Block Public Access enabled.'),\n    ('Q04', 'Design Secure Architectures', 'Medium', 'KMS, RDS, Encryption', 'A solutions architect must encrypt an existing unencrypted Amazon RDS for PostgreSQL database instance in place with minimal effort and enforce AWS KMS encryption. Which steps are required?', 'Turn on Transparent Data Encryption (TDE) via a DB parameter group without downtime.', 'Take a snapshot of the DB instance, copy the snapshot with KMS encryption enabled, and restore a new RDS instance from the encrypted snapshot.', 'Attach a KMS key to the RDS security group.', 'Enable the ''Encrypt at rest'' toggle directly on the running RDS instance.', 'B', 'RDS instances cannot be encrypted in place after creation. You must snapshot the instance, copy the snapshot with encryption enabled, and restore a new instance.'),\n    ('Q05', 'Design Secure Architectures', 'Easy', 'Secrets Manager, RDS', 'An application running on Amazon EC2 needs database credentials for Amazon RDS and requires automatic credential rotation every 30 days with zero manual intervention. Which AWS service should be used?', 'AWS Secrets Manager with automatic rotation enabled.', 'AWS Systems Manager Parameter Store Standard tier.', 'AWS KMS data key stored in an environment variable.', 'Encrypted EC2 user data script stored in launch templates.', 'A', 'AWS Secrets Manager provides built-in automatic secret rotation for Amazon RDS, Redshift, and DocumentDB using Lambda rotation functions.'),\n    ('Q06', 'Design Secure Architectures', 'Medium', 'VPC, Security Group, NACL', 'An EC2 instance in a public subnet is unreachable on HTTPS (443). The Security Group allows inbound TCP 443 from 0.0.0.0/0 and all outbound traffic. The subnet NACL allows inbound TCP 443 from 0.0.0.0/0 and denies all other inbound traffic, while allowing outbound ephemeral ports (1024-65535). Why might outbound calls to a third-party HTTPS API from the instance fail?', 'NACLs are stateless, so return traffic from the external API on ephemeral ports (1024-65535) is blocked by the inbound NACL deny rule.', 'Security Groups are stateless and require explicit inbound ephemeral rules.', 'Public subnets cannot send outbound traffic without a NAT Gateway.', 'HTTPS uses UDP 443 rather than TCP 443.', 'A', 'Because NACLs are stateless, return packets on ephemeral ports (1024-65535) must be explicitly allowed in the inbound NACL rules.'),\n    ('Q07', 'Design Secure Architectures', 'Medium', 'VPC Endpoints, PrivateLink', 'EC2 instances inside private subnets with no internet access must upload large files to Amazon S3 without traversing the public internet or incurring NAT Gateway data processing charges. What should you deploy?', 'An Internet Gateway attached to the private subnet.', 'An AWS Direct Connect VIF purely for internal S3 calls.', 'A VPC Interface Endpoint for S3 routed through a NAT Gateway.', 'A VPC Gateway Endpoint for Amazon S3 with routes added to the private subnet route tables.', 'D', 'VPC Gateway Endpoints for S3 (and DynamoDB) are free, keep traffic on the AWS private network, and avoid NAT Gateway data charges.'),\n    ('Q08', 'Design Secure Architectures', 'Medium', 'WAF, CloudFront, ALB', 'A public e-commerce site behind CloudFront and an ALB is experiencing SQL injection attempts and automated bot scraping from specific IP ranges. Which AWS service should be added to block these Layer 7 attacks?', 'VPC Flow Logs with NACL rules', 'Amazon GuardDuty', 'AWS Shield Standard', 'AWS WAF with managed SQLi rules and IP set/rate-based rules associated with CloudFront', 'D', 'AWS WAF inspects HTTP/HTTPS Layer 7 requests and blocks SQL injection, XSS, bad IPs, and excessive request rates at CloudFront or ALB.'),\n    ('Q09', 'Design Secure Architectures', 'Easy', 'GuardDuty, Threat Detection', 'A company wants continuous, intelligent threat detection that analyzes CloudTrail events, VPC Flow Logs, and DNS logs to identify compromised EC2 instances and unusual API calls without deploying agents. Which service meets this need?', 'Amazon GuardDuty', 'Amazon Macie', 'Amazon Inspector', 'AWS Trusted Advisor', 'A', 'Amazon GuardDuty uses machine learning and threat intelligence over CloudTrail, VPC Flow Logs, and DNS logs with zero agents required.'),\n    ('Q10', 'Design Secure Architectures', 'Easy', 'Macie, S3, PII', 'A healthcare startup stores millions of documents in Amazon S3 and needs to automatically discover and classify sensitive PII and PHI data such as SSNs and credit card numbers. Which service should be enabled?', 'Amazon Inspector', 'AWS Certificate Manager', 'Amazon Macie', 'AWS Security Hub', 'C', 'Amazon Macie uses ML and pattern matching to automatically discover, classify, and alert on sensitive data (PII) stored in Amazon S3.'),\n    ('Q11', 'Design Secure Architectures', 'Medium', 'S3 Object Lock, Compliance', 'A financial firm must retain audit logs in Amazon S3 for 7 years such that no user\u2014not even the AWS account root user\u2014can delete or overwrite objects before the retention period expires. What should be configured?', 'S3 Lifecycle rule moving objects to Glacier Deep Archive.', 'S3 Object Lock in Compliance mode with a 7-year retention period.', 'S3 Object Lock in Governance mode with MFA Delete.', 'S3 Versioning with an IAM deny policy.', 'B', 'S3 Object Lock in Compliance mode enforces WORM (Write-Once-Read-Many) where even the root user cannot delete objects or shorten the retention period.'),\n    ('Q12', 'Design Secure Architectures', 'Hard', 'KMS, Envelope Encryption', 'A company needs to encrypt 50 MB documents locally inside an application before uploading them to Amazon S3 using AWS KMS keys. Why is calling kms:Encrypt directly on the 50 MB file failing, and what is the correct solution?', 'Switch to AWS ACM to generate a symmetric AES key.', 'KMS requires FIPS endpoints for files larger than 10 MB.', 'KMS only encrypts 4 KB of data per call; use kms:GenerateDataKey to perform envelope encryption with a local data key.', 'KMS cannot encrypt binary files; convert them to base64 first.', 'C', 'AWS KMS Encrypt API has a 4 KB payload limit. For larger payloads, use envelope encryption via GenerateDataKey, encrypting the data locally and storing the encrypted data key alongside it.'),\n    ('Q13', 'Design Secure Architectures', 'Medium', 'Cognito, Serverless Auth', 'A mobile application needs user sign-up, sign-in, MFA, and social identity federation (Google/Apple) to authenticate users before invoking an Amazon API Gateway REST API. Which AWS service provides this with minimal operational overhead?', 'AWS WAF token challenge', 'Amazon Cognito User Pools integrated as an API Gateway authorizer', 'AWS Directory Service Simple AD', 'AWS IAM Identity Center', 'B', 'Amazon Cognito User Pools handle consumer sign-up, sign-in, MFA, and social federation, issuing JWTs that API Gateway validates natively.'),\n    ('Q14', 'Design Secure Architectures', 'Medium', 'Systems Manager, Session Manager', 'A security policy forbids opening SSH port 22 or RDP port 3389 on EC2 instances and prohibits bastion hosts. Administrators still need interactive shell access with full session auditing in CloudTrail/S3. What should be used?', 'A dedicated NAT instance running OpenSSH', 'AWS VPN Client connected to public IPs on port 22', 'AWS Systems Manager Session Manager with IAM permissions and VPC endpoints', 'EC2 Instance Connect over an Internet Gateway', 'C', 'SSM Session Manager grants audited, browser or CLI shell access without inbound ports, SSH keys, or bastion hosts.'),\n    ('Q15', 'Design Secure Architectures', 'Hard', 'PrivateLink, Cross-Account', 'A SaaS provider hosts a service behind a Network Load Balancer in VPC A. Customers in hundreds of separate AWS accounts (some with overlapping CIDR blocks) must privately consume the service without VPC peering or internet exposure. What should the provider implement?', 'Public ALB with IP allowlisting', 'Transit Gateway shared via AWS RAM', 'AWS PrivateLink (VPC Endpoint Service backed by the NLB)', 'VPC Peering mesh across all customer accounts', 'C', 'AWS PrivateLink supports unidirectional private access across accounts and works cleanly even when consumer and provider VPC CIDRs overlap.'),\n    ('Q16', 'Design Secure Architectures', 'Medium', 'ACM, TLS, CloudFront', 'A company wants to use a custom domain with SSL/TLS on Amazon CloudFront using a free, automatically renewed certificate from AWS Certificate Manager (ACM). In which Region must the ACM certificate be requested?', 'us-east-1 (N. Virginia)', 'eu-west-1 (Ireland)', 'Any Region where CloudFront edge locations exist', 'The same Region as the S3 origin bucket', 'A', 'CloudFront requires ACM certificates to be provisioned specifically in the us-east-1 Region.'),\n    ('Q17', 'Design Secure Architectures', 'Medium', 'IAM, Permission Boundary', 'Developers need to create IAM roles for their own Lambda functions, but security wants to ensure developers cannot create roles with more permissions than a specific ceiling\u2014even if they attach AdministratorAccess. Which IAM feature enforces this?', 'Resource-based S3 bucket policy', 'IAM Inline Policy', 'IAM Access Analyzer', 'IAM Permissions Boundary attached to created roles', 'D', 'An IAM Permissions Boundary defines the maximum permissions an identity-based policy can grant to an IAM user or role, preventing privilege escalation.'),\n    ('Q18', 'Design Secure Architectures', 'Easy', 'Inspector, Vulnerability Scanning', 'An organization runs EC2 instances and container images in Amazon ECR. They want automated, continuous scanning for OS package vulnerabilities (CVEs) and unintended network exposure. Which service provides this?', 'AWS Config', 'Amazon Inspector', 'AWS Artifact', 'Amazon GuardDuty', 'B', 'Amazon Inspector automatically and continuously scans EC2 workloads, ECR container images, and Lambda functions for software vulnerabilities and network exposure.'),\n    ('Q19', 'Design Secure Architectures', 'Hard', 'S3, KMS, Cross-Account Copy', 'Account A stores objects in an S3 bucket encrypted with a Customer Managed KMS key (CMK). Account B needs to read these objects. Even after Account A grants s3:GetObject in the bucket policy, Account B receives AccessDenied. What is missing?', 'The KMS key policy in Account A must allow Account B kms:Decrypt (and IAM policy in Account B must grant both s3:GetObject and kms:Decrypt).', 'Account B needs an S3 Gateway Endpoint in us-east-1.', 'The bucket must be changed to SSE-S3 first.', 'S3 Transfer Acceleration must be enabled.', 'A', 'Reading objects encrypted with a CMK across accounts requires permissions in BOTH the S3 bucket policy AND the KMS key policy (plus IAM permissions in Account B).'),\n    ('Q20', 'Design Secure Architectures', 'Easy', 'Shield Advanced, DDoS', 'A high-profile financial platform requires 24/7 access to the AWS DDoS Response Team (DRT/SRT) and financial cost protection against scaling charges incurred during a DDoS attack. Which service should they subscribe to?', 'AWS GuardDuty Extended', 'AWS Shield Standard', 'AWS Shield Advanced', 'AWS Firewall Manager only', 'C', 'AWS Shield Advanced includes 24/7 SRT access, enhanced DDoS detection/mitigation, and cost protection credits for scale-out events during an attack.'),\n    ('Q21', 'Design Resilient Architectures', 'Easy', 'RDS, Multi-AZ', 'A production e-commerce database runs on Amazon RDS for MySQL. The team needs automatic failover with minimal downtime (under 60\u2013120 seconds) and synchronous replication if an Availability Zone fails. What should they enable?', 'RDS Multi-AZ DB instance deployment', 'RDS Read Replica in the same Availability Zone', 'RDS Cross-Region Read Replica', 'Automated daily RDS snapshots', 'A', 'RDS Multi-AZ uses synchronous replication to a standby in another AZ with automatic DNS failover for high availability.'),\n    ('Q22', 'Design Resilient Architectures', 'Medium', 'SQS, Decoupling, DLQ', 'A microservices order-processing system occasionally fails to parse malformed order messages, causing workers to retry them endlessly and block valid orders. What is the best architectural fix?', 'Increase the SQS queue retention period to 14 days.', 'Decrease the SQS visibility timeout to 0 seconds.', 'Configure an SQS Dead-Letter Queue (DLQ) with a redrive policy setting maxReceiveCount to move poison messages after a few retries.', 'Replace SQS with an Application Load Balancer.', 'C', 'A Dead-Letter Queue isolates unprocessable ''poison'' messages after maxReceiveCount attempts so healthy workers keep processing valid messages.'),\n    ('Q23', 'Design Resilient Architectures', 'Medium', 'SNS, SQS, Fan-out', 'When a user uploads an invoice PDF to S3, three independent downstream workflows must run simultaneously: OCR extraction, fraud checks, and archival notification. How should you design a loosely coupled fan-out architecture?', 'Have S3 trigger a single Lambda that calls all three systems sequentially.', 'Use Amazon Kinesis Video Streams to broadcast the PDF.', 'Create three identical S3 buckets and replicate the PDF.', 'Publish S3 event notifications to an Amazon SNS topic subscribed by three separate Amazon SQS queues (one per workflow).', 'D', 'The SNS-to-SQS fan-out pattern delivers every event concurrently to independent, buffered queues so one slow or failing consumer never impacts others.'),\n    ('Q24', 'Design Resilient Architectures', 'Medium', 'Route 53, Failover', 'A company runs an active primary web stack in us-east-1 and a passive disaster recovery stack in eu-west-1. DNS should route all traffic to us-east-1 normally, and automatically fail over to eu-west-1 when the primary becomes unhealthy. Which Route 53 routing policy fits?', 'Geolocation routing', 'Multivalue answer routing', 'Failover routing with Route 53 health checks', 'Weighted routing (90/10)', 'C', 'Active-passive failover uses Route 53 Failover routing paired with health checks on the primary resource.'),\n    ('Q25', 'Design Resilient Architectures', 'Medium', 'Aurora Global Database, DR', 'A global banking app requires cross-Region disaster recovery with an RPO under 1 second and RTO under 1 minute for its PostgreSQL-compatible database. Which AWS database option satisfies this?', 'Amazon Aurora Global Database', 'RDS for PostgreSQL Multi-AZ', 'Scheduled hourly RDS snapshots copied across Regions', 'Self-managed PostgreSQL on EC2 with EBS snapshots', 'A', 'Aurora Global Database uses storage-based asynchronous replication across Regions with typical lag under 1 second (RPO) and promotes a secondary Region in under 1 minute (RTO).'),\n    ('Q26', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, ELB, Health Checks', 'An Auto Scaling group behind an Application Load Balancer is not replacing EC2 instances whose web server crashed (returning HTTP 500), because the EC2 status check still reports OK. What should you change?', 'Increase the cooldown period to 900 seconds.', 'Add a scheduled scaling action every 5 minutes.', 'Enable termination protection on the instances.', 'Change the Auto Scaling group health check type from EC2 to ELB.', 'D', 'Switching the ASG health check type to ELB makes Auto Scaling terminate and replace instances that fail ALB application-level HTTP health checks.'),\n    ('Q27', 'Design Resilient Architectures', 'Hard', 'DR Strategies, Pilot Light', 'A company requires a cost-effective DR strategy for a critical web app with an RTO and RPO of about 10\u201315 minutes. They want core database replicas running continuously in the DR Region, while compute servers remain stopped/minimal until failover. Which DR pattern is this?', 'Backup and Restore', 'Cold Storage Archive', 'Pilot Light', 'Multi-site Active-Active', 'C', 'Pilot Light keeps minimal critical data/database components live in the DR Region while compute is scaled up only during a disaster event.'),\n    ('Q28', 'Design Resilient Architectures', 'Medium', 'EFS, Multi-AZ, Shared Storage', 'Multiple Linux EC2 instances across three Availability Zones need simultaneous read/write POSIX file system access to shared configuration and user uploads. Which storage service should be used?', 'EC2 Instance Store', 'Amazon EFS', 'Amazon EBS io2 volume', 'Amazon S3 Glacier Instant Retrieval', 'B', 'Amazon EFS is a serverless, elastic, Multi-AZ NFS file system that can be concurrently mounted by thousands of Linux EC2 instances.'),\n    ('Q29', 'Design Resilient Architectures', 'Medium', 'ALB, NLB, GWLB', 'A fintech company exposes a high-frequency TCP trading API that requires static IP addresses per AZ, sub-millisecond latency, and handling millions of requests per second with sudden spikes. Which load balancer should they choose?', 'Classic Load Balancer (CLB)', 'Gateway Load Balancer (GWLB)', 'Network Load Balancer (NLB)', 'Application Load Balancer (ALB)', 'C', 'NLB operates at Layer 4 (TCP/UDP/TLS), provides static IPs/Elastic IPs per AZ, ultra-low latency, and handles millions of RPS with volatile spikes.'),\n    ('Q30', 'Design Resilient Architectures', 'Easy', 'S3, CRR, Versioning', 'An enterprise must automatically replicate every newly uploaded object in an S3 bucket in us-west-2 to a backup bucket in eu-central-1 for regulatory resilience. What prerequisite must be enabled on both buckets?', 'S3 Requester Pays', 'S3 Versioning', 'S3 Intelligent-Tiering', 'S3 Transfer Acceleration', 'B', 'S3 Cross-Region Replication (CRR) requires S3 Versioning to be enabled on both the source and destination buckets.'),\n    ('Q31', 'Design Resilient Architectures', 'Medium', 'Step Functions, Orchestration', 'A multi-step payment workflow requires conditional branching, parallel execution, automatic retries with exponential backoff, and compensating rollback transactions if a downstream step fails. What is the best AWS service?', 'AWS Step Functions', 'Amazon SQS FIFO queue only', 'Amazon CloudWatch Events', 'AWS Batch', 'A', 'AWS Step Functions provides serverless state-machine orchestration with retries, branching, parallel states, and Saga-pattern compensation.'),\n    ('Q32', 'Design Resilient Architectures', 'Medium', 'SQS, FIFO, Ordering', 'A banking ledger application requires messages to be processed strictly in the exact order sent and guaranteed to be processed exactly once without duplicates. Which queue configuration should be used?', 'Amazon EventBridge default bus', 'SQS Standard queue with dead-letter queue', 'SNS Standard topic with email subscription', 'SQS FIFO queue with MessageGroupId and deduplication', 'D', 'SQS FIFO queues guarantee first-in, first-out ordering within a MessageGroupId and exactly-once processing within the 5-minute deduplication window.'),\n    ('Q33', 'Design Resilient Architectures', 'Easy', 'NAT Gateway, Multi-AZ', 'Private EC2 instances in two Availability Zones share a single NAT Gateway located in AZ-A to reach external APIs. How should you eliminate the single point of failure?', 'Double the bandwidth allocation on the AZ-A NAT Gateway.', 'Deploy one NAT Gateway in a public subnet in each Availability Zone and update each AZ''s private route table to use its local NAT Gateway.', 'Enable Cross-Zone Load Balancing on the NAT Gateway.', 'Attach an Internet Gateway to the private route table.', 'B', 'NAT Gateways are zonal resources. Deploying one NAT Gateway per AZ ensures AZ-independence and also avoids cross-AZ data transfer costs.'),\n    ('Q34', 'Design Resilient Architectures', 'Hard', 'VPC, Transit Gateway', 'A large enterprise needs to connect 40 VPCs across multiple accounts to on-premises data centers over AWS Direct Connect and VPN without managing hundreds of mesh VPC peering connections. Which service simplifies this hub-and-spoke topology?', 'VPC Endpoint Services only', 'ClassicLink', 'NAT Gateway peering', 'AWS Transit Gateway', 'D', 'AWS Transit Gateway acts as a regional hub-and-spoke router connecting thousands of VPCs and on-premises networks with centralized route tables.'),\n    ('Q35', 'Design Resilient Architectures', 'Medium', 'FSx for Windows, SMB', 'A Windows-based ERP cluster across multiple AZs requires a fully managed, Active Directory-integrated SMB file share with DFS replication and shadow copies. Which storage service fits best?', 'Amazon S3 File Gateway only', 'Amazon EBS gp3 multi-attach', 'Amazon EFS', 'Amazon FSx for Windows File Server (Multi-AZ)', 'D', 'Amazon FSx for Windows File Server provides native SMB, Windows NTFS ACLs, AD integration, and Multi-AZ HA.'),\n    ('Q36', 'Design Resilient Architectures', 'Medium', 'Auto Scaling, Lifecycle Hooks', 'Before an EC2 instance is terminated by an Auto Scaling scale-in event, the application must upload local diagnostic logs to S3 (taking ~3 minutes). How do you ensure termination waits for the upload?', 'Disable scale-in completely on the ASG.', 'Set the ASG health check grace period to 300 seconds.', 'Add an Auto Scaling terminating lifecycle hook that pauses termination while a script/Lambda uploads logs and calls complete-lifecycle-action.', 'Increase the ALB deregistration delay to 1 hour.', 'C', 'Lifecycle hooks transition instances into Terminating:Wait so custom cleanup/log-upload jobs can finish before instance termination completes.'),\n    ('Q37', 'Design Resilient Architectures', 'Easy', 'Elastic Beanstalk, Rolling', 'A team deploys updates to a stateless web application on AWS Elastic Beanstalk and wants zero downtime while retaining the ability to roll back instantaneously by simply switching the DNS/CNAME to the previous version. Which deployment method is best?', 'Manual EC2 snapshot restore', 'Blue/Green deployment (swap environment URLs)', 'In-place single-instance restart', 'All at once', 'B', 'Blue/Green deployment spins up the new version in a parallel environment and swaps environment URLs, giving zero downtime and instant rollback.'),\n    ('Q38', 'Design High-Performing Architectures', 'Easy', 'ElastiCache, Redis', 'A leaderboard gaming application experiences high read latency from RDS MySQL for top-100 player rankings and session tokens. The solution must support sorted sets, replication, and Multi-AZ failover. Which service should be added?', 'Amazon ElastiCache for Redis', 'Amazon RDS Read Replica in another Region', 'Amazon ElastiCache for Memcached', 'Amazon S3 Standard', 'A', 'ElastiCache for Redis supports rich data structures like sorted sets (ideal for leaderboards), persistence, replication, and Multi-AZ auto-failover.'),\n    ('Q39', 'Design High-Performing Architectures', 'Medium', 'DynamoDB, DAX', 'An e-commerce product catalog stored in Amazon DynamoDB receives heavy read traffic requiring microsecond response times with minimal application code changes. What should you deploy?', 'Amazon Redshift materialized views', 'S3 Select over exported JSON files', 'DynamoDB Global Tables', 'Amazon DynamoDB Accelerator (DAX)', 'D', 'DAX is a fully managed, DynamoDB-compatible in-memory cache that reduces read latencies from milliseconds to microseconds with minimal code change.'),\n    ('Q40', 'Design High-Performing Architectures', 'Easy', 'Global Accelerator', 'A global SaaS application serves users across continents over TCP/UDP from ALBs in three Regions. Users far from the Regions experience jitter and inconsistent latency over the public internet. Which service routes users over the AWS global backbone to the nearest healthy endpoint using two static anycast IPs?', 'Amazon CloudFront', 'VPC Peering', 'Amazon Route 53 simple routing', 'AWS Global Accelerator', 'D', 'AWS Global Accelerator uses two static anycast IPs and the AWS backbone network to optimize TCP/UDP traffic with fast regional failover.'),\n    ('Q41', 'Design High-Performing Architectures', 'Medium', 'RDS, Read Replica, RDS Proxy', 'A serverless AWS Lambda application opens thousands of simultaneous connections to Amazon RDS for PostgreSQL during traffic spikes, exhausting database memory and failing connections. What should be placed in front of RDS?', 'Amazon RDS Proxy', 'An Application Load Balancer', 'Amazon ElastiCache for Memcached', 'AWS Direct Connect', 'A', 'Amazon RDS Proxy pools and shares database connections, reducing connection overhead and failover time for serverless Lambda workloads.'),\n    ('Q42', 'Design High-Performing Architectures', 'Medium', 'S3, Transfer Acceleration', 'Distributed field offices in Asia and South America regularly upload multi-gigabyte video files to an S3 bucket in us-east-1 and experience slow transfers over long-haul internet links. What feature speeds up these uploads with minimal changes?', 'Amazon S3 Transfer Acceleration combined with multipart upload', 'S3 Cross-Region Replication', 'S3 Glacier Instant Retrieval', 'Amazon EFS Bursting mode', 'A', 'S3 Transfer Acceleration routes uploads through the nearest CloudFront edge location over the AWS backbone; multipart upload parallelizes large files.'),\n    ('Q43', 'Design High-Performing Architectures', 'Medium', 'EC2, Placement Groups', 'An HPC simulation workload requires thousands of tightly coupled EC2 instances to communicate with ultra-low latency and maximum single-flow network throughput inside a single Availability Zone. Which placement group strategy should be used?', 'Cluster placement group', 'Spread placement group', 'Partition placement group', 'Dedicated Host only', 'A', 'A Cluster placement group packs instances close together inside a single AZ for low-latency, high-bandwidth node-to-node networking.'),\n    ('Q44', 'Design High-Performing Architectures', 'Medium', 'EBS, st1, gp3, io2', 'A mission-critical database on EC2 requires sustained 40,000 IOPS and 99.999% durability with sub-millisecond latency. Which EBS volume type should be selected?', 'General Purpose SSD (gp2)', 'Provisioned IOPS SSD (io2 Block Express)', 'Throughput Optimized HDD (st1)', 'Cold HDD (sc1)', 'B', 'EBS io2 / io2 Block Express delivers up to 99.999% durability and high, consistent provisioned IOPS (far exceeding gp2/gp3/HDD limits).'),\n    ('Q45', 'Design High-Performing Architectures', 'Medium', 'Kinesis, Firehose, Streaming', 'IoT sensors emit 50,000 JSON events per second. The company wants to ingest, transform records via Lambda, convert them to Apache Parquet, and write them to Amazon S3 with zero server management. Which service fits best?', 'Amazon RDS PostgreSQL', 'Amazon Data Firehose (Kinesis Data Firehose)', 'AWS Glue manual batch jobs every hour', 'Amazon SQS FIFO', 'B', 'Amazon Data Firehose is serverless, scales automatically, transforms records via Lambda, converts to Parquet/ORC, and delivers straight to S3.'),\n    ('Q46', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Caching', 'A news website hosted on EC2 sees repeated spikes of identical requests for breaking-news articles and images, overwhelming its origin servers. What is the fastest way to offload read traffic and reduce latency globally?', 'Place Amazon CloudFront in front of the origin with appropriate TTL cache behaviors.', 'Increase EBS volume size on the EC2 instances.', 'Enable VPC Flow Logs.', 'Migrate the site to AWS Snowball Edge.', 'A', 'CloudFront caches static and dynamic content at edge locations worldwide, slashing origin load and user latency.'),\n    ('Q47', 'Design High-Performing Architectures', 'Hard', 'DynamoDB, GSI, Partition Key', 'A DynamoDB table uses `user_id` as its partition key and `order_date` as its sort key. A new analytics feature must frequently query orders by `status` and `total_amount` without doing expensive table scans. What should you add?', 'Create a Local Secondary Index (LSI) after the table already exists.', 'Create a Global Secondary Index (GSI) with `status` as the partition key and `total_amount` as the sort key.', 'Enable Point-in-Time Recovery (PITR).', 'Enable DynamoDB Streams only.', 'B', 'GSIs can be added to an existing DynamoDB table and define a completely different partition and sort key for efficient queries.'),\n    ('Q48', 'Design High-Performing Architectures', 'Medium', 'Athena, Partitioning, Parquet', 'Data analysts run ad-hoc SQL queries using Amazon Athena over 20 TB of raw CSV logs stored in S3. Queries are slow and expensive. What combination delivers the largest performance boost and cost reduction?', 'Convert the CSV data to columnar Apache Parquet with compression and partition it by date/region.', 'Store all logs inside a single uncompressed CSV file.', 'Run Athena queries from an EC2 t3.nano instance.', 'Move the CSV files to S3 Glacier Deep Archive.', 'A', 'Columnar formats (Parquet/ORC) plus compression and S3 partitioning drastically reduce the bytes scanned by Athena, improving speed and lowering cost.'),\n    ('Q49', 'Design High-Performing Architectures', 'Medium', 'EFS, Performance Modes', 'An EC2 fleet runs a high-throughput media rendering workload that experiences intermittent spikes requiring much higher throughput than the file system''s stored data size normally provides in Bursting mode. What should you configure on EFS?', 'Create a placement group for EFS.', 'Mount the EFS volume using NFSv3 instead of NFSv4.1.', 'Switch to S3 One Zone-IA.', 'Configure Amazon EFS Provisioned Throughput (or Elastic Throughput) mode.', 'D', 'EFS Provisioned/Elastic Throughput decouples throughput from stored data size, avoiding burst-credit exhaustion.'),\n    ('Q50', 'Design High-Performing Architectures', 'Medium', 'Redshift, Data Warehouse', 'An enterprise needs a petabyte-scale cloud data warehouse for complex SQL joins and BI dashboards, plus the ability to query exabytes of open-format data directly in Amazon S3 without loading it first. Which solution works best?', 'Amazon DynamoDB with DAX', 'Amazon Redshift with Redshift Spectrum', 'Amazon RDS Read Replicas', 'Amazon ElastiCache for Redis', 'B', 'Amazon Redshift provides MPP data warehousing and Redshift Spectrum runs SQL queries directly against S3 datasets in Parquet/CSV/JSON.'),\n    ('Q51', 'Design High-Performing Architectures', 'Medium', 'Lambda, Provisioned Concurrency', 'A customer-facing REST API powered by AWS Lambda experiences noticeable cold-start latency spikes after idle periods. The business requires consistent sub-100ms response times during business hours. What should be configured?', 'Increase Lambda timeout to 15 minutes.', 'Enable Lambda Provisioned Concurrency scheduled during business hours.', 'Move the Lambda function outside the VPC only.', 'Switch the Lambda trigger to SQS.', 'B', 'Provisioned Concurrency keeps execution environments pre-initialized and warm, eliminating cold-start latency spikes.'),\n    ('Q52', 'Design High-Performing Architectures', 'Easy', 'CloudFront, Edge@Lambda', 'A web application needs to run lightweight URL redirects and inspect HTTP security headers at edge locations closest to users in under 1 ms before requests reach CloudFront cache. Which feature fits?', 'CloudFront Functions', 'AWS Batch', 'Amazon EMR', 'AWS Glue', 'A', 'CloudFront Functions execute lightweight JavaScript at edge locations with sub-millisecond startup for header manipulation, redirects, and token checks.'),\n    ('Q53', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Intelligent-Tiering', 'A data lake stores millions of objects with unknown and unpredictable access patterns that shift frequently over time. The team wants automatic storage cost savings with zero retrieval fees and no operational overhead. Which S3 storage class is best?', 'S3 One Zone-IA', 'S3 Glacier Flexible Retrieval', 'S3 Standard-IA', 'S3 Intelligent-Tiering', 'D', 'S3 Intelligent-Tiering automatically moves objects between frequent and infrequent access tiers based on changing access patterns with no retrieval fees.'),\n    ('Q54', 'Design Cost-Optimized Architectures', 'Easy', 'EC2, Spot Instances', 'A fault-tolerant batch image-processing workload runs on EC2 every night. Individual jobs can be checkpointed and restarted if interrupted. Which EC2 purchasing option delivers up to 90% cost savings?', 'On-Demand Capacity Reservations', 'Standard Reserved Instances', 'Dedicated Hosts', 'Amazon EC2 Spot Instances', 'D', 'Spot Instances offer up to 90% discounts over On-Demand pricing and are ideal for stateless, interruptible, or checkpointed batch workloads.'),\n    ('Q55', 'Design Cost-Optimized Architectures', 'Medium', 'Savings Plans, Compute', 'A company has steady-state compute usage across EC2, AWS Fargate, and AWS Lambda, and expects to modernize instances from m5 to c7g and shift more workloads to containers over the next 3 years. Which discount model offers the best flexibility and savings?', 'Compute Savings Plans', 'EC2 Instance Savings Plans', 'On-Demand Instances with auto-stop', 'Spot Fleet only', 'A', 'Compute Savings Plans automatically apply across EC2 (any family/size/OS/Region), AWS Fargate, and AWS Lambda in exchange for a 1- or 3-year $/hr commitment.'),\n    ('Q56', 'Design Cost-Optimized Architectures', 'Easy', 'S3, Lifecycle, Glacier', 'Compliance requires retaining application logs in S3 for 7 years. Logs are actively queried for 30 days, occasionally accessed for 60 days, and almost never touched afterward (12-hour restore time is acceptable). What is the most cost-effective lifecycle policy?', 'S3 Standard (30 days) \u2192 S3 Standard-IA (60 days) \u2192 S3 Glacier Deep Archive (remaining 7 years).', 'Keep all logs in S3 Standard for 7 years.', 'S3 Standard (30 days) \u2192 S3 Express One Zone.', 'Copy logs to EBS sc1 volumes attached to a stopped EC2.', 'A', 'Glacier Deep Archive is the lowest-cost S3 storage class, ideal for long-term compliance archives where a 12-hour restore SLA is acceptable.'),\n    ('Q57', 'Design Cost-Optimized Architectures', 'Medium', 'S3, One Zone-IA', 'A media company stores easily reproducible video thumbnails in Amazon S3 that are accessed infrequently and can be regenerated from master videos if an AZ is lost. Which storage class minimizes cost?', 'S3 One Zone-IA', 'S3 Standard', 'S3 Standard-IA', 'S3 Glacier Deep Archive (instant view required)', 'A', 'S3 One Zone-IA costs ~20% less than Standard-IA by storing data in a single AZ, perfect for secondary or easily reproducible infrequent data.'),\n    ('Q58', 'Design Cost-Optimized Architectures', 'Medium', 'Aurora Serverless v2', 'A development/staging PostgreSQL database sees heavy traffic for 2 hours during automated QA runs and sits completely idle at night and on weekends. Which RDS/Aurora option minimizes cost while scaling automatically during spikes?', 'Amazon Redshift ra3 cluster', 'RDS Multi-AZ db.r6g.4xlarge running 24/7', 'Amazon Aurora Serverless v2', 'Self-managed PostgreSQL on Dedicated Host', 'C', 'Aurora Serverless v2 scales database capacity (ACUs) up and down instantaneously in fine-grained increments to match spiky or intermittent workloads.'),\n    ('Q59', 'Design Cost-Optimized Architectures', 'Easy', 'AWS Budgets, Cost Control', 'A startup wants to receive an email and Slack alert automatically whenever monthly AWS spend is forecasted to exceed $1,500\u2014before the overspend actually happens. Which tool should they configure?', 'AWS Budgets with forecasted cost alerts', 'AWS Trusted Advisor Security checks', 'AWS Config timeline', 'Amazon CloudWatch Logs Insights', 'A', 'AWS Budgets supports both actual and forecasted spend threshold alerts integrated with email/SNS notifications.'),\n    ('Q60', 'Design Cost-Optimized Architectures', 'Medium', 'Compute Optimizer, Rightsizing', 'After a lift-and-shift migration, the cloud team notices many EC2 instances, EBS volumes, and Lambda functions are heavily over-provisioned. Which free AWS service uses ML on CloudWatch metrics to give rightsizing recommendations?', 'AWS Compute Optimizer', 'AWS Shield', 'AWS Inspector', 'AWS Artifact', 'A', 'AWS Compute Optimizer analyzes historical CloudWatch utilization metrics with ML to recommend optimal EC2 types, EBS volumes, Lambda memory, and ECS task sizes.'),\n    ('Q61', 'Design Cost-Optimized Architectures', 'Medium', 'EBS, gp2 to gp3', 'An organization has hundreds of EBS gp2 volumes sized at 500 GB each and wants to reduce storage costs by ~20% while decoupling IOPS and throughput from volume size without downtime. What should they do?', 'Take snapshots and rebuild every EC2 instance.', 'Attach instance store volumes instead.', 'Modify the volumes online from gp2 to gp3 using Elastic Volumes.', 'Convert the volumes to io2.', 'C', 'Migrating gp2 to gp3 via Elastic Volumes happens online with zero downtime, typically saves ~20% per GB, and provides 3,000 baseline IOPS independent of size.'),\n    ('Q62', 'Design Cost-Optimized Architectures', 'Easy', 'DynamoDB, On-Demand vs Provisioned', 'A brand-new mobile app has unpredictable, spiky traffic with long quiet periods and occasional sudden viral surges. Which DynamoDB capacity mode avoids paying for idle provisioned capacity and prevents throttling?', 'DAX cluster running 24/7 with zero traffic', 'Reserved capacity commitment for 3 years', 'DynamoDB On-Demand capacity mode', 'Provisioned mode with fixed 10,000 RCU/WCU', 'C', 'DynamoDB On-Demand charges purely per read/write request unit with no capacity planning\u2014ideal for new or unpredictable workloads.'),\n    ('Q63', 'Design Cost-Optimized Architectures', 'Medium', 'S3, VPC Gateway Endpoint, Cost', 'A billing review reveals massive NAT Gateway data processing charges each month. VPC Flow Logs show 90% of outbound traffic from private EC2 instances goes to Amazon S3 and DynamoDB in the same Region. What single change eliminates those charges?', 'Add free VPC Gateway Endpoints for Amazon S3 and DynamoDB to the private route tables.', 'Create an AWS Direct Connect connection.', 'Move EC2 instances to a larger NAT Gateway instance type.', 'Enable S3 Transfer Acceleration.', 'A', 'VPC Gateway Endpoints for S3 and DynamoDB incur zero hourly or per-GB data processing charges, immediately eliminating NAT Gateway fees for that traffic.'),\n    ('Q64', 'Design Cost-Optimized Architectures', 'Medium', 'Lambda, Graviton2, Arm64', 'A Python-based AWS Lambda ETL pipeline runs millions of times per day on x86_64 architecture. The team wants up to 20\u201334% better price-performance with minimal code change. What should they adjust?', 'Disable CloudWatch Logs completely.', 'Move the function into a private subnet behind a NAT Gateway.', 'Migrate the Lambda function architecture from x86_64 to arm64 (AWS Graviton2).', 'Switch Lambda to 10 GB memory unconditionally.', 'C', 'AWS Graviton2 (arm64) Lambda functions deliver significantly better price-performance for interpreted/container workloads like Python, Node.js, and Java.'),\n    ('Q65', 'Design Cost-Optimized Architectures', 'Medium', 'ECS, Fargate Spot', 'A stateless containerized video-transcoding pipeline runs on AWS Fargate and tolerates occasional task interruptions with retry logic. How can the team cut Fargate compute costs by up to 70%?', 'Increase container CPU limits.', 'Use AWS Fargate Spot capacity provider for the ECS service.', 'Run the containers on Dedicated Hosts.', 'Move tasks to EC2 t2.unlimited On-Demand.', 'B', 'AWS Fargate Spot runs interrupt-tolerant ECS tasks on spare capacity at up to 70% discount over standard Fargate pricing.')\n  ) AS t(question_id, domain, difficulty, services, scenario, option_a, option_b, option_c, option_d, correct_option, explanation)\n)\nSELECT\n  q.question_id,\n  CASE WHEN a.is_correct THEN 'Correct' ELSE 'Incorrect' END AS verdict,\n  a.selected_option AS your_answer,\n  q.correct_option AS key_answer,\n  REPLACE(REPLACE(q.domain, 'Design ', ''), ' Architectures', '') AS domain,\n  q.services,\n  q.explanation,\n  STRFTIME(a.answered_at, '%H:%M:%S') AS answered_at\nFROM quiz_attempts a\nJOIN q_full q ON a.question_id = q.question_id\nORDER BY a.answered_at DESC",
+      "onRowClick": {
+        "setParams": {
+          "question_id": "{{row.question_id}}"
+        },
+        "autoRun": true
+      },
+      "mapping": {
+        "showSearch": true
+      },
+      "cachedResult": {
+        "fields": [
+          {
+            "name": "question_id",
+            "type": "string"
+          },
+          {
+            "name": "verdict",
+            "type": "string"
+          },
+          {
+            "name": "your_answer",
+            "type": "string"
+          },
+          {
+            "name": "key_answer",
+            "type": "string"
+          },
+          {
+            "name": "domain",
+            "type": "string"
+          },
+          {
+            "name": "services",
+            "type": "string"
+          },
+          {
+            "name": "explanation",
+            "type": "string"
+          },
+          {
+            "name": "answered_at",
+            "type": "string"
+          }
+        ],
+        "rows": [],
+        "rowCount": 0,
+        "engine": "duckdb",
+        "updatedAt": "2026-12-31T17:27:51.354707+00:00"
+      },
+      "layout": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 6,
+        "colSpan": 4,
+        "rowSpan": 1
+      },
+      "description": "Review every answered question with key answers and explanations. Click any row to reload it."
+    }
+  ]
+}
