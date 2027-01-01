@@ -130,6 +130,24 @@ export default function WidgetEditorModal({
   const [cdEnableNotification, setCdEnableNotification] = useState(true);
   const [cdEnableSound, setCdEnableSound] = useState(false);
 
+  // Interactive Quiz widget config
+  const [quizMode, setQuizMode] = useState("study");
+  const [quizPassScore, setQuizPassScore] = useState(72);
+  const [quizTimerMinutes, setQuizTimerMinutes] = useState(0);
+  const [quizShuffleQuestions, setQuizShuffleQuestions] = useState(false);
+  const [quizShuffleOptions, setQuizShuffleOptions] = useState(false);
+  const [quizShowExplanation, setQuizShowExplanation] = useState(true);
+  const [quizAllowRetry, setQuizAllowRetry] = useState(true);
+  const [quizStorageKey, setQuizStorageKey] = useState("");
+  const [quizIdField, setQuizIdField] = useState("question_id");
+  const [quizDomainField, setQuizDomainField] = useState("domain");
+  const [quizDifficultyField, setQuizDifficultyField] = useState("difficulty");
+  const [quizQuestionField, setQuizQuestionField] = useState("scenario");
+  const [quizOptionsFieldsText, setQuizOptionsFieldsText] = useState("option_a, option_b, option_c, option_d");
+  const [quizCorrectField, setQuizCorrectField] = useState("correct_option");
+  const [quizExplanationField, setQuizExplanationField] = useState("explanation");
+  const [quizTagsField, setQuizTagsField] = useState("services");
+
   // Custom Form widget config
   const [formMode, setFormMode] = useState("parameters");
   const [formSubmitLabel, setFormSubmitLabel] = useState("Apply Filters");
@@ -255,6 +273,28 @@ export default function WidgetEditorModal({
     setCdNotifyTitle(widget?.mapping?.notifyTitle || "");
     setCdEnableNotification(widget?.mapping?.enableNotification !== false);
     setCdEnableSound(Boolean(widget?.mapping?.enableSound));
+
+    const qc = widget?.quizConfig || {};
+    setQuizMode(qc.mode === "exam" ? "exam" : "study");
+    setQuizPassScore(Number.isFinite(Number(qc.passScore)) ? Number(qc.passScore) : 72);
+    setQuizTimerMinutes(Math.max(0, Number(qc.timerMinutes) || 0));
+    setQuizShuffleQuestions(Boolean(qc.shuffleQuestions));
+    setQuizShuffleOptions(Boolean(qc.shuffleOptions));
+    setQuizShowExplanation(qc.showExplanationOnSubmit !== false);
+    setQuizAllowRetry(qc.allowRetry !== false);
+    setQuizStorageKey(qc.storageKey || "");
+    setQuizIdField(widget?.mapping?.idField || "question_id");
+    setQuizDomainField(widget?.mapping?.domainField || "domain");
+    setQuizDifficultyField(widget?.mapping?.difficultyField || "difficulty");
+    setQuizQuestionField(widget?.mapping?.questionField || "scenario");
+    setQuizOptionsFieldsText(
+      Array.isArray(widget?.mapping?.optionsFields) && widget.mapping.optionsFields.length > 0
+        ? widget.mapping.optionsFields.join(", ")
+        : "option_a, option_b, option_c, option_d"
+    );
+    setQuizCorrectField(widget?.mapping?.correctField || "correct_option");
+    setQuizExplanationField(widget?.mapping?.explanationField || "explanation");
+    setQuizTagsField(widget?.mapping?.tagsField || "services");
 
     const fc = widget?.formConfig || {};
     setFormMode(fc.mode === "sql_action" ? "sql_action" : "parameters");
@@ -442,6 +482,21 @@ export default function WidgetEditorModal({
             },
           }
         : {}),
+      ...(type === "quiz"
+        ? {
+            quizConfig: {
+              ...(widget?.quizConfig || {}),
+              mode: quizMode === "exam" ? "exam" : "study",
+              passScore: Number.isFinite(Number(quizPassScore)) ? Number(quizPassScore) : 72,
+              timerMinutes: Math.max(0, Number(quizTimerMinutes) || 0),
+              shuffleQuestions: Boolean(quizShuffleQuestions),
+              shuffleOptions: Boolean(quizShuffleOptions),
+              showExplanationOnSubmit: Boolean(quizShowExplanation),
+              allowRetry: Boolean(quizAllowRetry),
+              ...(quizStorageKey.trim() ? { storageKey: quizStorageKey.trim() } : {}),
+            },
+          }
+        : {}),
       ...(type === "httpfs"
         ? {
             httpfsConfig: {
@@ -557,6 +612,20 @@ export default function WidgetEditorModal({
               thresholds: statThresholds
                 .filter((t) => t.value !== "" && t.value !== null && t.value !== undefined)
                 .map((t) => ({ value: Number(t.value), color: t.color || "emerald" })),
+            }
+          : type === "quiz"
+          ? {
+              idField: quizIdField.trim() || "question_id",
+              domainField: quizDomainField.trim() || "domain",
+              difficultyField: quizDifficultyField.trim() || "difficulty",
+              questionField: quizQuestionField.trim() || "scenario",
+              optionsFields: String(quizOptionsFieldsText || "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+              correctField: quizCorrectField.trim() || "correct_option",
+              explanationField: quizExplanationField.trim() || "explanation",
+              tagsField: quizTagsField.trim() || "services",
             }
           : type === "countdown"
           ? {
@@ -2063,6 +2132,174 @@ export default function WidgetEditorModal({
                         </button>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {type === "quiz" && (
+                <div className="space-y-3 p-3 rounded-lg border border-(--color-border) bg-(--color-bg-primary)/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Default Mode
+                      <select
+                        value={quizMode}
+                        onChange={(e) => setQuizMode(e.target.value)}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      >
+                        <option value="study">Study (instant feedback)</option>
+                        <option value="exam">Exam (feedback after finish)</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Storage Key (localStorage)
+                      <input
+                        value={quizStorageKey}
+                        onChange={(e) => setQuizStorageKey(e.target.value)}
+                        placeholder="aws-saa-c03-v1"
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Pass Threshold (%)
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={quizPassScore}
+                        onChange={(e) => setQuizPassScore(Number(e.target.value))}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                      Timer (minutes, 0 = off)
+                      <input
+                        type="number"
+                        min={0}
+                        value={quizTimerMinutes}
+                        onChange={(e) => setQuizTimerMinutes(Number(e.target.value))}
+                        className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary)"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs text-(--color-text-secondary)">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quizShuffleQuestions}
+                        onChange={(e) => setQuizShuffleQuestions(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      Shuffle Questions
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quizShuffleOptions}
+                        onChange={(e) => setQuizShuffleOptions(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      Shuffle Options
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quizShowExplanation}
+                        onChange={(e) => setQuizShowExplanation(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      Show Explanation
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quizAllowRetry}
+                        onChange={(e) => setQuizAllowRetry(e.target.checked)}
+                        className="accent-(--color-accent)"
+                      />
+                      Allow Retry
+                    </label>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-(--color-border)/60 space-y-2.5">
+                    <div className="text-[11px] font-semibold text-(--color-text-primary)">
+                      SQL Column Mapping (defaults shown)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Question ID Column
+                        <input
+                          value={quizIdField}
+                          onChange={(e) => setQuizIdField(e.target.value)}
+                          placeholder="question_id"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Correct Answer Column (e.g. A or A,C)
+                        <input
+                          value={quizCorrectField}
+                          onChange={(e) => setQuizCorrectField(e.target.value)}
+                          placeholder="correct_option"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary) sm:col-span-2">
+                        Question / Scenario Text Column
+                        <input
+                          value={quizQuestionField}
+                          onChange={(e) => setQuizQuestionField(e.target.value)}
+                          placeholder="scenario"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary) sm:col-span-2">
+                        Option Columns (comma-separated, order = A, B, C, D...)
+                        <input
+                          value={quizOptionsFieldsText}
+                          onChange={(e) => setQuizOptionsFieldsText(e.target.value)}
+                          placeholder="option_a, option_b, option_c, option_d"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Domain / Category Column
+                        <input
+                          value={quizDomainField}
+                          onChange={(e) => setQuizDomainField(e.target.value)}
+                          placeholder="domain"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Difficulty Column
+                        <input
+                          value={quizDifficultyField}
+                          onChange={(e) => setQuizDifficultyField(e.target.value)}
+                          placeholder="difficulty"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Tags / Services Column
+                        <input
+                          value={quizTagsField}
+                          onChange={(e) => setQuizTagsField(e.target.value)}
+                          placeholder="services"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-(--color-text-secondary)">
+                        Explanation Column
+                        <input
+                          value={quizExplanationField}
+                          onChange={(e) => setQuizExplanationField(e.target.value)}
+                          placeholder="explanation"
+                          className="px-2 py-1.5 rounded-lg bg-(--color-bg-primary) border border-(--color-border) text-(--color-text-primary) font-mono"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               )}

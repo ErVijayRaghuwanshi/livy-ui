@@ -28,6 +28,7 @@ import { useDocumentPiP, getRecommendedPiPSize } from "../../hooks/useDocumentPi
 import FormWidget from "./FormWidget";
 import FileUploadWidget from "./FileUploadWidget";
 import CountdownWidget from "./CountdownWidget";
+import QuizWidget from "./QuizWidget";
 import ClockGaugeWidget from "./ClockGaugeWidget";
 import HttpfsWidget from "./HttpfsWidget";
 import DataInspectorWidget from "./DataInspectorWidget";
@@ -515,6 +516,9 @@ export default function WidgetCard({
     if (widget.type === "digital_display" && !String(widget.sql || "").trim()) {
       return <DigitalDisplayWidget data={null} mapping={widget.mapping} parameters={parameters} />;
     }
+    if (widget.type === "quiz" && !String(widget.sql || "").trim()) {
+      return <QuizWidget widget={widget} data={null} />;
+    }
 
     if (!data) {
       return (
@@ -538,6 +542,8 @@ export default function WidgetCard({
         return <StatCard data={data} mapping={widget.mapping} />;
       case "countdown":
         return <CountdownWidget widget={widget} data={data} />;
+      case "quiz":
+        return <QuizWidget widget={widget} data={data} />;
       case "bar":
         return (
           <BarChart

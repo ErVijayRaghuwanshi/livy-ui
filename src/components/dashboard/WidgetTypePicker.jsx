@@ -24,6 +24,7 @@ import {
   Braces,
   Type,
   Timer,
+  CheckSquare,
 } from "lucide-react";
 import { WIDGET_TYPES, LEGACY_HIDDEN_WIDGET_TYPES } from "../../utils/dashboardSchema";
 
@@ -77,6 +78,7 @@ const TYPE_META = {
 
   data_source: { category: "data", icon: Database },
   form: { category: "data", icon: SlidersHorizontal },
+  quiz: { category: "data", icon: CheckSquare },
   debounce_search: { category: "data", icon: Search },
   file_upload: { category: "data", icon: Database },
   httpfs: { category: "data", icon: Database },

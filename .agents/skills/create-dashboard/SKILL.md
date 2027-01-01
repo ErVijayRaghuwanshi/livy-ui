@@ -112,6 +112,7 @@ Source of truth: `WIDGET_TYPES` in `src/utils/dashboardSchema.js`.
 | `type` | Label | Config Object |
 |---|---|---|
 | `form` | Custom Form | `formConfig: { mode, submitLabel, resetLabel, autoRunDashboard, columns, fields[] }` |
+| `quiz` | Interactive Quiz | `quizConfig: { mode, passScore, timerMinutes, shuffleQuestions, shuffleOptions, showExplanationOnSubmit, allowRetry, storageKey, questions[] }` (supports SQL rows OR inline questions; `localStorage` persistence; Study & Exam modes) |
 | `debounce_search` | Debounced Search & Picker | `searchConfig: { queryParam, targetParam, titleField, subtitleField, valueField, badgeField, metricField, placeholder, debounceMs, minChars, initialQuery, autoRunDashboard }` |
 | `file_upload` | File Upload (DuckDB) | `fileUploadConfig: { targetTable, ... }` |
 | `httpfs` | HTTPFS Data Source (DuckDB) | `httpfsConfig: { url, targetTable, format, cacheTtlSec, paginationMode, maxPages }` |

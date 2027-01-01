@@ -137,6 +137,7 @@ export const WIDGET_TYPES = [
   { id: "digital_display", label: "Digital / 7-Segment Display" },
   { id: "markdown", label: "Markdown Note" },
   { id: "form", label: "Custom Form" },
+  { id: "quiz", label: "Interactive Quiz" },
   { id: "debounce_search", label: "Debounced Search & Picker" },
   { id: "file_upload", label: "File Upload (DuckDB)" },
   { id: "httpfs", label: "HTTPFS Data Source (DuckDB)" },
@@ -172,7 +173,7 @@ export function isNonSqlWidget(widgetOrType) {
   if (NON_SQL_WIDGET_TYPES.has(t)) return true;
   if (
     typeof widgetOrType === "object" &&
-    (t === "text_marquee" || t === "digital_display") &&
+    (t === "text_marquee" || t === "digital_display" || t === "quiz") &&
     !String(widgetOrType.sql || "").trim()
   ) {
     return true;
